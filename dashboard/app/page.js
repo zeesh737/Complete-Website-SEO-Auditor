@@ -433,7 +433,7 @@ export default function Home() {
         pollTimerRef.current = window.setTimeout(() => open(id), 3500);
       }
     } catch (e) {
-      // Render's free instances can briefly return 502/503 while the API wakes
+      // Remote instances can briefly return 502/503 while the API wakes
       // or is busy. Keep the audit attached and retry instead of abandoning it.
       if (e.status && e.status < 500) {
         setError(e.message);
