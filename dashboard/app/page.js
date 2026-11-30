@@ -24,10 +24,20 @@ async function call(path, opts = {}) {
   try {
     d = raw ? JSON.parse(raw) : {};
   } catch {
-    throw Error(`The API returned an unreadable response (HTTP ${r.status}). Please retry; if it continues, check the API logs.`);
+    const error = Error(`The API returned an unreadable response (HTTP ${r.status}). Please retry; if it continues, check the API logs.`);
+    error.status = r.status;
+    throw error;
   }
-  if (!raw.trim()) throw Error(`The API returned an empty response (HTTP ${r.status}). Please retry; if it continues, check the API logs.`);
-  if (!r.ok) throw Error(d.error || "API request failed");
+  if (!raw.trim()) {
+    const error = Error(`The API returned an empty response (HTTP ${r.status}). Please retry; if it continues, check the API logs.`);
+    error.status = r.status;
+    throw error;
+  }
+  if (!r.ok) {
+    const error = Error(d.error || "API request failed");
+    error.status = r.status;
+    throw error;
+  }
   return d;
 }
 function Metric({ label, value, detail }) {
@@ -195,6 +205,7 @@ export default function Home() {
   const [issueStatus, setIssueStatus] = useState("all");
   const [issueSeverity, setIssueSeverity] = useState("all");
   const pollTimerRef = useRef(null);
+  const pollFailuresRef = useRef(0);
   async function historyLoad() {
     try {
       setHistory(await call("/api/audits"));
@@ -236,27 +247,39 @@ export default function Home() {
     }
   }
   async function open(id) {
-    const a = await call("/api/audits/" + id);
-    setAudit(a);
-    if (["completed", "failed"].includes(a.status)) {
-      const [p, i] = await Promise.all([
-        call("/api/audits/" + id + "/pages"),
-        call("/api/audits/" + id + "/issues"),
-      ]);
-      setPages(p);
-      setIssues(i);
-      setBusy(false);
-      historyLoad();
-    } else {
+    try {
+      const a = await call("/api/audits/" + id);
+      pollFailuresRef.current = 0;
+      setError((current) => current.startsWith("The connection to the audit was interrupted") ? "" : current);
+      setAudit(a);
+      if (["completed", "failed"].includes(a.status)) {
+        const [p, i] = await Promise.all([
+          call("/api/audits/" + id + "/pages"),
+          call("/api/audits/" + id + "/issues"),
+        ]);
+        setPages(p);
+        setIssues(i);
+        setBusy(false);
+        historyLoad();
+      } else {
+        setBusy(true);
+        if (pollTimerRef.current) window.clearTimeout(pollTimerRef.current);
+        pollTimerRef.current = window.setTimeout(() => open(id), 3500);
+      }
+    } catch (e) {
+      // Render's free instances can briefly return 502/503 while the API wakes
+      // or is busy. Keep the audit attached and retry instead of abandoning it.
+      if (e.status && e.status < 500) {
+        setError(e.message);
+        setBusy(false);
+        return;
+      }
+      pollFailuresRef.current += 1;
+      const delay = Math.min(30000, 3000 * (2 ** Math.min(pollFailuresRef.current - 1, 4)));
+      setError(`The connection to the audit was interrupted. Retrying automatically in ${Math.ceil(delay / 1000)} seconds.`);
       setBusy(true);
       if (pollTimerRef.current) window.clearTimeout(pollTimerRef.current);
-      pollTimerRef.current = window.setTimeout(
-        () => open(id).catch((e) => {
-          setError(e.message);
-          setBusy(false);
-        }),
-        2500,
-      );
+      pollTimerRef.current = window.setTimeout(() => open(id), delay);
     }
   }
   async function updateIssueStatus(issue, status) {
@@ -323,6 +346,7 @@ export default function Home() {
     setIssues([]);
     setError("");
     setBusy(false);
+    pollFailuresRef.current = 0;
     setIssueQuery(""); setIssueSeverity("all"); setIssueStatus("all");
     setTab("ai");
   }
@@ -333,6 +357,7 @@ export default function Home() {
     setAudit(null);
     setPages([]);
     setIssues([]);
+    pollFailuresRef.current = 0;
     try {
       const d = await call("/api/audits", {
         method: "POST",
