@@ -2,11 +2,11 @@
 
 The root `render.yaml` defines the dashboard and API as free web services. The API starts the MongoDB-backed queue consumer in the same process, so a separate paid Background Worker is not required.
 
-## Free tier behavior
+## Cost and availability
 
-- The Blueprint creates only free web services.
-- Render free web services spin down after inactivity. The embedded queue consumer runs while the API service is awake; when the service restarts, queued and expired jobs can be reclaimed from MongoDB. The first request after a quiet period may be slow, and an audit may pause if the API sleeps during a long idle period.
-- For an always-on queue consumer, Render requires a paid Background Worker. The smallest listed plan starts at $7/month; this Blueprint deliberately avoids it.
+- The Blueprint creates only free web services, so it does not require a paid Background Worker.
+- Render's free web services spin down after inactivity. The embedded queue consumer runs while the API service is awake; when the service restarts, queued and expired jobs can be reclaimed from MongoDB. The first request after a quiet period may be slow, and an audit may pause if the API sleeps during a long idle period.
+- For an always-on queue consumer, Render requires a paid Background Worker. The smallest listed plan starts at **$7/month**; this Blueprint deliberately avoids it.
 
 ## Create the Render Blueprint
 

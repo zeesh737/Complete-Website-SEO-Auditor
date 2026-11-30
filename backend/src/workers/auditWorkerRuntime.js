@@ -1,12 +1,25 @@
 import os from 'node:os';
 import { connectDB } from '../db.js';
 import { runAudit } from '../services/audit.js';
-import { claimAuditJob, recoverQueuedAudits, completeAuditJob, failAuditJob, heartbeat, renewAuditLease, finalizeExhaustedExpiredJobs } from '../queue.js';
+import {
+  claimAuditJob,
+  recoverQueuedAudits,
+  completeAuditJob,
+  failAuditJob,
+  heartbeat,
+  renewAuditLease,
+  finalizeExhaustedExpiredJobs
+} from '../queue.js';
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export async function startAuditWorker({ workerId = process.env.WORKER_ID || `${os.hostname()}-${process.pid}`, pollIntervalMs = Math.max(250, Number(process.env.WORKER_POLL_INTERVAL_MS || 1500)), connect = true } = {}) {
+export async function startAuditWorker({
+  workerId = process.env.WORKER_ID || `${os.hostname()}-${process.pid}`,
+  pollIntervalMs = Math.max(250, Number(process.env.WORKER_POLL_INTERVAL_MS || 1500)),
+  connect = true
+} = {}) {
   if (connect) await connectDB();
+
   const recovered = await recoverQueuedAudits();
   await heartbeat(workerId, 'online', null);
   console.log(`[worker] recovered ${recovered} legacy queued audit(s)`);
@@ -18,9 +31,14 @@ export async function startAuditWorker({ workerId = process.env.WORKER_ID || `${
   async function processJob(job) {
     currentJob = job;
     const leaseTimer = setInterval(() => {
-      renewAuditLease(job._id, workerId).catch((error) => console.error('[worker] lease renewal failed:', error.message));
-      heartbeat(workerId, 'online', job.auditId).catch((error) => console.error('[worker] heartbeat failed:', error.message));
+      renewAuditLease(job._id, workerId).catch((error) =>
+        console.error('[worker] lease renewal failed:', error.message)
+      );
+      heartbeat(workerId, 'online', job.auditId).catch((error) =>
+        console.error('[worker] heartbeat failed:', error.message)
+      );
     }, 30_000);
+
     try {
       console.log(`[worker] claimed audit ${job.auditId}; attempt ${job.attemptsMade}/${job.maxAttempts}`);
       await runAudit(String(job.auditId), job.websiteUrl);

@@ -14,7 +14,7 @@ async function proxy(request, context) {
     const params = await context.params;
     const path = (params.path || []).join("/");
     const incoming = new URL(request.url);
-    const target = backendBase + "/api/" + path + incoming.search;
+    const target = `${backendBase}/api/${path}${incoming.search}`;
     const headers = new Headers();
     headers.set("x-api-token", apiToken);
     const contentType = request.headers.get("content-type");
@@ -38,11 +38,11 @@ async function proxy(request, context) {
       },
     });
   } catch (error) {
-    return Response.json({ error: "Backend proxy failed. Check API_INTERNAL_URL, API availability, and service binding. " + error.message }, { status: 502 });
+    return Response.json({ error: `Backend proxy failed. Check API_INTERNAL_URL, API availability, and service binding. ${error.message}` }, { status: 502 });
   }
 }
 
 export const GET = proxy;
 export const POST = proxy;
 export const DELETE = proxy;
-export const PATCH = proxy
+export const PATCH = proxy;
