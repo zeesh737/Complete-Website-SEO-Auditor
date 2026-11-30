@@ -41,7 +41,8 @@ export function apiInformation() {
       { method: 'GET', path: '/api/diagnostics/application', description: 'Application process and worker status' },
       { method: 'GET', path: '/api/diagnostics/api', description: 'API metadata and endpoint catalogue' },
       { method: 'GET', path: '/api/audits', description: 'Audit history' },
-      { method: 'POST', path: '/api/audits', description: 'Queue a website audit' }
+      { method: 'POST', path: '/api/audits', description: 'Queue a website audit' },
+      { method: 'POST', path: '/api/accessibility', description: 'Audit one public page for accessibility and return affected elements and code suggestions' }
     ]
   };
 }

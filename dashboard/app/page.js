@@ -181,6 +181,94 @@ function PageSpeedPanel({ data }) {
     </section>
   );
 }
+
+function AccessibilityAuditPanel() {
+  const [pageUrl, setPageUrl] = useState("");
+  const [strategy, setStrategy] = useState("mobile");
+  const [result, setResult] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [copied, setCopied] = useState("");
+
+  async function runAudit(event) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    setResult(null);
+    try {
+      setResult(await call("/api/accessibility", {
+        method: "POST",
+        body: JSON.stringify({ url: pageUrl, strategy }),
+      }));
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function copySuggestion(id, code) {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(id);
+      window.setTimeout(() => setCopied(""), 1800);
+    } catch {
+      setError("Clipboard access is unavailable. Select and copy the code suggestion manually.");
+    }
+  }
+
+  return (
+    <section className="accessibilityPage">
+      <section className="card">
+        <p className="eyebrow">PAGE-LEVEL WCAG REVIEW</p>
+        <h2>Accessibility audit</h2>
+        <p className="muted">Enter a public page URL to run rendered Lighthouse accessibility checks and receive affected selectors, evidence, and code examples.</p>
+        <form onSubmit={runAudit}>
+          <label className="accessibilityUrlField" htmlFor="accessibility-url">Page URL
+            <input id="accessibility-url" type="url" required value={pageUrl} onChange={(event) => setPageUrl(event.target.value)} placeholder="https://yourwebsite.com/page" />
+          </label>
+          <label className="accessibilityStrategyField" htmlFor="accessibility-strategy">Device profile
+            <select id="accessibility-strategy" value={strategy} onChange={(event) => setStrategy(event.target.value)}>
+              <option value="mobile">Mobile</option>
+              <option value="desktop">Desktop</option>
+            </select>
+          </label>
+          <button disabled={busy || !pageUrl.trim()}>{busy ? "Checking page…" : "Run accessibility audit"}</button>
+        </form>
+        {busy && <p className="muted" role="status">Lighthouse can take up to a minute on a cold start. Keep this page open while the check runs.</p>}
+        {error && <p className="error" role="alert">{error}</p>}
+      </section>
+
+      {result && <>
+        <section className="card accessibilitySummary">
+          <div className="sectionHeading"><div><p className="eyebrow">AUTOMATED RESULTS</p><h2>{result.status === "tested" ? "Accessibility results" : "Limited document scan"}</h2><p className="muted">{result.finalUrl || result.requestedUrl} · {result.engine}</p></div>
+            {result.score != null && <div className={`psiGauge ${scoreTone(result.score)}`} style={{"--score": `${result.score}%`}}><span>{result.score}</span></div>}
+          </div>
+          <div className="grid">
+            <Metric label="Checks passed" value={result.passedChecks ?? 0} detail={`${result.testedChecks ?? 0} checks tested`} />
+            <Metric label="Issues found" value={result.failedChecks ?? result.findings?.length ?? 0} detail="Automated findings for this page" />
+            <Metric label="Device profile" value={pretty(result.strategy || strategy)} detail={result.engine || "HTML document checks"} />
+          </div>
+          {result.reason && <p className="warnText">Lighthouse was unavailable: {result.reason}</p>}
+          {result.fetchWarning && <p className="warnText">Page fetch note: {result.fetchWarning}</p>}
+          <p className="accessibilityLimitations">{result.limitations}</p>
+        </section>
+
+        <section className="card">
+          <div className="rowBetween"><div><h2>Accessibility issues and fixes</h2><p className="muted">Each finding includes the failed check, affected element evidence, WCAG reference when available, and a starting code example.</p></div><span className="countBadge">{result.findings?.length || 0} findings</span></div>
+          {result.findings?.length ? result.findings.map((finding) => <article className="recommendation accessibilityFinding" key={finding.id}>
+            <div className="rowBetween"><h3>{finding.title}</h3><span className={`severity ${finding.severity}`}>{pretty(finding.severity)}</span></div>
+            <p>{finding.description}</p>
+            <div className="accessibilityMeta"><code>{finding.id}</code>{finding.wcag && <span>WCAG {finding.wcag}</span>}{finding.nodeCount > 0 && <span>{finding.nodeCount} affected element{finding.nodeCount === 1 ? "" : "s"}</span>}{finding.helpUrl && <a href={finding.helpUrl} target="_blank" rel="noreferrer">Check guidance</a>}</div>
+            {finding.nodes?.length > 0 && <details className="accessibilityEvidence"><summary>View affected elements</summary><div className="accessibilityNodes">{finding.nodes.map((node, index) => <div key={`${finding.id}-${index}`}><code>{node.selector || "Element selector unavailable"}</code>{node.html && <pre>{node.html}</pre>}{node.explanation && <p>{node.explanation}</p>}</div>)}</div></details>}
+            {finding.codeSuggestion && <div className="accessibilitySuggestion"><div className="rowBetween"><b>Suggested code ({finding.codeSuggestion.language})</b><button type="button" className="secondaryButton" onClick={() => copySuggestion(finding.id, finding.codeSuggestion.code)}>{copied === finding.id ? "Copied" : "Copy code"}</button></div><p>{finding.codeSuggestion.note}</p><pre><code>{finding.codeSuggestion.code}</code></pre></div>}
+          </article>) : <div className="emptyState"><b>No automated issues were found for this page.</b><p>This result covers the checks Lighthouse could run. Review keyboard access, screen-reader output, and key user flows manually before treating the page as conformant.</p></div>}
+        </section>
+      </>}
+    </section>
+  );
+}
+
 export default function Home() {
   const [url, setUrl] = useState(""),
     [history, setHistory] = useState([]),
@@ -436,7 +524,14 @@ export default function Home() {
         >
           Audit History
         </button>
+        <button
+          className={tab === "accessibility" ? "active" : ""}
+          onClick={() => setTab("accessibility")}
+        >
+          Page Accessibility
+        </button>
       </nav>
+      {tab === "accessibility" && <AccessibilityAuditPanel />}
       {tab === "infra" && (
         <>
           {diagError && <section className="card error">{diagError}</section>}

@@ -1,5 +1,6 @@
 import express from 'express';import cors from 'cors';import {z} from 'zod';import {connectDB} from './db.js';import {cfg} from './config.js';import { enqueueAudit, removeQueuedAuditJob } from './queue.js';
 import {Audit,Page,Issue} from './models.js';import {validateURL} from './services/security.js';
+import { auditPageAccessibility } from './services/accessibility.js';
 import { apiInformation, serverDiagnostics, mongoDiagnostics, queueDiagnostics, applicationDiagnostics, allDiagnostics, recordRequest, apiRequestDiagnostics } from './services/diagnostics.js';
 import mongoose from 'mongoose';
 import os from 'node:os';
@@ -13,6 +14,19 @@ app.get('/api/diagnostics/server',async(req,res)=>res.json(await serverDiagnosti
 app.get('/api/diagnostics/mongodb',async(req,res)=>{const d=await mongoDiagnostics();res.status(d.status==='down'?503:200).json(d)});
 app.get('/api/diagnostics/queue',async(req,res)=>res.json(await queueDiagnostics()));
 app.get('/api/diagnostics/application',async(req,res)=>res.json(await applicationDiagnostics()));
+app.post('/api/accessibility', async (req, res) => {
+ const parsed = z.object({ url: z.string().min(1).max(2048), strategy: z.enum(['mobile', 'desktop']).default('mobile') }).safeParse(req.body);
+ if (!parsed.success) return res.status(400).json({ error: 'Provide a valid public HTTP(S) page URL and a mobile or desktop strategy.' });
+ let validated;
+ try { validated = await validateURL(parsed.data.url); }
+ catch (error) { return res.status(400).json({ error: error.message || 'Provide a valid public HTTP(S) page URL.' }); }
+ try {
+  const result = await auditPageAccessibility(validated.url, parsed.data.strategy);
+  res.json(result);
+ } catch (error) {
+  res.status(502).json({ error: error.message || 'The accessibility audit could not be completed.' });
+ }
+});
 app.post('/api/audits',async(req,res)=>{try{const body=z.object({websiteUrl:z.string().min(1).max(2048)}).parse(req.body),v=await validateURL(body.websiteUrl),a=await Audit.create({websiteUrl:v.url,hostname:v.host,status:'queued'});
  try{await enqueueAudit({auditId:a.id,websiteUrl:v.url,maxAttempts:2})}
  catch(e){a.status='failed';a.error='Queue submission failed: '+e.message;await a.save();throw e}
