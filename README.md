@@ -2,6 +2,8 @@
 
 A website auditing platform covering technical SEO, AI visibility, Lighthouse performance, audit history and infrastructure diagnostics.
 
+For a no-cost Render deployment, follow [DEPLOY_RENDER.md](DEPLOY_RENDER.md). The free API service runs the queue worker in-process; Render free web services may spin down after inactivity, so audit processing pauses while the service is asleep.
+
 ## Stack
 - Node.js 22 + Express API
 - MongoDB 7 + Mongoose
