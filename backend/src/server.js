@@ -2,6 +2,8 @@ import express from 'express';import cors from 'cors';import {z} from 'zod';impo
 import {Audit,Page,Issue} from './models.js';import {validateURL} from './services/security.js';
 import { apiInformation, serverDiagnostics, mongoDiagnostics, queueDiagnostics, applicationDiagnostics, allDiagnostics, recordRequest, apiRequestDiagnostics } from './services/diagnostics.js';
 import mongoose from 'mongoose';
+import os from 'node:os';
+import { startAuditWorker } from './workers/auditWorkerRuntime.js';
 const app=express();app.use(recordRequest);app.use(cors({origin:cfg.origin}));app.use(express.json({limit:'32kb'}));
 app.get('/api/health',async(req,res)=>{const d=await mongoose.connection.db?.admin().command({ping:1}).then(x=>x?.ok===1).catch(()=>false);const status=d?'ok':'degraded';res.status(d?200:503).json({status,database:d?'healthy':'down',timestamp:new Date()})});
 app.use('/api',(req,res,next)=>req.path==='/health'||req.header('x-api-token')===cfg.token?next():res.status(401).json({error:'Unauthorized'}));
@@ -40,4 +42,13 @@ app.patch('/api/audits/:auditId/issues/:issueId',async(req,res)=>{
  if(!parsed.success)return res.status(400).json({error:'Status must be open, fixed or ignored'});
  try{const issue=await Issue.findOneAndUpdate({_id:req.params.issueId,auditId:req.params.auditId},{$set:{status:parsed.data.status}},{new:true,runValidators:true}).select('-__v -auditId').lean();if(!issue)return res.status(404).json({error:'Issue not found'});res.json(issue)}catch(e){res.status(400).json({error:'Invalid audit or issue ID'})}
 });
-await connectDB();app.listen(cfg.port,()=>console.log('API listening on '+cfg.port));
+await connectDB();
+let embeddedWorker = null;
+if (process.env.ENABLE_EMBEDDED_WORKER === 'true') {
+ embeddedWorker = await startAuditWorker({ workerId: `embedded-${os.hostname()}-${process.pid}`, connect: false });
+}
+const server = app.listen(cfg.port,()=>console.log('API listening on '+cfg.port));
+if (embeddedWorker) {
+ process.once('SIGTERM',async()=>{await embeddedWorker.stop('SIGTERM');server.close(()=>process.exit(0));});
+ process.once('SIGINT',async()=>{await embeddedWorker.stop('SIGINT');server.close(()=>process.exit(0));});
+}

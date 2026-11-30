@@ -2,6 +2,8 @@
 
 A website auditing platform covering technical SEO, AI visibility, Lighthouse performance, audit history and infrastructure diagnostics.
 
+For a no-cost Render deployment, follow [DEPLOY_RENDER.md](DEPLOY_RENDER.md). The free API service runs the queue worker in-process; Render free web services may spin down after inactivity, so audit processing pauses while the service is asleep.
+
 ## Stack
 - Node.js 22 + Express API
 - MongoDB 7 + Mongoose
@@ -193,9 +195,9 @@ docker compose up --build -d
 
 ## Production deployment
 
-The dashboard, API and audit worker are configured for Vercel. The queue consumer runs as the `audit-worker` Vercel Daemon declared in the root `vercel.json`; it builds from `backend/Dockerfile` and starts with `node src/workers/auditWorker.js`. Daemons run only on Production deployments, so Preview deployments can report the worker offline.
+The GitHub `main` branch is deployed to Render as two free services: [Dashboard](https://website-seo-ai-audit-dashboard.onrender.com) and [API](https://website-seo-ai-audit-api.onrender.com). The API runs the MongoDB-backed queue worker in-process, so no separate paid Background Worker is used. Configure `PAGESPEED_API_KEY`, `SEARCH_API_URL` and `SEARCH_API_KEY` in the API service's **Environment** settings; keep secrets out of Git. Render generates `INTERNAL_API_TOKEN` and shares it with the dashboard. Free services can spin down after inactivity, so the first request may take longer and audit processing pauses while the API is asleep. See [DEPLOY_RENDER.md](DEPLOY_RENDER.md) for setup and troubleshooting.
 
-Set the Production `MONGODB_URI` at the Vercel project level so the dashboard API and worker use the same MongoDB database. The worker writes a heartbeat on startup and continues polling the MongoDB queue; it does not require Redis. Vercel Daemons are currently in beta and have usage-based CPU and memory pricing, so check the plan's included quota before enabling production instances.
+
 
 For public production exposure, add real user authentication, TLS, strict CORS, rate limiting, network egress controls, monitoring, backups and secret-manager integration. Keep secrets in `.env` or the hosting provider's environment settings; never commit `.env`.
 
