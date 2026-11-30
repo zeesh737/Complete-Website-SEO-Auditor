@@ -195,9 +195,9 @@ docker compose up --build -d
 
 ## Production deployment
 
-The Next.js dashboard and API may be deployed to Vercel, but the MongoDB queue consumer must run as a persistent Node.js worker on a host that supports long-running processes (for example, a Render background worker, Railway service or VPS).
+The GitHub `main` branch is deployed to Render as two free services: [Dashboard](https://website-seo-ai-audit-dashboard.onrender.com) and [API](https://website-seo-ai-audit-api.onrender.com). The API runs the MongoDB-backed queue worker in-process, so no separate paid Background Worker is used. Configure `PAGESPEED_API_KEY`, `SEARCH_API_URL` and `SEARCH_API_KEY` in the API service's **Environment** settings; keep secrets out of Git. Render generates `INTERNAL_API_TOKEN` and shares it with the dashboard. Free services can spin down after inactivity, so the first request may take longer and audit processing pauses while the API is asleep. See [DEPLOY_RENDER.md](DEPLOY_RENDER.md) for setup and troubleshooting.
 
-Configure the worker with the same `MONGODB_URI` as the API. Do not deploy it as a Vercel Hobby Daemon if the account's monthly Daemons CPU quota is exhausted. The worker does not require Redis.
+
 
 For public production exposure, add real user authentication, TLS, strict CORS, rate limiting, network egress controls, monitoring, backups and secret-manager integration. Keep secrets in `.env` or the hosting provider's environment settings; never commit `.env`.
 
