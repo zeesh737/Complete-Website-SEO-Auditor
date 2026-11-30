@@ -18,6 +18,16 @@
       ]
     }
   },
+  "daemons": {
+    "audit-worker": {
+      "root": "backend",
+      "entrypoint": "Dockerfile",
+      "command": ["node", "src/workers/auditWorker.js"],
+      "instances": {
+        "iad1": 1
+      }
+    }
+  },
   "rewrites": [
     {
       "source": "/(.*)",

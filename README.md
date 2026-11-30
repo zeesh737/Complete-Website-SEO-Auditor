@@ -193,9 +193,9 @@ docker compose up --build -d
 
 ## Production deployment
 
-The Next.js dashboard and API may be deployed to Vercel, but the MongoDB queue consumer must run as a persistent Node.js worker on a host that supports long-running processes (for example, a Render background worker, Railway service or VPS).
+The dashboard, API and audit worker are configured for Vercel. The queue consumer runs as the `audit-worker` Vercel Daemon declared in the root `vercel.json`; it builds from `backend/Dockerfile` and starts with `node src/workers/auditWorker.js`. Daemons run only on Production deployments, so Preview deployments can report the worker offline.
 
-Configure the worker with the same `MONGODB_URI` as the API. Do not deploy it as a Vercel Hobby Daemon if the account's monthly Daemons CPU quota is exhausted. The worker does not require Redis.
+Set the Production `MONGODB_URI` at the Vercel project level so the dashboard API and worker use the same MongoDB database. The worker writes a heartbeat on startup and continues polling the MongoDB queue; it does not require Redis. Vercel Daemons are currently in beta and have usage-based CPU and memory pricing, so check the plan's included quota before enabling production instances.
 
 For public production exposure, add real user authentication, TLS, strict CORS, rate limiting, network egress controls, monitoring, backups and secret-manager integration. Keep secrets in `.env` or the hosting provider's environment settings; never commit `.env`.
 
