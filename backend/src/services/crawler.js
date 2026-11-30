@@ -1,0 +1,168 @@
+import * as cheerio from 'cheerio';
+import { cfg } from '../config.js';
+import { get } from './http.js';
+import { sameHost } from './security.js';
+
+function extract(url, response) {
+  const $ = cheerio.load(response.data || '');
+  const title = $('title').first().text().trim() || null;
+  const images = $('img').slice(0, 200).map((_, element) => {
+    let src = $(element).attr('src') || $(element).attr('data-src') || '';
+    try { src = src ? new URL(src, url).href : ''; } catch {}
+    return {
+      src,
+      alt: $(element).attr('alt') ?? null,
+      hasAlt: Boolean(($(element).attr('alt') || '').trim())
+    };
+  }).get();
+
+  const links = $('a[href]').map((_, element) => {
+    try {
+      const target = new URL($(element).attr('href'), url);
+      target.hash = '';
+      return ['http:', 'https:'].includes(target.protocol) &&
+        sameHost(target.href, new URL(url).hostname)
+        ? { url: target.href, anchor: $(element).text().trim().slice(0, 300) }
+        : null;
+    } catch { return null; }
+  }).get().filter(Boolean);
+
+  const structuredData = [];
+  $('script[type="application/ld+json"]').each((_, element) => {
+    try { structuredData.push(JSON.parse($(element).text())); }
+    catch {
+      structuredData.push({
+        parseError: true,
+        rawExcerpt: $(element).text().slice(0, 500)
+      });
+    }
+  });
+
+  const headings = {};
+  for (let i = 1; i <= 6; i++) {
+    headings[`h${i}`] = $(`h${i}`).slice(0, 30)
+      .map((_, element) => $(element).text().trim()).get();
+  }
+
+  return {
+    url,
+    statusCode: response.status,
+    title,
+    metaDescription: $('meta[name="description"]').attr('content') || null,
+    canonical: $('link[rel~="canonical"]').first().attr('href') || null,
+    robotsMeta: $('meta[name="robots"]').attr('content') || null,
+    headings,
+    images,
+    internalLinks: links,
+    structuredData,
+    wordCount: $('body').text().trim().split(/\s+/).filter(Boolean).length,
+    fetchStatus: 'success',
+    errors: []
+  };
+}
+
+const sleep = (ms) => ms > 0
+  ? new Promise(resolve => setTimeout(resolve, ms))
+  : Promise.resolve();
+
+export async function crawl(base, host, seed, robot, onProgress = async () => {}) {
+  const queue = [...new Set([base, ...seed])];
+  const queued = new Set(queue);
+  const seen = new Set();
+  const pages = [];
+  const errors = [];
+  const active = new Set();
+  const concurrency = cfg.crawlConcurrency;
+  let completed = 0;
+
+  const processUrl = async (url) => {
+    if (!sameHost(url, host)) return [];
+    let parsed;
+    try { parsed = new URL(url); } catch { return []; }
+    if (!['http:', 'https:'].includes(parsed.protocol)) return [];
+
+    if (robot.parser && robot.parser.isAllowed(url, cfg.ua) === false) {
+      errors.push({ url, status: 'blocked_by_robots' });
+      return [];
+    }
+
+    try {
+      const response = await get(url);
+      const contentType = response.headers?.['content-type'] || '';
+      if (response.status >= 200 && response.status < 300 &&
+          (contentType.includes('text/html') || !contentType)) {
+        const page = extract(url, response);
+        pages.push(page);
+        return page.internalLinks.map(link => link.url);
+      }
+
+      errors.push({ url, status: 'http_or_non_html', httpStatus: response.status });
+      pages.push({
+        url,
+        statusCode: response.status,
+        fetchStatus: 'http_error',
+        errors: ['Non-HTML or unsuccessful HTTP response'],
+        headings: {},
+        images: [],
+        internalLinks: [],
+        structuredData: [],
+        wordCount: 0
+      });
+    } catch (error) {
+      errors.push({ url, status: 'fetch_failed', error: error.message });
+    }
+    return [];
+  };
+
+  while ((queue.length || active.size) && seen.size < cfg.maxPages) {
+    while (queue.length && active.size < concurrency && seen.size < cfg.maxPages) {
+      const url = queue.shift();
+      if (seen.has(url) || !sameHost(url, host)) continue;
+      seen.add(url);
+      const task = (async () => {
+        try {
+          const discovered = await processUrl(url);
+          for (const next of discovered) {
+            if (!queued.has(next) && !seen.has(next) &&
+                sameHost(next, host) &&
+                queue.length + seen.size < cfg.maxPages * 5) {
+              queued.add(next);
+              queue.push(next);
+            }
+          }
+        } finally {
+          completed++;
+          await onProgress({
+            pagesFetched: pages.length,
+            pagesAttempted: seen.size,
+            errors: errors.length,
+            queued: queue.length,
+            maxPages: cfg.maxPages
+          });
+          await sleep(cfg.delay);
+        }
+      })();
+      active.add(task);
+      task.then(() => active.delete(task), () => active.delete(task));
+    }
+
+    if (active.size) {
+      // Wait for at least one active request to finish before filling the pool again.
+      await Promise.race(active);
+    }
+  }
+
+  return {
+    pages,
+    errors,
+    attemptedUrls: seen.size,
+    crawlCap: cfg.maxPages,
+    concurrency,
+    coverage: {
+      pagesFetched: pages.length,
+      attempted: seen.size,
+      queuedRemaining: queue.length,
+      capReached: seen.size >= cfg.maxPages
+    }
+  };
+}

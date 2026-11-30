@@ -1,0 +1,922 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+const cats = [
+  "ai_visibility",
+  "ai_crawler",
+  "ai_discovery",
+  "entity",
+  "structured_data",
+  "brand_authority",
+  "technical",
+  "performance",
+];
+const fmt = (v) => (v == null ? "Not Tested" : `${v}/100`);
+const pretty = (v) => String(v ?? "—").replaceAll("_", " ");
+const domainOf = (value) => { try { return new URL(value).hostname.toLowerCase(); } catch { return ""; } };
+async function call(path, opts = {}) {
+  const r = await fetch(path, {
+    ...opts,
+    headers: { "Content-Type": "application/json", ...opts.headers },
+    cache: "no-store",
+  });
+  const raw = await r.text();
+  let d;
+  try {
+    d = raw ? JSON.parse(raw) : {};
+  } catch {
+    throw Error(`The API returned an unreadable response (HTTP ${r.status}). Please retry; if it continues, check the API logs.`);
+  }
+  if (!raw.trim()) throw Error(`The API returned an empty response (HTTP ${r.status}). Please retry; if it continues, check the API logs.`);
+  if (!r.ok) throw Error(d.error || "API request failed");
+  return d;
+}
+function Metric({ label, value, detail }) {
+  return (
+    <div className="card">
+      <div className="muted">{label}</div>
+      <div className="metric">{value ?? "—"}</div>
+      {detail && <small className="muted">{detail}</small>}
+    </div>
+  );
+}
+function Status({ value }) {
+  const v = String(value || "unknown");
+  return (
+    <span
+      className={`status ${v === "healthy" || v === "ok" ? "good" : v === "degraded" ? "warn" : "bad"}`}
+    >
+      {v.replaceAll("_", " ")}
+    </span>
+  );
+}
+
+function scoreTone(value) {
+  if (value == null) return "neutral";
+  if (value >= 90) return "good";
+  if (value >= 50) return "warn";
+  return "bad";
+}
+function ScorePill({ value }) {
+  return <span className={`scorePill ${scoreTone(value)}`}>{value == null ? "—" : value}</span>;
+}
+function ScoreTrend({ audits }) {
+  const rows = audits.filter((a) => a.overallScore != null || a.aiVisibilityScore != null);
+  if (!rows.length) return <div className="trendEmpty">Run completed audits to see score trends for this site.</div>;
+  const width = 720, height = 190, pad = { top: 16, right: 16, bottom: 30, left: 34 };
+  const x = (i) => rows.length < 2 ? width / 2 : pad.left + (i * (width - pad.left - pad.right)) / (rows.length - 1);
+  const y = (value) => pad.top + ((100 - value) / 100) * (height - pad.top - pad.bottom);
+  const line = (key) => rows.map((a, i) => a[key] == null ? null : {i, value:a[key]}).filter(Boolean).map((point, index) => `${index ? "L" : "M"}${x(point.i)},${y(point.value)}`).join(" ");
+  return <div className="trendChartWrap"><svg className="trendChart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="AI visibility and overall score trend over completed audits">
+    {[0, 25, 50, 75, 100].map((value) => <g key={value}><line x1={pad.left} x2={width - pad.right} y1={y(value)} y2={y(value)} className="chartGridline"/><text x={pad.left - 8} y={y(value) + 4} textAnchor="end" className="chartAxisLabel">{value}</text></g>)}
+    <path d={line("overallScore")} className="chartLine chartOverall"/><path d={line("aiVisibilityScore")} className="chartLine chartAi"/>
+    {rows.map((a, i) => <g key={a.id}><title>{new Date(a.startedAt).toLocaleDateString()} · Overall {a.overallScore ?? "not tested"} · AI {a.aiVisibilityScore ?? "not tested"}</title>{a.overallScore != null && <circle cx={x(i)} cy={y(a.overallScore)} r="4" className="chartDot chartOverallDot"/>}{a.aiVisibilityScore != null && <circle cx={x(i)} cy={y(a.aiVisibilityScore)} r="4" className="chartDot chartAiDot"/>}</g>)}
+    {rows.map((a, i) => <text key={`${a.id}-date`} x={x(i)} y={height - 6} textAnchor="middle" className="chartAxisLabel">{new Date(a.startedAt).toLocaleDateString(undefined, {month:"short",day:"numeric"})}</text>)}
+  </svg><div className="trendLegend"><span><i className="legendAi"/>AI visibility</span><span><i className="legendOverall"/>Overall</span><small>{rows.length} completed audit{rows.length === 1 ? "" : "s"}</small></div></div>;
+}
+function PageSpeedPanel({ data }) {
+  const [device, setDevice] = useState("mobile");
+  const result = data?.[device];
+  const categories = [
+    ["performance", "Performance"],
+    ["accessibility", "Accessibility"],
+    ["best-practices", "Best Practices"],
+    ["seo", "SEO"],
+  ];
+  const metricLabels = {
+    "first-contentful-paint": "First Contentful Paint",
+    "largest-contentful-paint": "Largest Contentful Paint",
+    "speed-index": "Speed Index",
+    "total-blocking-time": "Total Blocking Time",
+    "cumulative-layout-shift": "Cumulative Layout Shift",
+    "interaction-to-next-paint": "Interaction to Next Paint",
+    "server-response-time": "Server Response Time",
+  };
+  if (!data) return null;
+  return (
+    <section className="card pageSpeedSection">
+      <div className="sectionHeading">
+        <div>
+          <p className="eyebrow">GOOGLE LIGHTHOUSE · CORE WEB VITALS</p>
+          <h2>PageSpeed Insights</h2>
+          <p className="muted">Separate mobile and desktop lab results, Lighthouse category scores, experience metrics and actionable opportunities.</p>
+        </div>
+        <div className="deviceSwitch" role="tablist" aria-label="PageSpeed device">
+          <button className={device === "mobile" ? "selected" : ""} onClick={() => setDevice("mobile")}>▯ Mobile</button>
+          <button className={device === "desktop" ? "selected" : ""} onClick={() => setDevice("desktop")}>▭ Desktop</button>
+        </div>
+      </div>
+      {!result || result.status !== "tested" ? (
+        <div className="pageSpeedUnavailable">
+          <div className="unavailableIcon">↗</div>
+          <div>
+            <h3>{result?.status === "not_tested" ? "PageSpeed test unavailable" : "No PageSpeed result"}</h3>
+            <p>{result?.reason || result?.error || "Run a new audit to retrieve Google PageSpeed results."}</p>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="psiTopline">
+            <div><span className="muted">Tested URL</span><a href={result.finalUrl || result.requestedUrl} target="_blank" rel="noreferrer">{result.finalUrl || result.requestedUrl}</a></div>
+            <div><span className="muted">Device profile</span><b>{device === "mobile" ? "Mobile emulation" : "Desktop"}</b></div>
+            <div><span className="muted">Lighthouse</span><b>{result.lighthouseVersion || "—"}</b></div>
+            <div><span className="muted">Tested at</span><b>{result.fetchTime ? new Date(result.fetchTime).toLocaleString() : "—"}</b></div>
+          </div>
+          <div className="psiCategoryGrid">
+            {categories.map(([key, label]) => {
+              const value = result.scores?.[key];
+              return <div className="psiCategory" key={key}>
+                <div className={`psiGauge ${scoreTone(value)}`} style={{"--score": `${value ?? 0}%`}}>
+                  <span>{value == null ? "—" : value}</span>
+                </div>
+                <b>{label}</b>
+                <small>{value == null ? "Not scored" : value >= 90 ? "Good" : value >= 50 ? "Needs improvement" : "Poor"}</small>
+              </div>;
+            })}
+          </div>
+          <div className="psiSubheading"><div><h3>Performance metrics</h3><p className="muted">Google Lighthouse measurements for this device profile.</p></div></div>
+          <div className="psiMetricGrid">
+            {Object.entries(result.metrics || {}).map(([id, metric]) => (
+              <div className="psiMetric" key={id}>
+                <span>{metricLabels[id] || metric.title || pretty(id)}</span>
+                <strong>{metric.displayValue || "Not available"}</strong>
+                <small>{metric.score == null ? "Diagnostic metric" : `Audit score ${metric.score}/100`}</small>
+              </div>
+            ))}
+          </div>
+          <div className="psiSubheading"><div><h3>Opportunities to improve</h3><p className="muted">Prioritized Lighthouse opportunities. Potential savings are estimates from Google's test run.</p></div><span className="countBadge">{result.opportunities?.length || 0} opportunities</span></div>
+          {result.opportunities?.length ? (
+            <div className="psiOpportunityList">
+              {result.opportunities.map((item) => (
+                <details className="psiOpportunity" key={item.id}>
+                  <summary>
+                    <span className="opportunityMark">!</span>
+                    <span className="opportunityTitle"><b>{item.title}</b><small>{item.displayValue || "Review recommended"}</small></span>
+                    <span className="opportunitySavings">{item.savingsMs ? `${(item.savingsMs / 1000).toFixed(2)}s potential` : item.savingsBytes ? `${(item.savingsBytes / 1024).toFixed(0)} KB potential` : "Opportunity"}</span>
+                    <span className="expandMark">＋</span>
+                  </summary>
+                  <div className="opportunityBody">
+                    <p>{item.description}</p>
+                    {item.items?.length > 0 && <ul>{item.items.map((entry, index) => <li key={index}>{entry.url ? <a href={entry.url} target="_blank" rel="noreferrer">{entry.url}</a> : entry.label || "Affected resource"} {entry.wastedBytes ? `· ${(entry.wastedBytes / 1024).toFixed(1)} KB savings` : ""}</li>)}</ul>}
+                  </div>
+                </details>
+              ))}
+            </div>
+          ) : <p className="emptyState">No Lighthouse opportunities were returned for this device profile.</p>}
+          <details className="psiDiagnostics">
+            <summary>View all Lighthouse diagnostics ({result.diagnostics?.length || 0})</summary>
+            <div className="diagnosticList">{(result.diagnostics || []).map((item) => <div key={item.id}><div><b>{item.title}</b><ScorePill value={item.score}/></div><p>{item.displayValue || item.description}</p></div>)}</div>
+          </details>
+        </>
+      )}
+    </section>
+  );
+}
+export default function Home() {
+  const [url, setUrl] = useState(""),
+    [history, setHistory] = useState([]),
+    [audit, setAudit] = useState(null),
+    [pages, setPages] = useState([]),
+    [issues, setIssues] = useState([]),
+    [busy, setBusy] = useState(false),
+    [deleteBusyId, setDeleteBusyId] = useState(null),
+    [error, setError] = useState(""),
+    [diag, setDiag] = useState(null),
+    [diagError, setDiagError] = useState(""),
+    [diagBusy, setDiagBusy] = useState(false),
+    [tab, setTab] = useState("ai");
+  const [compareIds, setCompareIds] = useState({ older: "", newer: "" });
+  const [comparison, setComparison] = useState(null);
+  const [compareBusy, setCompareBusy] = useState(false);
+  const [historySite, setHistorySite] = useState("all");
+  const [trendSite, setTrendSite] = useState("");
+  const [historyQuery, setHistoryQuery] = useState("");
+  const [historyStatus, setHistoryStatus] = useState("all");
+  const [issueQuery, setIssueQuery] = useState("");
+  const [issueStatus, setIssueStatus] = useState("all");
+  const [issueSeverity, setIssueSeverity] = useState("all");
+  const pollTimerRef = useRef(null);
+  async function historyLoad() {
+    try {
+      setHistory(await call("/api/audits"));
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+  async function deleteAudit(a) {
+    const confirmed = window.confirm(
+      `Delete the audit for ${a.websiteUrl}?\n\nThis permanently removes the audit, its page records, and its issues from the database.`
+    );
+    if (!confirmed) return;
+    setDeleteBusyId(a.id);
+    setError("");
+    try {
+      await call(`/api/audits/${a.id}`, { method: "DELETE" });
+      setHistory((current) => current.filter((item) => item.id !== a.id));
+      if (String(audit?.id) === String(a.id)) {
+        setAudit(null);
+        setPages([]);
+        setIssues([]);
+        setBusy(false);
+      }
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setDeleteBusyId(null);
+    }
+  }
+  async function loadDiagnostics() {
+    setDiagBusy(true);
+    setDiagError("");
+    try {
+      setDiag(await call("/api/diagnostics"));
+    } catch (e) {
+      setDiagError(e.message);
+    } finally {
+      setDiagBusy(false);
+    }
+  }
+  async function open(id) {
+    const a = await call("/api/audits/" + id);
+    setAudit(a);
+    if (["completed", "failed"].includes(a.status)) {
+      const [p, i] = await Promise.all([
+        call("/api/audits/" + id + "/pages"),
+        call("/api/audits/" + id + "/issues"),
+      ]);
+      setPages(p);
+      setIssues(i);
+      setBusy(false);
+      historyLoad();
+    } else {
+      setBusy(true);
+      if (pollTimerRef.current) window.clearTimeout(pollTimerRef.current);
+      pollTimerRef.current = window.setTimeout(
+        () => open(id).catch((e) => {
+          setError(e.message);
+          setBusy(false);
+        }),
+        2500,
+      );
+    }
+  }
+  async function updateIssueStatus(issue, status) {
+    try {
+      const updated = await call(`/api/audits/${audit.id}/issues/${issue._id}`, {
+        method: "PATCH", body: JSON.stringify({ status }),
+      });
+      setIssues((current) => current.map((item) => item._id === updated._id ? updated : item));
+    } catch (e) { setError(e.message); }
+  }
+  function downloadAuditReport(format) {
+    if (!audit) return;
+    const report = {
+      reportVersion: 1,
+      generatedAt: new Date().toISOString(),
+      audit,
+      issues,
+      pages,
+    };
+    let contents, mime, extension;
+    if (format === "markdown") {
+      const checks = audit.summary?.aiVisibility?.checks || [];
+      const categories = Object.entries(audit.categoryScores || {}).map(([name, score]) => `| ${pretty(name)} | ${fmt(score)} |`).join("\n");
+      const checkRows = checks.map((check) => `| ${check.tested ? (check.passed ? "Pass" : "Needs attention") : "Not tested"} | ${check.name} | ${check.evidence ? JSON.stringify(check.evidence) : "—"} |`).join("\n");
+      const issueRows = issues.map((item) => `### ${item.title}\n- Severity: ${item.severity || "—"}\n- Status: ${item.status || "open"}\n- Category: ${pretty(item.category)}\n- Finding: ${item.description || "—"}\n- Recommended fix: ${item.recommendation || "—"}\n- Evidence: \`${JSON.stringify(item.evidence || {})}\``).join("\n\n");
+      contents = `# Website AI Visibility & SEO Audit\n\n- Website: ${audit.websiteUrl}\n- Completed: ${new Date(audit.completedAt || audit.startedAt).toLocaleString()}\n- AI visibility score: ${fmt(audit.summary?.aiVisibilityScore)}\n- AI check coverage: ${audit.summary?.aiVisibility?.testedChecks ?? 0}/${audit.summary?.aiVisibility?.totalChecks ?? 0} tested (${audit.summary?.aiVisibility?.coveragePercent ?? 0}%)\n- Overall score: ${fmt(audit.overallScore)}\n- Pages fetched: ${pages.length}\n\n## Category scores\n\n| Category | Score |\n|---|---:|\n${categories || "| No category scores | — |"}\n\n## AI visibility checks\n\n| Result | Check | Evidence |\n|---|---|---|\n${checkRows || "| — | No checks returned | — |"}\n\n## Findings\n\n${issueRows || "No findings were recorded."}\n\n## Crawl coverage\n\n- Attempted: ${audit.summary?.crawl?.coverage?.attempted ?? "—"}\n- Fetched: ${audit.summary?.crawl?.coverage?.pagesFetched ?? pages.length}\n- Crawl limit reached: ${audit.summary?.crawl?.coverage?.capReached == null ? "—" : audit.summary.crawl.coverage.capReached ? "Yes" : "No"}\n\n> Scores are heuristic readiness signals; they do not measure actual citations or guarantee visibility in AI products.\n`;
+      mime = "text/markdown;charset=utf-8"; extension = "md";
+    } else {
+      contents = JSON.stringify(report, null, 2); mime = "application/json;charset=utf-8"; extension = "json";
+    }
+    const filenameHost = domainOf(audit.websiteUrl).replace(/[^a-z0-9.-]/g, "-") || "website";
+    const filenameDate = new Date(audit.completedAt || audit.startedAt).toISOString().slice(0, 10);
+    const objectUrl = URL.createObjectURL(new Blob([contents], { type: mime }));
+    const link = document.createElement("a");
+    link.href = objectUrl; link.download = `${filenameHost}-audit-${filenameDate}.${extension}`;
+    document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(objectUrl);
+  }
+  async function compareAudits() {
+    if (!compareIds.older || !compareIds.newer || compareIds.older === compareIds.newer) return;
+    setCompareBusy(true); setError("");
+    try {
+      const [older, newer, olderIssues, newerIssues] = await Promise.all([
+        call(`/api/audits/${compareIds.older}`), call(`/api/audits/${compareIds.newer}`),
+        call(`/api/audits/${compareIds.older}/issues`), call(`/api/audits/${compareIds.newer}/issues`),
+      ]);
+      if (older.hostname !== newer.hostname) throw Error("Choose two audits for the same website to compare them.");
+      const key = (i) => `${i.category || ""}:${i.title || ""}`.toLowerCase();
+      const oldKeys = new Set(olderIssues.map(key)), newKeys = new Set(newerIssues.map(key));
+      setComparison({ older, newer, olderIssues, newerIssues,
+        added: newerIssues.filter((i) => !oldKeys.has(key(i))),
+        resolved: olderIssues.filter((i) => !newKeys.has(key(i))),
+      });
+    } catch (e) { setError(e.message); setComparison(null); }
+    finally { setCompareBusy(false); }
+  }
+  function resetAudit() {
+    if (pollTimerRef.current) {
+      window.clearTimeout(pollTimerRef.current);
+      pollTimerRef.current = null;
+    }
+    setUrl("");
+    setAudit(null);
+    setPages([]);
+    setIssues([]);
+    setError("");
+    setBusy(false);
+    setIssueQuery(""); setIssueSeverity("all"); setIssueStatus("all");
+    setTab("ai");
+  }
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    setAudit(null);
+    setPages([]);
+    setIssues([]);
+    try {
+      const d = await call("/api/audits", {
+        method: "POST",
+        body: JSON.stringify({ websiteUrl: url }),
+      });
+      historyLoad();
+      open(d.auditId);
+    } catch (e) {
+      setError(e.message);
+      setBusy(false);
+    }
+  }
+  useEffect(() => {
+    historyLoad();
+    loadDiagnostics();
+  }, []);
+  useEffect(() => {
+    if (!trendSite && history.length) setTrendSite(domainOf(history.find((a) => a.status === "completed")?.websiteUrl));
+  }, [history, trendSite]);
+  useEffect(() => {
+    if (tab !== "history") return;
+    const timer = window.setInterval(() => historyLoad(), 2500);
+    return () => window.clearInterval(timer);
+  }, [tab]);
+  const counts = Object.fromEntries(
+    ["critical", "high", "medium", "low"].map((s) => [
+      s,
+      issues.filter((i) => i.severity === s).length,
+    ]),
+  );
+  const ai = audit?.summary?.aiVisibility;
+  const recs = issues.filter((i) => i.category === "ai_visibility");
+  const issueCounts = Object.fromEntries(["open", "fixed", "ignored"].map((s) => [s, issues.filter((i) => (i.status || "open") === s).length]));
+  const visibleIssues = (category) => issues.filter((i) => {
+    const matchesCategory = category === "ai" ? i.category === "ai_visibility" : i.category !== "ai_visibility";
+    const matchesText = !issueQuery || `${i.title} ${i.description} ${i.category}`.toLowerCase().includes(issueQuery.toLowerCase());
+    return matchesCategory && matchesText && (issueSeverity === "all" || i.severity === issueSeverity) && (issueStatus === "all" || (i.status || "open") === issueStatus);
+  });
+  const historySites = [...new Map(history.map((a) => [domainOf(a.websiteUrl), a.websiteUrl])).entries()].filter(([host]) => host);
+  const historyFiltered = history.filter((a) => (historySite === "all" || domainOf(a.websiteUrl) === historySite) && (historyStatus === "all" || a.status === historyStatus) && (!historyQuery || a.websiteUrl.toLowerCase().includes(historyQuery.toLowerCase())));
+  const trendAudits = history.filter((a) => a.status === "completed" && domainOf(a.websiteUrl) === trendSite).slice().reverse().slice(-12);
+  const completedHistory = history.filter((a) => a.status === "completed");
+  const compareOlder = history.find((a) => a.id === compareIds.older);
+  const compareOptions = completedHistory.filter((a) => a.id !== compareIds.older && (!compareOlder || domainOf(a.websiteUrl) === domainOf(compareOlder.websiteUrl)));
+  return (
+    <main>
+      <header className="hero">
+        <div>
+          <p className="eyebrow">INTELLIGENCE & HEALTH PLATFORM</p>
+          <h1>Website AI Visibility & SEO Audit</h1>
+          <p className="muted">
+            AI discoverability first · Evidence-based recommendations ·
+            Infrastructure diagnostics
+          </p>
+        </div>
+        <button onClick={loadDiagnostics} disabled={diagBusy}>
+          {diagBusy ? "Refreshing…" : "Refresh system health"}
+        </button>
+      </header>
+      <nav className="tabs">
+        <button
+          className={tab === "ai" ? "active" : ""}
+          onClick={() => setTab("ai")}
+        >
+          AI Visibility Audit
+        </button>
+        <button
+          className={tab === "infra" ? "active" : ""}
+          onClick={() => setTab("infra")}
+        >
+          Infrastructure Health
+        </button>
+        <button
+          className={tab === "history" ? "active" : ""}
+          onClick={() => setTab("history")}
+        >
+          Audit History
+        </button>
+      </nav>
+      {tab === "infra" && (
+        <>
+          {diagError && <section className="card error">{diagError}</section>}
+          <div className="grid">
+            <Metric
+              label="API"
+              value={<Status value={diag?.application?.api?.status} />}
+              detail={`Node ${diag?.api?.node || "—"} · PID ${diag?.api?.pid || "—"}`}
+            />
+            <Metric
+              label="MongoDB"
+              value={<Status value={diag?.mongodb?.status} />}
+              detail={`${diag?.mongodb?.database || "Database"} · ${diag?.mongodb?.version || "version unavailable"}`}
+            />
+            <Metric
+              label="Audit queue"
+              value={<Status value={diag?.queue?.status} />}
+              detail={`${diag?.queue?.queue?.queued ?? 0} queued · ${diag?.queue?.queue?.processing ?? 0} processing`}
+            />
+            <Metric
+              label="Worker"
+              value={<Status value={diag?.application?.worker?.status} />}
+              detail={`${diag?.application?.worker?.workers?.length || 0} active worker(s)`}
+            />
+          </div>
+          <section className="card">
+            <h2>Server & runtime</h2>
+            <div className="grid">
+              <Metric
+                label="Host / OS"
+                value={diag?.server?.hostname || "—"}
+                detail={`${diag?.server?.platform || ""} ${diag?.server?.release || ""}`}
+              />
+              <Metric
+                label="CPU"
+                value={diag?.server?.cpuCount ?? "—"}
+                detail={diag?.server?.cpuModel}
+              />
+              <Metric
+                label="Memory used"
+                value={`${diag?.server?.memory?.usedPercent ?? "—"}%`}
+                detail={`${diag?.server?.memory?.usedMB ?? "—"} MB / ${diag?.server?.memory?.totalMB ?? "—"} MB`}
+              />
+              <Metric
+                label="Process uptime"
+                value={`${diag?.server?.processUptimeSeconds ?? "—"}s`}
+                detail={`System uptime ${diag?.server?.systemUptimeSeconds ?? "—"}s`}
+              />
+            </div>
+            <p>
+              Load average:{" "}
+              {(diag?.server?.loadAverage || []).join(" · ") || "—"} | Disk:{" "}
+              {diag?.server?.disk?.usedPercent ?? "—"}% used (
+              {diag?.server?.disk?.freeMB ?? "—"} MB free)
+            </p>
+          </section>
+          <section className="card">
+            <h2>MongoDB database</h2>
+            <p>
+              Host: {diag?.mongodb?.host || "—"} · Port:{" "}
+              {diag?.mongodb?.port || "—"} · Database:{" "}
+              {diag?.mongodb?.database || "—"}
+            </p>
+            <div className="grid">
+              <Metric
+                label="Collections"
+                value={diag?.mongodb?.totals?.collections}
+              />
+              <Metric
+                label="Documents"
+                value={diag?.mongodb?.totals?.documents}
+              />
+              <Metric
+                label="Data size"
+                value={`${diag?.mongodb?.totals?.dataMB ?? "—"} MB`}
+              />
+              <Metric
+                label="Index size"
+                value={`${diag?.mongodb?.totals?.indexStorageMB ?? "—"} MB`}
+              />
+            </div>
+            <div className="tableWrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Collection</th>
+                    <th>Documents</th>
+                    <th>Storage</th>
+                    <th>Indexes</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(diag?.mongodb?.collections || []).map((c) => (
+                    <tr key={c.name}>
+                      <td>{c.name}</td>
+                      <td>{c.documents ?? "—"}</td>
+                      <td>{c.storageMB ?? "—"} MB</td>
+                      <td>{c.indexes ?? "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <section className="card">
+            <h2>MongoDB audit queue</h2>
+            <div className="grid">
+              {[
+                "queued",
+                "processing",
+                "completed",
+                "failed",
+                "expired",
+              ].map((k) => (
+                <Metric
+                  key={k}
+                  label={pretty(k)}
+                  value={diag?.queue?.queue?.[k] ?? "—"}
+                />
+              ))}
+            </div>
+          </section>
+          <section className="card">
+            <h2>API information & endpoints</h2>
+            <p>
+              {diag?.api?.name} · {diag?.api?.version} ·{" "}
+              {diag?.api?.environment}
+            </p>
+            <div className="tableWrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Method</th>
+                    <th>Endpoint</th>
+                    <th>Description</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(diag?.api?.endpoints || []).map((e) => (
+                    <tr key={e.method + e.path}>
+                      <td>
+                        <b>{e.method}</b>
+                      </td>
+                      <td>
+                        <code>{e.path}</code>
+                      </td>
+                      <td>{e.description}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <details>
+              <summary>Raw diagnostics payload</summary>
+              <pre>{JSON.stringify(diag, null, 2)}</pre>
+            </details>
+          </section>
+        </>
+      )}
+      {tab === "ai" && (
+        <>
+          <section className="card">
+            <h2>Run an AI visibility audit</h2>
+            <p className="muted">
+              Evaluates crawl access, AI-readable resources, entity signals,
+              structured data, content usefulness and independent brand
+              references.
+            </p>
+            <form onSubmit={submit}>
+              <input
+                type="url"
+                required
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                placeholder="https://yourwebsite.com"
+              />
+              <button disabled={busy || !url.trim()}>
+                {busy ? "Audit running…" : "Run AI visibility audit"}
+              </button>
+              <button type="button" className="secondaryButton" onClick={resetAudit}>
+                Reset for new audit
+              </button>
+            </form>
+            {error && <p className="error">{error}</p>}
+          </section>
+          {audit && (
+            <>
+              <div className="grid">
+                <Metric
+                  label="AI visibility score"
+                  value={fmt(audit.summary?.aiVisibilityScore)}
+                  detail={`${ai?.testedChecks ?? 0}/${ai?.totalChecks ?? 0} AI checks tested · ${ai?.coveragePercent ?? (ai?.totalChecks ? Math.round((ai.testedChecks / ai.totalChecks) * 100) : 0)}% coverage`}
+                />
+                <Metric
+                  label="Overall score"
+                  value={fmt(audit.overallScore)}
+                  detail="Weighted across tested categories"
+                />
+                <Metric
+                  label="Pages crawled"
+                  value={pages.length}
+                  detail="Maximum 100 pages"
+                />
+                <Metric
+                  label="AI recommendations"
+                  value={recs.length}
+                  detail="Prioritized improvement actions"
+                />
+              </div>
+              {audit.status === "completed" && <section className="auditComplete"><span className="completeMark">✓</span><div><b>Audit complete</b><p>{audit.websiteUrl} · {new Date(audit.completedAt || audit.startedAt).toLocaleString()}</p></div><div className="auditActions"><button className="secondaryButton" onClick={() => downloadAuditReport("markdown")}>Download report</button><button className="secondaryButton" onClick={() => downloadAuditReport("json")}>Export JSON</button><button className="secondaryButton" onClick={() => setTab("history")}>View history</button></div></section>}
+              {issues.length > 0 && <section className="card issueToolbar">
+                <div className="sectionHeading"><div><p className="eyebrow">FINDINGS WORKSPACE</p><h2>Track audit findings</h2><p className="muted">Search findings, filter by severity or status, and update each item as you work.</p></div><div className="issueStatusCounts">{["open","fixed","ignored"].map((s) => <span key={s} className={`issueCount ${s}`}><b>{issueCounts[s]}</b> {pretty(s)}</span>)}</div></div>
+                <div className="issueFilters"><input type="search" value={issueQuery} onChange={(e) => setIssueQuery(e.target.value)} placeholder="Search findings or categories" aria-label="Search findings"/><select value={issueSeverity} onChange={(e) => setIssueSeverity(e.target.value)} aria-label="Filter findings by severity"><option value="all">All severities</option>{["critical","high","medium","low"].map((s) => <option key={s} value={s}>{pretty(s)}</option>)}</select><select value={issueStatus} onChange={(e) => setIssueStatus(e.target.value)} aria-label="Filter findings by status"><option value="all">All statuses</option>{["open","fixed","ignored"].map((s) => <option key={s} value={s}>{pretty(s)}</option>)}</select><button className="secondaryButton" onClick={() => {setIssueQuery("");setIssueSeverity("all");setIssueStatus("all");}}>Clear filters</button></div>
+              </section>}
+              {["queued", "running"].includes(audit.status) && (
+                <section className="card liveProgress" aria-live="polite">
+                  <div className="rowBetween">
+                    <h2>Live audit progress</h2>
+                    <b>{audit.progress?.percent ?? 0}%</b>
+                  </div>
+                  <div
+                    role="progressbar"
+                    aria-label="Audit progress"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={audit.progress?.percent ?? 0}
+                    style={{
+                      height: 12,
+                      borderRadius: 999,
+                      overflow: "hidden",
+                      background: "var(--line, #e5e7eb)",
+                      margin: "12px 0",
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: `${Math.min(100, Math.max(0, audit.progress?.percent ?? 0))}%`,
+                        height: "100%",
+                        background: "var(--accent, #16a36a)",
+                        transition: "width 350ms ease",
+                      }}
+                    />
+                  </div>
+                  <p><b>{pretty(audit.progress?.stage || audit.status)}</b> · {audit.progress?.message || "Waiting for audit worker…"}</p>
+                  <div className="meta">
+                    Pages fetched: {audit.progress?.pagesFetched ?? 0} ·
+                    Pages attempted: {audit.progress?.pagesAttempted ?? 0} ·
+                    Crawl limit: {audit.progress?.totalPages ?? "—"} ·
+                    Crawl errors: {audit.progress?.crawlErrors ?? 0}
+                  </div>
+                </section>
+              )}
+              {audit.error && (
+                <section className="card error">
+                  Audit error: {audit.error}
+                </section>
+              )}
+              <section className="card">
+                <h2>AI visibility score breakdown</h2>
+                <p className="muted">
+                  AI visibility is the dominant scoring component. Not-tested
+                  checks are excluded rather than treated as passing.
+                </p>
+                <div className="scoreGrid">
+                  {cats.map((c) => (
+                    <div key={c} className="scoreItem">
+                      <div className="rowBetween">
+                        <b>{pretty(c)}</b>
+                        <b>{fmt(audit.categoryScores?.[c])}</b>
+                      </div>
+                      <div className="bar">
+                        <span
+                          style={{
+                            width: `${audit.categoryScores?.[c] ?? 0}%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <p>{ai?.note}</p>
+              </section>
+              <PageSpeedPanel data={audit.summary?.pagespeed} />
+              <section className="card">
+                <h2>Priority AI visibility improvement plan</h2>
+                {visibleIssues("ai").length === 0 ? (
+                  <p>
+                    {recs.length === 0 ? "No AI visibility recommendations were generated from the tested signals. Review test coverage before concluding the site is fully optimized." : "No AI findings match these filters. Clear filters to see all AI findings."}
+                  </p>
+                ) : (
+                  visibleIssues("ai").map((r, i) => (
+                    <article className="recommendation" key={r._id || i}>
+                      <div className="rowBetween">
+                        <h3>
+                          {i + 1}. {r.title}
+                        </h3>
+                        <span className={`severity ${r.severity}`}>
+                          {r.severity}
+                        </span>
+                      </div>
+                      <div className="issueStatusRow"><span>Issue status</span><select aria-label={`Status for ${r.title}`} value={r.status || "open"} onChange={(e) => updateIssueStatus(r, e.target.value)}><option value="open">Open</option><option value="fixed">Fixed</option><option value="ignored">Ignored</option></select></div>
+                      <p>{r.description}</p>
+                      <p>
+                        <b>Recommended fix:</b> {r.recommendation}
+                      </p>
+                      <div className="meta">
+                        Effort: {pretty(r.effort)} · Potential score impact:{" "}
+                        {r.scoreImpact ?? "—"} points (heuristic)
+                      </div>
+                      {r.implementationSteps?.length > 0 && (
+                        <>
+                          <b>Implementation steps</b>
+                          <ol>
+                            {r.implementationSteps.map((s, j) => (
+                              <li key={j}>{s}</li>
+                            ))}
+                          </ol>
+                        </>
+                      )}
+                      <p>
+                        <b>How to verify:</b>{" "}
+                        {r.verification ||
+                          "Re-run the audit and inspect the evidence."}
+                      </p>
+                      <details>
+                        <summary>Evidence</summary>
+                        <pre>{JSON.stringify(r.evidence, null, 2)}</pre>
+                        {(r.affectedUrls || []).map((u) => (
+                          <p key={u}>
+                            <a href={u} target="_blank" rel="noreferrer">
+                              {u}
+                            </a>
+                          </p>
+                        ))}
+                      </details>
+                    </article>
+                  ))
+                )}
+              </section>
+              <section className="card">
+                <h2>AI visibility checks</h2>
+                <div className="tableWrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Check</th>
+                        <th>Result</th>
+                        <th>Evidence</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(ai?.checks || []).map((c) => (
+                        <tr key={c.name}>
+                          <td>{c.name}</td>
+                          <td>
+                            <Status
+                              value={
+                                !c.tested
+                                  ? "not_tested"
+                                  : c.passed
+                                    ? "passed"
+                                    : "needs_attention"
+                              }
+                            />
+                          </td>
+                          <td>
+                            <pre>{JSON.stringify(c.evidence)}</pre>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+              <section className="card">
+                <h2>SEO & technical issues</h2>
+                <div className="grid">
+                  {Object.entries(counts).map(([s, n]) => (
+                    <Metric key={s} label={s.toUpperCase()} value={n} />
+                  ))}
+                </div>
+                {visibleIssues("technical").map((i) => (
+                    <article className="recommendation" key={i._id}>
+                      <div className="rowBetween"><h3>{i.title} <span className={`severity ${i.severity}`}>{i.severity}</span></h3><select aria-label={`Status for ${i.title}`} value={i.status || "open"} onChange={(e) => updateIssueStatus(i, e.target.value)}><option value="open">Open</option><option value="fixed">Fixed</option><option value="ignored">Ignored</option></select></div>
+                      <p>{i.description}</p>
+                      <p>
+                        <b>Fix:</b> {i.recommendation}
+                      </p>
+                    </article>
+                  ))}
+              </section>
+              <section className="card">
+                <h2>Audit evidence</h2>
+                <p>
+                  Pages attempted:{" "}
+                  {audit.summary?.crawl?.coverage?.attempted ?? "—"} ·
+                  robots.txt: {audit.summary?.robots?.status || "Not Tested"} ·
+                  PageSpeed mobile:{" "}
+                  {audit.summary?.pagespeed?.mobile?.scores?.performance ??
+                    "Not Tested"}{" "}
+                  · desktop:{" "}
+                  {audit.summary?.pagespeed?.desktop?.scores?.performance ??
+                    "Not Tested"}
+                </p>
+                <details>
+                  <summary>AI crawler policy</summary>
+                  <pre>
+                    {JSON.stringify(audit.summary?.aiCrawlers || [], null, 2)}
+                  </pre>
+                </details>
+                <details>
+                  <summary>AI resources</summary>
+                  <pre>
+                    {JSON.stringify(audit.summary?.aiResources || [], null, 2)}
+                  </pre>
+                </details>
+              </section>
+            </>
+          )}
+        </>
+      )}
+      {tab === "history" && (
+        <section className="card">
+          <div className="sectionHeading historyHeading"><div><p className="eyebrow">MONITORING</p><h2>Audit history & trends</h2><p className="muted">Follow score movement and compare completed runs for the same site.</p></div><span className="countBadge">{history.length} saved audits</span></div>
+          <section className="trendPanel"><div className="rowBetween"><div><h3>Score trend</h3><p className="muted">Last 12 completed audits for one website.</p></div><select aria-label="Choose website for score trend" value={trendSite} onChange={(e) => setTrendSite(e.target.value)}>{historySites.map(([host, siteUrl]) => <option key={host} value={host}>{host || siteUrl}</option>)}</select></div><ScoreTrend audits={trendAudits}/></section>
+          <div className="compareControls">
+            <label>Earlier audit<select value={compareIds.older} onChange={(e) => {setCompareIds({older:e.target.value,newer:""});setComparison(null);}}><option value="">Choose an audit</option>{completedHistory.map((a) => <option key={a.id} value={a.id}>{a.websiteUrl} · {new Date(a.startedAt).toLocaleString()}</option>)}</select></label>
+            <label>Later audit<select value={compareIds.newer} onChange={(e) => {setCompareIds((v) => ({ ...v, newer: e.target.value }));setComparison(null);}}><option value="">Choose a later audit</option>{compareOptions.map((a) => <option key={a.id} value={a.id}>{a.websiteUrl} · {new Date(a.startedAt).toLocaleString()}</option>)}</select></label>
+            <button onClick={compareAudits} disabled={compareBusy || !compareIds.older || !compareIds.newer}>{compareBusy ? "Comparing…" : "Compare audits"}</button>
+          </div>
+          {comparison && <section className="comparisonPanel">
+            <div className="rowBetween"><div><h3>Change summary</h3><p className="muted">{comparison.older.websiteUrl} · {new Date(comparison.older.startedAt).toLocaleDateString()} → {new Date(comparison.newer.startedAt).toLocaleDateString()}</p></div><button className="secondaryButton" onClick={() => setComparison(null)}>Clear comparison</button></div>
+            <div className="comparisonStats"><div><small>Overall score</small><b>{fmt(comparison.older.overallScore)} → {fmt(comparison.newer.overallScore)} <span className="delta">{comparison.older.overallScore != null && comparison.newer.overallScore != null ? `${comparison.newer.overallScore - comparison.older.overallScore > 0 ? "+" : ""}${comparison.newer.overallScore - comparison.older.overallScore}` : "—"}</span></b></div><div><small>AI visibility</small><b>{fmt(comparison.older.aiVisibilityScore)} → {fmt(comparison.newer.aiVisibilityScore)} <span className="delta">{comparison.older.aiVisibilityScore != null && comparison.newer.aiVisibilityScore != null ? `${comparison.newer.aiVisibilityScore - comparison.older.aiVisibilityScore > 0 ? "+" : ""}${comparison.newer.aiVisibilityScore - comparison.older.aiVisibilityScore}` : "—"}</span></b></div><div><small>Issues added</small><b>{comparison.added.length}</b></div><div><small>Issues resolved</small><b>{comparison.resolved.length}</b></div></div>
+            <div className="tableWrap"><table><thead><tr><th>Score category</th><th>Earlier</th><th>Later</th><th>Change</th></tr></thead><tbody>{[...new Set([...Object.keys(comparison.older.categoryScores || {}), ...Object.keys(comparison.newer.categoryScores || {})])].map((c) => { const before = comparison.older.categoryScores?.[c], after = comparison.newer.categoryScores?.[c]; return <tr key={c}><td>{pretty(c)}</td><td>{fmt(before)}</td><td>{fmt(after)}</td><td>{before != null && after != null ? `${after - before > 0 ? "+" : ""}${after - before}` : "—"}</td></tr>; })}</tbody></table></div>
+            <div className="comparisonIssues"><div><b>New issues ({comparison.added.length})</b>{comparison.added.length ? <ul>{comparison.added.map((i) => <li key={i._id}>{i.title} <span className={`severity ${i.severity}`}>{i.severity}</span></li>)}</ul> : <p className="muted">No new issues found.</p>}</div><div><b>Resolved since earlier audit ({comparison.resolved.length})</b>{comparison.resolved.length ? <ul>{comparison.resolved.map((i) => <li key={i._id}>{i.title}</li>)}</ul> : <p className="muted">No previously found issues disappeared.</p>}</div></div>
+          </section>}
+          {history.length === 0 ? (
+            <div className="historyEmpty"><h3>Your audit history will appear here</h3><p>Run an audit to start tracking your website’s scores and findings over time.</p><button onClick={() => setTab("ai")}>Run an audit</button></div>
+          ) : (
+            <><div className="historyFilters"><input type="search" aria-label="Search websites in audit history" placeholder="Search websites" value={historyQuery} onChange={(e) => setHistoryQuery(e.target.value)}/><select aria-label="Filter history by website" value={historySite} onChange={(e) => setHistorySite(e.target.value)}><option value="all">All websites</option>{historySites.map(([host]) => <option key={host} value={host}>{host}</option>)}</select><select aria-label="Filter history by status" value={historyStatus} onChange={(e) => setHistoryStatus(e.target.value)}><option value="all">All statuses</option>{["completed","running","queued","failed"].map((s) => <option key={s} value={s}>{pretty(s)}</option>)}</select><span className="muted">Showing {historyFiltered.length} of {history.length}</span></div>
+            {historyFiltered.length === 0 ? <div className="emptyState">No saved audits match these filters.</div> : <div className="tableWrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Website</th>
+                    <th>Status</th>
+                    <th>AI score</th>
+                    <th>Overall</th>
+                    <th>Started</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {historyFiltered.map((a) => (
+                    <tr key={a.id}>
+                      <td>{a.websiteUrl}</td>
+                      <td>
+                        <div>{a.status}</div>
+                        {["queued", "running"].includes(a.status) && (
+                          <small className="muted">
+                            {a.progress?.percent ?? 0}% · {pretty(a.progress?.stage || "queued")}
+                            <progress max="100" value={a.progress?.percent ?? 0} style={{ display: "block", width: 110, marginTop: 4 }} />
+                          </small>
+                        )}
+                      </td>
+                      <td>{fmt(a.aiVisibilityScore)}</td>
+                      <td>{fmt(a.overallScore)}</td>
+                      <td>
+                        {a.startedAt
+                          ? new Date(a.startedAt).toLocaleString()
+                          : "—"}
+                      </td>
+                      <td>
+                        <div className="historyActions">
+                          <button
+                            onClick={() => {
+                              setTab("ai");
+                              open(a.id);
+                            }}
+                          >
+                            Open
+                          </button>
+                          <button
+                            className="deleteButton"
+                            onClick={() => deleteAudit(a)}
+                            disabled={deleteBusyId === a.id || a.status === "running"}
+                            title={a.status === "running" ? "Running audits cannot be deleted" : "Delete this audit and its stored results"}
+                          >
+                            {deleteBusyId === a.id ? "Deleting…" : "Delete"}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>}</>
+          )}
+        </section>
+      )}
+      <footer className="muted">
+        AI visibility scores are evidence-based heuristics, not guarantees of
+        citations or ranking in ChatGPT, Gemini, Claude, Perplexity or other AI
+        systems. Server diagnostics are scoped to this app's runtime/container.
+      </footer>
+    </main>
+  );
+}

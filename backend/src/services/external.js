@@ -1,0 +1,199 @@
+import axios from "axios";
+import { cfg } from "../config.js";
+
+export async function pageSpeed(url, strategy) {
+  if (!cfg.psi) {
+    return {
+      status: "not_tested",
+      strategy,
+      reason: "PAGESPEED_API_KEY is not configured",
+    };
+  }
+
+  try {
+    // Use URLSearchParams so Axios sends repeated `category` parameters,
+    // exactly as required by the PageSpeed Insights API (not category[]).
+    const params = new URLSearchParams();
+    params.append("url", url);
+    params.append("strategy", String(strategy || "mobile").toLowerCase());
+    params.append("key", cfg.psi);
+    ["performance", "accessibility", "best-practices", "seo"].forEach((category) => {
+      params.append("category", category);
+    });
+
+    const r = await axios.get(
+      "https://www.googleapis.com/pagespeedonline/v5/runPagespeed",
+      { timeout: 90000, params },
+    );
+
+    const lighthouse = r.data.lighthouseResult || {};
+    const cats = lighthouse.categories || {};
+    // Normalize category names so the dashboard always receives the same keys.
+    const categoryKeys = ["performance", "accessibility", "best-practices", "seo"];
+    const normalizedScores = Object.fromEntries(categoryKeys.map((key) => {
+      const category = cats[key];
+      return [key, category?.score == null ? null : Math.round(category.score * 100)];
+    }));
+    const audits = lighthouse.audits || {};
+    const categoryDetails = Object.fromEntries(
+      Object.entries(cats).map(([key, value]) => [
+        key,
+        {
+          score: value.score == null ? null : Math.round(value.score * 100),
+          title: value.title || key,
+          description: value.description || "",
+          auditRefs: (value.auditRefs || []).map((ref) => ({
+            id: ref.id,
+            weight: ref.weight ?? 0,
+            group: ref.group || null,
+            score: audits[ref.id]?.score ?? null,
+          })),
+        },
+      ]),
+    );
+
+    const metrics = {};
+    for (const id of [
+      "first-contentful-paint",
+      "largest-contentful-paint",
+      "speed-index",
+      "total-blocking-time",
+      "cumulative-layout-shift",
+      "interaction-to-next-paint",
+      "server-response-time",
+    ]) {
+      const item = audits[id];
+      metrics[id] = {
+        id,
+        title: item?.title || id,
+        description: item?.description || "",
+        displayValue: item?.displayValue ?? null,
+        numericValue: item?.numericValue ?? null,
+        score: item?.score == null ? null : Math.round(item.score * 100),
+        scoreDisplayMode: item?.scoreDisplayMode || null,
+      };
+    }
+
+    const opportunities = Object.entries(audits)
+      .filter(([, item]) =>
+        item &&
+        item.details?.type === "opportunity" &&
+        item.score != null &&
+        item.score < 0.9
+      )
+      .map(([id, item]) => ({
+        id,
+        title: item.title || id,
+        description: item.description || "",
+        displayValue: item.displayValue || null,
+        score: item.score == null ? null : Math.round(item.score * 100),
+        savingsMs: item.details?.overallSavingsMs ?? null,
+        savingsBytes: item.details?.overallSavingsBytes ?? null,
+        items: (item.details?.items || []).slice(0, 5).map((entry) => ({
+          url: entry.url || entry.entity?.url || null,
+          label: entry.label || entry.node?.snippet || null,
+          totalBytes: entry.totalBytes ?? null,
+          wastedBytes: entry.wastedBytes ?? null,
+          wastedMs: entry.wastedMs ?? null,
+        })),
+      }))
+      .sort((a, b) => (b.savingsMs || 0) - (a.savingsMs || 0))
+      .slice(0, 15);
+
+    const diagnostics = Object.entries(audits)
+      .filter(([, item]) =>
+        item &&
+        item.score != null &&
+        item.score < 1 &&
+        !item.details?.type?.includes("opportunity") &&
+        item.scoreDisplayMode !== "notApplicable" &&
+        item.scoreDisplayMode !== "informative"
+      )
+      .map(([id, item]) => ({
+        id,
+        title: item.title || id,
+        description: item.description || "",
+        displayValue: item.displayValue || null,
+        score: Math.round(item.score * 100),
+        scoreDisplayMode: item.scoreDisplayMode || null,
+      }))
+      .slice(0, 30);
+
+    return {
+      status: "tested",
+      strategy,
+      requestedUrl: url,
+      finalUrl: lighthouse.finalDisplayedUrl || url,
+      fetchTime: r.data.analysisUTCTimestamp || null,
+      lighthouseVersion: lighthouse.lighthouseVersion || null,
+      userAgent: lighthouse.userAgent || null,
+      scores: normalizedScores,
+      categories: categoryDetails,
+      metrics,
+      opportunities,
+      diagnostics,
+    };
+  } catch (e) {
+    return {
+      status: "not_tested",
+      strategy,
+      error: e.response?.data?.error?.message || e.message,
+    };
+  }
+}
+
+export async function brandMentions(host) {
+  if (!cfg.searchUrl || !cfg.searchKey) {
+    return {
+      status: "not_tested",
+      reason: "Search provider not configured",
+    };
+  }
+
+  try {
+    const response = await axios.post(
+      cfg.searchUrl,
+      {
+        query: `"${host}" -site:${host}`,
+        search_depth: "basic",
+        topic: "general",
+        max_results: 10,
+        include_answer: false,
+        include_raw_content: false,
+      },
+      {
+        timeout: 20000,
+        headers: {
+          Authorization: `Bearer ${cfg.searchKey}`,
+          "Content-Type": "application/json",
+        },
+      }
+    );
+
+    const results = (response.data.results || []).map((item) => ({
+      title: item.title || "",
+      url: item.url || "",
+      snippet: item.content || "",
+      score: item.score ?? null,
+    }));
+
+    return {
+      status: "tested",
+      provider: "tavily",
+      query: `"${host}" -site:${host}`,
+      totalResults: results.length,
+      results,
+    };
+  } catch (error) {
+    return {
+      status: "not_tested",
+      provider: "tavily",
+      error:
+        error.response?.data?.detail ||
+        error.response?.data?.message ||
+        error.response?.data?.error ||
+        error.message,
+    };
+  }
+}
+
