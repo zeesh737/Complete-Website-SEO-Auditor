@@ -18,6 +18,21 @@ export const Issue=mongoose.model('Issue',new mongoose.Schema({
  affectedUrls:[String],evidence:mixed,recommendation:String,implementationSteps:[String],effort:String,impact:String,scoreImpact:Number,verification:String
 },{timestamps:true}));
 
+export const AccessibilityAudit = mongoose.model('AccessibilityAudit', new mongoose.Schema({
+ requestedUrl: { type: String, required: true, index: true },
+ finalUrl: String,
+ strategy: { type: String, enum: ['mobile', 'desktop'], default: 'mobile' },
+ engine: String,
+ status: String,
+ score: { type: Number, default: null },
+ passedChecks: Number,
+ failedChecks: Number,
+ testedChecks: Number,
+ totalChecks: Number,
+ coveragePercent: Number,
+ result: { type: mixed, required: true }
+}, { timestamps: true }));
+
 
 // MongoDB-backed durable audit queue. Jobs are claimed atomically by a worker.
 export const AuditJob = mongoose.model('AuditJob', new mongoose.Schema({

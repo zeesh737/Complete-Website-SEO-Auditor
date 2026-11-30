@@ -269,6 +269,84 @@ function AccessibilityAuditPanel() {
   );
 }
 
+function AccessibilityHistoryPanel() {
+  const [audits, setAudits] = useState([]);
+  const [selected, setSelected] = useState(null);
+  const [busy, setBusy] = useState(true);
+  const [selectedBusy, setSelectedBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function loadHistory() {
+    setBusy(true);
+    setError('');
+    try {
+      setAudits(await call('/api/accessibility/history?limit=100'));
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  useEffect(() => { loadHistory(); }, []);
+
+  async function openAudit(id) {
+    setSelectedBusy(true);
+    setError('');
+    try {
+      setSelected(await call(`/api/accessibility/history/${id}`));
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setSelectedBusy(false);
+    }
+  }
+
+  return (
+    <section className="accessibilityPage">
+      <section className="card">
+        <div className="rowBetween">
+          <div><p className="eyebrow">SAVED PAGE CHECKS</p><h2>Accessibility audit history</h2><p className="muted">Every successful page audit is saved to the project database with its findings and code suggestions.</p></div>
+          <button type="button" className="secondaryButton" onClick={loadHistory} disabled={busy}>{busy ? 'Refreshing…' : 'Refresh history'}</button>
+        </div>
+        {error && <p className="error" role="alert">{error}</p>}
+        {busy ? <p className="muted" role="status">Loading saved accessibility audits…</p> : audits.length === 0 ? <div className="emptyState"><b>No accessibility audits saved yet.</b><p>Run a page accessibility audit and it will appear here automatically.</p></div> : (
+          <div className="tableWrap accessibilityHistoryTable">
+            <table>
+              <thead><tr><th>Page</th><th>Audited</th><th>Device</th><th>Score</th><th>Issues</th><th></th></tr></thead>
+              <tbody>{audits.map((audit) => <tr key={audit.id}>
+                <td><a href={audit.finalUrl || audit.requestedUrl} target="_blank" rel="noreferrer">{audit.requestedUrl}</a><small>{audit.engine}</small></td>
+                <td>{new Date(audit.createdAt).toLocaleString()}</td>
+                <td>{pretty(audit.strategy)}</td>
+                <td>{audit.score == null ? 'Not scored' : `${audit.score}/100`}</td>
+                <td>{audit.failedChecks ?? '—'}</td>
+                <td><button type="button" className="secondaryButton" onClick={() => openAudit(audit.id)}>{selectedBusy ? 'Loading…' : 'View report'}</button></td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+        )}
+      </section>
+      {selected && <section className="card accessibilityHistoryReport">
+        <div className="rowBetween"><div><p className="eyebrow">SAVED REPORT</p><h2>Accessibility findings</h2><p className="muted">{selected.requestedUrl} · {new Date(selected.createdAt).toLocaleString()}</p></div><button type="button" className="secondaryButton" onClick={() => setSelected(null)}>Close report</button></div>
+        <div className="grid">
+          <Metric label="Accessibility score" value={selected.score == null ? 'Not scored' : `${selected.score}/100`} detail={selected.engine} />
+          <Metric label="Checks passed" value={selected.passedChecks ?? 0} detail={`${selected.testedChecks ?? 0} checks tested`} />
+          <Metric label="Issues found" value={selected.failedChecks ?? selected.findings?.length ?? 0} detail={pretty(selected.strategy)} />
+        </div>
+        {selected.reason && <p className="warnText">Lighthouse note: {selected.reason}</p>}
+        <p className="accessibilityLimitations">{selected.limitations}</p>
+        {(selected.findings || []).length === 0 ? <div className="emptyState">No automated issues were found in this saved report.</div> : selected.findings.map((finding, index) => <article className="recommendation accessibilityFinding" key={`${finding.id}-${index}`}>
+          <div className="rowBetween"><h3>{finding.title}</h3><span className={`severity ${finding.severity}`}>{pretty(finding.severity)}</span></div>
+          <p>{finding.description}</p>
+          <div className="accessibilityMeta"><code>{finding.id}</code>{finding.wcag && <span>WCAG {finding.wcag}</span>}{finding.nodeCount > 0 && <span>{finding.nodeCount} affected elements</span>}{finding.helpUrl && <a href={finding.helpUrl} target="_blank" rel="noreferrer">Check guidance</a>}</div>
+          {finding.nodes?.length > 0 && <details className="accessibilityEvidence"><summary>View affected elements</summary><div className="accessibilityNodes">{finding.nodes.map((node, nodeIndex) => <div key={nodeIndex}><code>{node.selector || 'Element selector unavailable'}</code>{node.html && <pre>{node.html}</pre>}{node.explanation && <p>{node.explanation}</p>}</div>)}</div></details>}
+          {finding.codeSuggestion && <div className="accessibilitySuggestion"><b>Suggested code ({finding.codeSuggestion.language})</b><p>{finding.codeSuggestion.note}</p><pre><code>{finding.codeSuggestion.code}</code></pre></div>}
+        </article>)}
+      </section>}
+    </section>
+  );
+}
+
 export default function Home() {
   const [url, setUrl] = useState(""),
     [history, setHistory] = useState([]),
@@ -530,8 +608,15 @@ export default function Home() {
         >
           Page Accessibility
         </button>
+        <button
+          className={tab === "accessibility-history" ? "active" : ""}
+          onClick={() => setTab("accessibility-history")}
+        >
+          Accessibility History
+        </button>
       </nav>
       {tab === "accessibility" && <AccessibilityAuditPanel />}
+      {tab === "accessibility-history" && <AccessibilityHistoryPanel />}
       {tab === "infra" && (
         <>
           {diagError && <section className="card error">{diagError}</section>}

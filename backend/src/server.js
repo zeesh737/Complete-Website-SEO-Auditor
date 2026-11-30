@@ -1,5 +1,5 @@
 import express from 'express';import cors from 'cors';import {z} from 'zod';import {connectDB} from './db.js';import {cfg} from './config.js';import { enqueueAudit, removeQueuedAuditJob } from './queue.js';
-import {Audit,Page,Issue} from './models.js';import {validateURL} from './services/security.js';
+import {Audit,Page,Issue,AccessibilityAudit} from './models.js';import {validateURL} from './services/security.js';
 import { auditPageAccessibility } from './services/accessibility.js';
 import { apiInformation, serverDiagnostics, mongoDiagnostics, queueDiagnostics, applicationDiagnostics, allDiagnostics, recordRequest, apiRequestDiagnostics } from './services/diagnostics.js';
 import mongoose from 'mongoose';
@@ -14,6 +14,20 @@ app.get('/api/diagnostics/server',async(req,res)=>res.json(await serverDiagnosti
 app.get('/api/diagnostics/mongodb',async(req,res)=>{const d=await mongoDiagnostics();res.status(d.status==='down'?503:200).json(d)});
 app.get('/api/diagnostics/queue',async(req,res)=>res.json(await queueDiagnostics()));
 app.get('/api/diagnostics/application',async(req,res)=>res.json(await applicationDiagnostics()));
+app.get('/api/accessibility/history', async (req, res) => {
+ const limit = Math.min(200, Math.max(1, Number.parseInt(req.query.limit, 10) || 50));
+ const rows = await AccessibilityAudit.find().sort({ createdAt: -1 }).limit(limit).select('-result -__v').lean();
+ res.json(rows.map((row) => ({ ...row, id: String(row._id), _id: undefined })));
+});
+app.get('/api/accessibility/history/:id', async (req, res) => {
+ try {
+  const audit = await AccessibilityAudit.findById(req.params.id).lean();
+  if (!audit) return res.status(404).json({ error: 'Accessibility audit not found' });
+  res.json({ id: String(audit._id), ...audit.result, createdAt: audit.createdAt });
+ } catch {
+  res.status(400).json({ error: 'Invalid accessibility audit ID' });
+ }
+});
 app.post('/api/accessibility', async (req, res) => {
  const parsed = z.object({ url: z.string().min(1).max(2048), strategy: z.enum(['mobile', 'desktop']).default('mobile') }).safeParse(req.body);
  if (!parsed.success) return res.status(400).json({ error: 'Provide a valid public HTTP(S) page URL and a mobile or desktop strategy.' });
@@ -22,7 +36,21 @@ app.post('/api/accessibility', async (req, res) => {
  catch (error) { return res.status(400).json({ error: error.message || 'Provide a valid public HTTP(S) page URL.' }); }
  try {
   const result = await auditPageAccessibility(validated.url, parsed.data.strategy);
-  res.json(result);
+  const saved = await AccessibilityAudit.create({
+   requestedUrl: result.requestedUrl || validated.url,
+   finalUrl: result.finalUrl || validated.url,
+   strategy: result.strategy || parsed.data.strategy,
+   engine: result.engine || 'HTML document checks',
+   status: result.status || 'limited',
+   score: result.score ?? null,
+   passedChecks: result.passedChecks,
+   failedChecks: result.failedChecks,
+   testedChecks: result.testedChecks,
+   totalChecks: result.totalChecks,
+   coveragePercent: result.coveragePercent,
+   result
+  });
+  res.json({ ...result, auditId: String(saved._id), createdAt: saved.createdAt });
  } catch (error) {
   res.status(502).json({ error: error.message || 'The accessibility audit could not be completed.' });
  }
