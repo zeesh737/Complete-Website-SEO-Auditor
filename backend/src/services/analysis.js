@@ -7,28 +7,74 @@ const TYPES = [
   "Article",
   "BreadcrumbList",
 ];
-function types(v, out = []) {
-  if (Array.isArray(v)) v.forEach((x) => types(x, out));
-  else if (v && typeof v === "object") {
-    const t = v["@type"];
-    if (typeof t === "string") out.push(t.split("/").pop());
-    if (Array.isArray(t))
-      t.forEach((x) => out.push(String(x).split("/").pop()));
-    Object.values(v).forEach((x) => types(x, out));
+const SCHEMA_PROPERTY_RULES = {
+  Organization: { required: ["name", "url"], recommended: ["description", "logo", "sameAs"] },
+  WebSite: { required: ["name", "url"], recommended: ["description", "publisher", "potentialAction"] },
+  Product: { required: ["name"], recommended: ["description", "image", "offers.price", "offers.priceCurrency", "offers.availability"] },
+  Article: { required: ["headline", "author", "datePublished"], recommended: ["image", "dateModified", "publisher"] },
+  BreadcrumbList: { required: ["itemListElement"], recommended: ["itemListElement.position", "itemListElement.name", "itemListElement.item"] },
+};
+function schemaNodes(value, out = []) {
+  if (Array.isArray(value)) value.forEach((item) => schemaNodes(item, out));
+  else if (value && typeof value === "object") {
+    const rawTypes = Array.isArray(value["@type"]) ? value["@type"] : [value["@type"]];
+    for (const rawType of rawTypes) {
+      if (typeof rawType === "string") out.push({ type: rawType.split("/").pop(), value });
+    }
+    Object.values(value).forEach((child) => {
+      if (child && typeof child === "object") schemaNodes(child, out);
+    });
   }
   return out;
 }
+function hasSchemaPath(value, path) {
+  const [key, ...rest] = path.split(".");
+  const member = value?.[key];
+  if (rest.length) {
+    const members = Array.isArray(member) ? member : [member];
+    return members.some((item) => hasSchemaPath(item, rest.join(".")));
+  }
+  return Array.isArray(member) ? member.length > 0 : member !== undefined && member !== null && member !== "";
+}
 export function schemas(pages) {
-  const map = Object.fromEntries(TYPES.map((t) => [t, []])),
-    bad = [];
+  const map = Object.fromEntries(TYPES.map((t) => [t, []]));
+  const instances = Object.fromEntries(Object.keys(SCHEMA_PROPERTY_RULES).map((t) => [t, []]));
+  const bad = [];
   for (const p of pages)
     for (const s of p.structuredData || []) {
       if (s.parseError) {
         bad.push(p.url);
         continue;
       }
-      for (const t of new Set(types(s))) if (map[t]) map[t].push(p.url);
+      for (const node of schemaNodes(s)) {
+        if (map[node.type]) map[node.type].push(p.url);
+        if (instances[node.type]) instances[node.type].push({ url: p.url, value: node.value });
+      }
     }
+  const propertyValidation = Object.entries(SCHEMA_PROPERTY_RULES).map(([type, rules]) => {
+    const values = instances[type];
+    const pagesByUrl = new Map();
+    for (const instance of values) {
+      const missingRequired = rules.required.filter((property) => !hasSchemaPath(instance.value, property));
+      const missingRecommended = rules.recommended.filter((property) => !hasSchemaPath(instance.value, property));
+      const entry = pagesByUrl.get(instance.url) || { url: instance.url, instances: 0, missingRequired: [], missingRecommended: [] };
+      entry.instances++;
+      entry.missingRequired = [...new Set([...entry.missingRequired, ...missingRequired])];
+      entry.missingRecommended = [...new Set([...entry.missingRecommended, ...missingRecommended])];
+      pagesByUrl.set(instance.url, entry);
+    }
+    const pageResults = [...pagesByUrl.values()];
+    return {
+      type,
+      foundInstances: values.length,
+      required: rules.required,
+      recommended: rules.recommended,
+      completeInstances: values.filter(({ value }) => rules.required.every((property) => hasSchemaPath(value, property))).length,
+      missingRequired: [...new Set(pageResults.flatMap((page) => page.missingRequired))],
+      missingRecommended: [...new Set(pageResults.flatMap((page) => page.missingRecommended))],
+      pages: pageResults,
+    };
+  });
   return {
     types: Object.fromEntries(
       Object.entries(map).map(([k, v]) => [
@@ -36,6 +82,7 @@ export function schemas(pages) {
         { found: !!v.length, urls: [...new Set(v)] },
       ]),
     ),
+    propertyValidation,
     malformedJsonLdUrls: [...new Set(bad)],
   };
 }
