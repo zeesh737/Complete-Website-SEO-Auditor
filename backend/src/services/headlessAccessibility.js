@@ -1,0 +1,269 @@
+import { cfg } from '../config.js';
+import { validateURL } from './security.js';
+import { wcagCriterionByCode } from './wcag.js';
+
+const focusableSelector = 'a[href],area[href],button,input:not([type="hidden"]),select,textarea,[tabindex]:not([tabindex="-1"])';
+
+function criterionFromTags(tags = []) {
+  for (const tag of tags) {
+    const match = String(tag).match(/^wcag(\d)(\d)(\d)$/i);
+    if (match) {
+      const criterion = wcagCriterionByCode(`${match[1]}.${match[2]}.${match[3]}`);
+      if (criterion) return criterion;
+    }
+  }
+  return null;
+}
+
+function impactSeverity(impact) {
+  return ({ critical: 'critical', serious: 'high', moderate: 'medium', minor: 'low' })[impact] || 'medium';
+}
+
+function axeFinding(violation) {
+  const criterion = criterionFromTags(violation.tags);
+  const nodes = (violation.nodes || []).slice(0, 20).map((node) => {
+    const contrast = node.any?.map((check) => check.data).find((data) => data?.fgColor || data?.bgColor || data?.contrastRatio != null);
+    return {
+      selector: node.target?.join(', ') || null,
+      html: node.html || null,
+      explanation: node.failureSummary || node.any?.map((check) => check.message).filter(Boolean).join(' ') || null,
+      ...(contrast ? { contrast: {
+        foreground: contrast.fgColor || null,
+        background: contrast.bgColor || null,
+        ratio: contrast.contrastRatio ?? null,
+        expectedRatio: contrast.expectedContrastRatio ?? null,
+      } } : {}),
+    };
+  });
+  const description = violation.description || violation.help || 'The rendered accessibility check found an issue.';
+  return {
+    id: violation.id,
+    title: violation.help || violation.id,
+    severity: impactSeverity(violation.impact),
+    status: 'failed',
+    impact: violation.impact || null,
+    wcag: criterion ? `${criterion.id} ${criterion.name}` : null,
+    wcagCriterion: criterion,
+    description,
+    helpUrl: violation.helpUrl || null,
+    nodeCount: violation.nodes?.length || 0,
+    nodes,
+    ...(violation.id === 'image-alt' ? { helper: {
+      type: 'alt-text',
+      choices: [
+        'Informative: concise text that communicates the image’s meaning in this context.',
+        'Decorative: alt="" so assistive technology skips the image.',
+        'Functional: describe the action or destination, such as “Search” for a search button icon.',
+      ],
+    } } : {}),
+    ...(violation.id === 'color-contrast' ? { contrastAlternatives: [
+      { foreground: '#173B72', background: '#FFFFFF', ratio: 10.2, minimumRatio: 4.5, snippet: 'color: #173B72; background-color: #FFFFFF;' },
+      { foreground: '#344054', background: '#FFFFFF', ratio: 10.4, minimumRatio: 4.5, snippet: 'color: #344054; background-color: #FFFFFF;' },
+      { foreground: '#FFFFFF', background: '#173B72', ratio: 10.2, minimumRatio: 4.5, snippet: 'color: #FFFFFF; background-color: #173B72;' },
+    ] } : {}),
+    codeSuggestion: {
+      language: violation.id === 'color-contrast' ? 'css' : 'html',
+      code: violation.id === 'color-contrast'
+        ? '/* Example only: confirm against the element’s actual background and states. */\n.text { color: #173B72; background-color: #FFFFFF; }'
+        : '<!-- Update the affected element using the rule guidance. -->',
+      note: violation.help || 'Fix the affected element and re-run the rendered audit.',
+    },
+  };
+}
+
+function checkFromAxe(item, status) {
+  const criterion = criterionFromTags(item.tags);
+  return {
+    id: item.id,
+    title: item.help || item.id,
+    status,
+    wcagCriterion: criterion,
+    score: status === 'passed' ? 100 : status === 'failed' ? 0 : null,
+  };
+}
+
+async function inspectKeyboard(page) {
+  const baseline = await page.locator(focusableSelector).evaluateAll((elements) => elements.map((element) => {
+    const style = getComputedStyle(element);
+    return {
+      outlineStyle: style.outlineStyle,
+      outlineWidth: style.outlineWidth,
+      boxShadow: style.boxShadow,
+      borderColor: style.borderColor,
+      borderWidth: style.borderWidth,
+      backgroundColor: style.backgroundColor,
+      textDecorationLine: style.textDecorationLine,
+    };
+  })).catch(() => []);
+  const dialogs = await page.locator('[role="dialog"][aria-modal="true"]').count().catch(() => 0);
+  await page.evaluate(() => document.activeElement?.blur()).catch(() => {});
+  const sequence = [];
+  const visited = new Map();
+  const focusCandidates = new Map();
+  const maxSteps = Math.min(40, Math.max(8, baseline.length * 2));
+
+  for (let step = 0; step < maxSteps; step += 1) {
+    await page.keyboard.press('Tab').catch(() => {});
+    const active = await page.evaluate(({ selector, baselineStyles }) => {
+      const element = document.activeElement;
+      const elements = [...document.querySelectorAll(selector)];
+      const style = element ? getComputedStyle(element) : null;
+      const outlineVisible = style && style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0 && style.outlineColor !== 'transparent';
+      return {
+        index: elements.indexOf(element),
+        tag: element?.tagName?.toLowerCase() || null,
+        role: element?.getAttribute?.('role') || null,
+        id: element?.id || null,
+        focusVisible: element?.matches?.(':focus-visible') || false,
+        outlineVisible: Boolean(outlineVisible),
+        boxShadowVisible: Boolean(style && style.boxShadow !== 'none'),
+        borderChanged: Boolean(style && elements.indexOf(element) >= 0 && (
+          style.borderColor !== baselineStyles[elements.indexOf(element)]?.borderColor ||
+          style.borderWidth !== baselineStyles[elements.indexOf(element)]?.borderWidth
+        )),
+        backgroundChanged: Boolean(style && elements.indexOf(element) >= 0 && style.backgroundColor !== baselineStyles[elements.indexOf(element)]?.backgroundColor),
+      };
+    }, { selector: focusableSelector, baselineStyles: baseline }).catch(() => null);
+    if (!active?.tag || active.tag === 'body' || active.tag === 'html') continue;
+    sequence.push({ tag: active.tag, role: active.role, id: active.id || null });
+    const visitCount = (visited.get(active.index) || 0) + 1;
+    visited.set(active.index, visitCount);
+    if (active.index >= 0 && active.focusVisible && !active.outlineVisible && !active.boxShadowVisible && !active.borderChanged && !active.backgroundChanged) {
+      focusCandidates.set(active.index, active);
+    }
+    if (active.index >= 0 && visitCount >= 3 && baseline.length > 1) break;
+  }
+
+  return { sequence: sequence.slice(0, 40), focusCandidates: [...focusCandidates.values()], dialogOpen: dialogs > 0, focusableCount: baseline.length };
+}
+
+export async function runHeadlessAccessibility(url, strategy = 'mobile') {
+  if (!cfg.accessibilityBrowserWsEndpoint) {
+    return { unavailable: true, notice: 'The rendered browser check is optional and not configured. Set ACCESSIBILITY_BROWSER_WS_ENDPOINT on the backend to enable Playwright + axe-core.' };
+  }
+
+  const { chromium } = await import('playwright-core');
+  const AxeBuilder = (await import('@axe-core/playwright')).default;
+  let browser;
+  let context;
+  try {
+    await validateURL(url);
+    browser = await chromium.connect(cfg.accessibilityBrowserWsEndpoint, { timeout: 20000 });
+    context = await browser.newContext({
+      viewport: strategy === 'mobile' ? { width: 390, height: 844 } : { width: 1365, height: 900 },
+      deviceScaleFactor: strategy === 'mobile' ? 1 : 1,
+      isMobile: strategy === 'mobile',
+      serviceWorkers: 'block',
+    });
+    let requestCount = 0;
+    await context.route('**/*', async (route) => {
+      const requestUrl = route.request().url();
+      requestCount += 1;
+      if (requestCount > 160) return route.abort();
+      if (/^(data|blob|about):/i.test(requestUrl)) return route.continue();
+      try {
+        const parsed = new URL(requestUrl);
+        if (!['http:', 'https:'].includes(parsed.protocol)) return route.abort();
+        await validateURL(requestUrl);
+        return route.continue();
+      } catch {
+        return route.abort();
+      }
+    });
+    if (typeof context.routeWebSocket === 'function') {
+      await context.routeWebSocket('**/*', (socket) => socket.close({ code: 1008, reason: 'WebSocket blocked by audit safety policy' }));
+    }
+    const page = await context.newPage();
+    page.setDefaultTimeout(10000);
+    const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    if (!response) throw new Error('The browser could not load the page.');
+    await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => {});
+
+    const axeResults = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    const checks = [
+      ...axeResults.passes.map((item) => checkFromAxe(item, 'passed')),
+      ...axeResults.violations.map((item) => checkFromAxe(item, 'failed')),
+      ...axeResults.incomplete.map((item) => checkFromAxe(item, 'manual_review')),
+      ...axeResults.inapplicable.map((item) => checkFromAxe(item, 'not_applicable')),
+    ];
+    const checkMap = new Map(checks.map((check) => [check.id, check]));
+    const findings = axeResults.violations.map(axeFinding);
+    const keyboard = await inspectKeyboard(page);
+    {
+      const criterion = wcagCriterionByCode('2.4.7');
+      const finding = {
+        id: 'keyboard-focus-indicator-review',
+        title: 'Check the visibility of keyboard focus indicators',
+        severity: 'medium',
+        wcag: '2.4.7 Focus Visible',
+        wcagCriterion: criterion,
+        description: keyboard.focusCandidates.length
+          ? 'The scan could not detect a common focus indicator on some keyboard-focused controls. This is a heuristic; verify each state visually before treating it as a confirmed failure.'
+          : 'No obvious missing focus indicator was detected by this heuristic. Review focus visibility and contrast visually because browser styles and complex components can affect detection.',
+        status: keyboard.focusCandidates.length ? 'failed' : 'manual_review',
+        nodeCount: keyboard.focusCandidates.length,
+        nodes: keyboard.focusCandidates.slice(0, 12).map((node) => ({ selector: node.id ? `#${node.id}` : node.tag, html: null, explanation: 'Focused by keyboard; no common focus indicator was detected.' })),
+        codeSuggestion: { language: 'css', code: ':focus-visible { outline: 3px solid #1d4ed8; outline-offset: 3px; }', note: 'Use a visible focus style with sufficient contrast and verify it against every component background.' },
+      };
+      if (keyboard.focusCandidates.length) findings.push(finding);
+      checkMap.set(finding.id, { id: finding.id, title: finding.title, status: 'manual_review', wcagCriterion: criterion, score: null });
+    }
+
+    const viewportResults = [];
+    const originalViewport = page.viewportSize();
+    for (const width of [320, 768, 1280]) {
+      await page.setViewportSize({ width, height: Math.min(originalViewport?.height || 900, 900) });
+      const dimensions = await page.evaluate(() => ({ width: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth }));
+      viewportResults.push({ width, overflowPx: Math.max(0, dimensions.scrollWidth - dimensions.width) });
+    }
+    if (originalViewport) await page.setViewportSize(originalViewport);
+    const overflow = viewportResults.find((item) => item.width === 320 && item.overflowPx > 2);
+    const reflowCriterion = wcagCriterionByCode('1.4.10');
+    const reflowCheck = { id: 'viewport-reflow-320px', title: 'Page reflow at 320 CSS pixels', status: overflow ? 'failed' : 'passed', wcagCriterion: reflowCriterion, score: overflow ? 0 : 100 };
+    checkMap.set(reflowCheck.id, reflowCheck);
+    if (overflow) findings.push({
+      id: reflowCheck.id,
+      title: 'Horizontal overflow at a narrow viewport',
+      severity: 'medium',
+      wcag: '1.4.10 Reflow',
+      wcagCriterion: reflowCriterion,
+      description: `The document is ${overflow.overflowPx}px wider than the viewport at 320 CSS pixels. Review this as a reflow candidate; data tables, maps and other content with two-dimensional layouts may need a different manual assessment.`,
+      nodeCount: 1,
+      nodes: [{ selector: 'html', html: null, explanation: `Viewport width ${overflow.width}px; document width ${overflow.width + overflow.overflowPx}px.` }],
+      codeSuggestion: { language: 'css', code: 'img, video, iframe { max-width: 100%; }\n.content { min-width: 0; overflow-wrap: anywhere; }', note: 'Find the specific wide element and make it reflow or provide an accessible two-dimensional alternative where allowed.' },
+    });
+    const skipLinkFound = await page.locator('a[href^="#"]').evaluateAll((links) => links.some((link) => /skip|main content/i.test(`${link.textContent} ${link.getAttribute('aria-label') || ''}`))).catch(() => false);
+    const skipCriterion = wcagCriterionByCode('2.4.1');
+    checkMap.set('bypass-blocks-review', { id: 'bypass-blocks-review', title: 'Bypass repeated content', status: 'manual_review', wcagCriterion: skipCriterion, score: null });
+    const completedChecks = [...checkMap.values()];
+    const testedChecks = completedChecks.filter((check) => ['passed', 'failed'].includes(check.status)).length;
+    return {
+      checkedAt: new Date().toISOString(),
+      requestedUrl: url,
+      finalUrl: page.url(),
+      strategy,
+      engine: 'Playwright + axe-core rendered DOM',
+      status: 'tested',
+      score: null,
+      passedChecks: completedChecks.filter((check) => check.status === 'passed').length,
+      failedChecks: findings.filter((finding) => finding.status === 'failed').length,
+      testedChecks,
+      totalChecks: completedChecks.length,
+      coveragePercent: completedChecks.length ? Math.round((testedChecks / completedChecks.length) * 100) : 0,
+      checks: completedChecks,
+      findings,
+      keyboard: { focusableCount: keyboard.focusableCount, tabSequence: keyboard.sequence, modalDetected: keyboard.dialogOpen },
+      viewportChecks: viewportResults,
+      skipLinkDetected: skipLinkFound,
+      requestLimit: 160,
+      limitations: 'Axe and browser heuristics test the rendered page and selected viewport states. They cannot establish full WCAG conformance or determine whether every image description, reading order or task flow is meaningful. Human keyboard and assistive-technology review is still required.',
+    };
+  } catch {
+    return { unavailable: true, notice: 'Rendered browser checks could not run. Check the backend logs and browser endpoint configuration; the base accessibility audit results are still available.' };
+  } finally {
+    await context?.close().catch(() => {});
+    await browser?.close().catch(() => {});
+  }
+}

@@ -2,6 +2,8 @@ import axios from 'axios';
 import * as cheerio from 'cheerio';
 import { cfg } from '../config.js';
 import { getFollowingRedirects } from './http.js';
+import { wcagCriteria } from './wcag.js';
+import { runHeadlessAccessibility } from './headlessAccessibility.js';
 
 const wcagByAudit = {
   'color-contrast': '1.4.3 Contrast (Minimum)',
@@ -21,6 +23,29 @@ const wcagByAudit = {
   'meta-viewport': '1.4.4 Resize Text',
   'duplicate-id-aria': '4.1.1 Parsing',
 };
+
+function wcagCriterionFor(auditId) {
+  const id = wcagByAudit[auditId]?.match(/^(\d+\.\d+\.\d+)/)?.[1];
+  return id && wcagCriteria[id] ? { id, ...wcagCriteria[id] } : null;
+}
+function contrastRatio(foreground, background) {
+  const luminance = (hex) => {
+    const value = hex.replace('#', '');
+    if (!/^[\da-f]{6}$/i.test(value)) return null;
+    const channels = [0, 2, 4].map((index) => parseInt(value.slice(index, index + 2), 16) / 255).map((channel) => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+    return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+  };
+  const fg = luminance(foreground), bg = luminance(background);
+  if (fg == null || bg == null) return null;
+  const [lighter, darker] = fg > bg ? [fg, bg] : [bg, fg];
+  return Math.round(((lighter + 0.05) / (darker + 0.05)) * 100) / 100;
+}
+
+const contrastAlternatives = [
+  { foreground: '#173B72', background: '#FFFFFF' },
+  { foreground: '#344054', background: '#FFFFFF' },
+  { foreground: '#FFFFFF', background: '#173B72' },
+].map((pair) => ({ ...pair, ratio: contrastRatio(pair.foreground, pair.background), minimumRatio: 4.5, snippet: `color: ${pair.foreground}; background-color: ${pair.background};` }));
 
 const suggestions = {
   'image-alt': {
@@ -129,11 +154,13 @@ function lighthouseFinding(id, audit, weight) {
     title: audit.title || id,
     severity: severityFor(id, weight),
     wcag: wcagByAudit[id] || null,
+    wcagCriterion: wcagCriterionFor(id),
     description,
     helpUrl: audit.description?.match(/\]\((https?:\/\/[^)]+)\)/)?.[1] || null,
     displayValue: audit.displayValue || null,
     nodeCount: refs.length,
     nodes,
+    ...(id === 'color-contrast' ? { contrastAlternatives } : {}),
     codeSuggestion: suggestionFor(id, audit.title || id, description),
   };
 }
@@ -158,10 +185,12 @@ export function basicDocumentChecks(html, url) {
     title,
     severity: severityFor(id),
     wcag: wcagByAudit[id] || null,
+    wcagCriterion: wcagCriterionFor(id),
     description,
     nodeCount: nodes.length,
     nodes: nodes.slice(0, 12),
     codeSuggestion: suggestions[id] || codeSuggestion,
+    ...(id === 'image-alt' ? { helper: { type: 'alt-text', choices: ['Informative: concise text that communicates the image’s meaning in this context.', 'Decorative: alt="" so assistive technology skips the image.', 'Functional: describe the action or destination, such as “Search” for a search button icon.'] } } : {}),
   });
   const selector = (element) => {
     const id = $(element).attr('id');
@@ -210,6 +239,7 @@ export function basicDocumentChecks(html, url) {
     title,
     status: failedIds.has(id) ? 'failed' : 'passed',
     severity: findings.find((finding) => finding.id === id)?.severity || null,
+    wcagCriterion: wcagCriterionFor(id),
   }));
   return {
     checkedAt: new Date().toISOString(),
@@ -244,6 +274,7 @@ export function normalizeLighthouseAccessibility(data, url, strategy = 'mobile',
       status: passed ? 'passed' : notApplicable ? 'not_applicable' : audit.score == null ? 'not_tested' : 'failed',
       score: audit.score == null ? null : Math.round(audit.score * 100),
       weight: ref.weight ?? 0,
+      wcagCriterion: wcagCriterionFor(ref.id),
     };
   });
   const findings = checks.filter((check) => check.status === 'failed').map((check) => lighthouseFinding(check.id, audits[check.id] || {}, check.weight));
@@ -267,7 +298,32 @@ export function normalizeLighthouseAccessibility(data, url, strategy = 'mobile',
   };
 }
 
-export async function auditPageAccessibility(url, strategy = 'mobile') {
+
+function mergeHeadlessResult(result, headless) {
+  const checks = new Map((result.checks || []).map((check) => [check.id, check]));
+  const priority = { passed: 1, not_applicable: 1, not_tested: 1, manual_review: 2, failed: 3 };
+  for (const check of headless.checks || []) {
+    const existing = checks.get(check.id);
+    if (!existing || (priority[check.status] || 0) > (priority[existing.status] || 0)) checks.set(check.id, check);
+  }
+  const findings = new Map((result.findings || []).map((finding) => [finding.id, finding]));
+  for (const finding of headless.findings || []) {
+    const existing = findings.get(finding.id);
+    if (!existing) findings.set(finding.id, finding);
+    else findings.set(finding.id, { ...existing, ...finding, nodes: [...new Map([...(existing.nodes || []), ...(finding.nodes || [])].map((node) => [`${node.selector || ''}|${node.html || ''}`, node])).values()] });
+  }
+  const mergedChecks = [...checks.values()], mergedFindings = [...findings.values()];
+  const testedChecks = mergedChecks.filter((check) => ['passed', 'failed'].includes(check.status)).length;
+  return { ...result, engine: `${result.engine}; ${headless.engine}`, checks: mergedChecks, findings: mergedFindings,
+    passedChecks: mergedChecks.filter((check) => check.status === 'passed').length,
+    failedChecks: mergedFindings.filter((finding) => finding.status !== 'manual_review').length,
+    testedChecks, totalChecks: mergedChecks.length,
+    coveragePercent: mergedChecks.length ? Math.round(testedChecks / mergedChecks.length * 100) : 0,
+    headless: { engine: headless.engine, finalUrl: headless.finalUrl, keyboard: headless.keyboard, viewportChecks: headless.viewportChecks, skipLinkDetected: headless.skipLinkDetected },
+    limitations: `${result.limitations} Rendered-browser check: ${headless.limitations}` };
+}
+
+export async function auditPageAccessibility(url, strategy = 'mobile', { includeHeadless = false } = {}) {
   let pageHtml = '';
   let pageUrl = url;
   let pageError = null;
@@ -289,7 +345,10 @@ export async function auditPageAccessibility(url, strategy = 'mobile') {
       params.append('category', 'accessibility');
       params.append('key', cfg.psi);
       const response = await axios.get('https://www.googleapis.com/pagespeedonline/v5/runPagespeed', { timeout: 90000, params });
-      return normalizeLighthouseAccessibility(response.data, url, strategy, pageUrl);
+      const result = normalizeLighthouseAccessibility(response.data, url, strategy, pageUrl);
+      if (!includeHeadless) return result;
+      const headless = await runHeadlessAccessibility(url, strategy);
+      return headless.unavailable ? { ...result, headlessNotice: headless.notice } : mergeHeadlessResult(result, headless);
     } catch (error) {
       lighthouseError = error.response?.data?.error?.message || error.message;
     }
@@ -302,5 +361,9 @@ export async function auditPageAccessibility(url, strategy = 'mobile') {
   result.reason = lighthouseError;
   result.fetchWarning = pageError;
   result.limitations = 'This is a limited HTML-only scan. It cannot inspect rendered styles, dynamic content, keyboard behavior, or screen-reader output. Configure PageSpeed Insights for Lighthouse checks and manually review the page.';
+  if (!includeHeadless) return result;
+  const headless = await runHeadlessAccessibility(url, strategy);
+  if (headless.unavailable) result.headlessNotice = headless.notice;
+  else Object.assign(result, mergeHeadlessResult(result, headless));
   return result;
 }

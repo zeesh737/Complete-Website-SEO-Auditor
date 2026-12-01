@@ -9,7 +9,7 @@ export const Audit=mongoose.model('Audit',new mongoose.Schema({
 export const Page=mongoose.model('Page',new mongoose.Schema({
  auditId:{type:mongoose.Schema.Types.ObjectId,index:true,required:true},url:String,statusCode:Number,
  title:String,metaDescription:String,canonical:String,robotsMeta:String,headings:mixed,images:[mixed],
- internalLinks:[mixed],structuredData:[mixed],wordCount:Number,fetchStatus:String,errors:[String]
+ internalLinks:[mixed],structuredData:[mixed],social:mixed,hreflang:[mixed],pagination:[mixed],securityHeaders:mixed,mixedContent:[mixed],certificate:mixed,contentHash:String,wordCount:Number,fetchStatus:String,errors:[String]
 },{timestamps:true}));
 export const Issue=mongoose.model('Issue',new mongoose.Schema({
  auditId:{type:mongoose.Schema.Types.ObjectId,index:true,required:true},category:String,

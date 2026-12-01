@@ -2,6 +2,8 @@
 
 A website auditing platform covering technical SEO, AI visibility, Lighthouse performance, audit history and infrastructure diagnostics.
 
+Technical SEO reports also inspect a bounded sample of internal/external links and redirect hops, identify sitemap URLs without internal links, validate social-card metadata and image responses, review hreflang and pagination relationships, inspect selected response-security headers and mixed content, and flag likely duplicate text/canonical chains. The dashboard renders search and social metadata previews from the crawl. These checks are bounded and heuristic; skipped checks and limits are included in the report.
+
 The project is designed to run locally with Docker Compose. The dashboard is available at http://localhost:3000.
 
 ## Stack
@@ -22,13 +24,14 @@ The project is designed to run locally with Docker Compose. The dashboard is ava
 
 2. Set `INTERNAL_API_TOKEN` to a long random value.
 3. Configure `PAGESPEED_API_KEY`, `SEARCH_API_URL` and `SEARCH_API_KEY` if required.
-4. Start the application:
+4. For optional rendered accessibility checks, configure `ACCESSIBILITY_BROWSER_WS_ENDPOINT` with a trusted remote Playwright Chromium WebSocket endpoint. Keep this backend-only; without it the standard Lighthouse/document audit remains available and the dashboard explains that browser checks were skipped.
+5. Start the application:
 
    ```bash
    docker compose up --build -d
    ```
 
-5. Open:
+6. Open:
    - Dashboard: http://localhost:3000
    - API health: http://localhost:8001/api/health
    - MongoDB Compass: `mongodb://localhost:27018`
