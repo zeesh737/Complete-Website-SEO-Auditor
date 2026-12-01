@@ -141,6 +141,15 @@ export async function runHeadlessAccessibility(url, strategy = 'mobile') {
   if (!cfg.accessibilityBrowserWsEndpoint) {
     return { unavailable: true, notice: 'The rendered browser check is optional and not configured. Set ACCESSIBILITY_BROWSER_WS_ENDPOINT on the backend to enable Playwright + axe-core.' };
   }
+  let browserEndpoint;
+  try {
+    browserEndpoint = new URL(cfg.accessibilityBrowserWsEndpoint);
+  } catch {
+    return { unavailable: true, notice: 'Rendered browser checks could not run: ACCESSIBILITY_BROWSER_WS_ENDPOINT must be a complete ws:// or wss:// browser WebSocket URL.' };
+  }
+  if (!['ws:', 'wss:'].includes(browserEndpoint.protocol) || !browserEndpoint.hostname) {
+    return { unavailable: true, notice: 'Rendered browser checks could not run: ACCESSIBILITY_BROWSER_WS_ENDPOINT must be a complete ws:// or wss:// browser WebSocket URL, including its host.' };
+  }
 
   const { chromium } = await import('playwright-core');
   const AxeBuilder = (await import('@axe-core/playwright')).default;
@@ -239,6 +248,48 @@ export async function runHeadlessAccessibility(url, strategy = 'mobile') {
     checkMap.set('bypass-blocks-review', { id: 'bypass-blocks-review', title: 'Bypass repeated content', status: 'manual_review', wcagCriterion: skipCriterion, score: null });
     const completedChecks = [...checkMap.values()];
     const testedChecks = completedChecks.filter((check) => ['passed', 'failed'].includes(check.status)).length;
+    // Give the first few findings a small visual reference. Keep screenshots
+    // bounded so saved audit records and API responses stay manageable.
+    for (const finding of findings.filter((item) => item.nodes?.some((node) => node.selector)).slice(0, 5)) {
+      const node = finding.nodes.find((item) => item.selector);
+      try {
+        const target = page.locator(node.selector).first();
+        if (!await target.count()) continue;
+        await target.scrollIntoViewIfNeeded({ timeout: 1500 });
+        const originalStyle = await target.evaluate((element) => ({
+          outline: element.style.getPropertyValue('outline'),
+          outlinePriority: element.style.getPropertyPriority('outline'),
+          outlineOffset: element.style.getPropertyValue('outline-offset'),
+          outlineOffsetPriority: element.style.getPropertyPriority('outline-offset'),
+          boxShadow: element.style.getPropertyValue('box-shadow'),
+          boxShadowPriority: element.style.getPropertyPriority('box-shadow'),
+        }));
+        await target.evaluate((element) => {
+          element.style.setProperty('outline', '4px solid #e11d48', 'important');
+          element.style.setProperty('outline-offset', '3px', 'important');
+          element.style.setProperty('box-shadow', '0 0 0 6px rgba(225, 29, 72, .24)', 'important');
+        });
+        const screenshot = await page.screenshot({ type: 'jpeg', quality: 42, fullPage: false, animations: 'disabled', timeout: 4000 });
+        finding.visualReference = {
+          mimeType: 'image/jpeg',
+          data: screenshot.toString('base64'),
+          selector: node.selector,
+          note: 'The red outline marks an affected element for this finding.',
+        };
+        await target.evaluate((element, style) => {
+          for (const [property, valueKey, priorityKey] of [
+            ['outline', 'outline', 'outlinePriority'],
+            ['outline-offset', 'outlineOffset', 'outlineOffsetPriority'],
+            ['box-shadow', 'boxShadow', 'boxShadowPriority'],
+          ]) {
+            if (style[valueKey]) element.style.setProperty(property, style[valueKey], style[priorityKey]);
+            else element.style.removeProperty(property);
+          }
+        }, originalStyle).catch(() => {});
+      } catch {
+        // A selector can become stale on dynamic pages; keep the text finding.
+      }
+    }
     return {
       checkedAt: new Date().toISOString(),
       requestedUrl: url,

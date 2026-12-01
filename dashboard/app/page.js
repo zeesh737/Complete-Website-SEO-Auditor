@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { jsPDF } from "jspdf";
 const cats = [
   "ai_visibility",
   "ai_crawler",
@@ -13,6 +14,63 @@ const cats = [
 const fmt = (v) => (v == null ? "Not Tested" : `${v}/100`);
 const pretty = (v) => String(v ?? "—").replaceAll("_", " ");
 const domainOf = (value) => { try { return new URL(value).hostname.toLowerCase(); } catch { return ""; } };
+function downloadPdfReport({ title, subtitle, sections, filename }) {
+  const pdf = new jsPDF({ unit: "pt", format: "a4" });
+  const margin = 46;
+  const width = pdf.internal.pageSize.getWidth() - margin * 2;
+  let y = 54;
+  const safe = (value) => String(value ?? "—")
+    .replace(/[–—]/g, "-").replace(/[“”]/g, '"').replace(/[’‘]/g, "'")
+    .replace(/→/g, "->").replace(/•/g, "-").replace(/\u00a0/g, " ")
+    .replace(/[^\x20-\x7E\n]/g, "");
+  const newPageIfNeeded = (height) => {
+    if (y + height > pdf.internal.pageSize.getHeight() - 48) {
+      pdf.addPage();
+      y = 52;
+    }
+  };
+  const paragraph = (value, options = {}) => {
+    const { size = 9, indent = 0, color = [52, 64, 84], gap = 3, font = "normal" } = options;
+    pdf.setFont("helvetica", font);
+    pdf.setFontSize(size);
+    pdf.setTextColor(...color);
+    const lines = pdf.splitTextToSize(safe(value), width - indent);
+    const lineHeight = size * 1.42;
+    while (lines.length) {
+      newPageIfNeeded(lineHeight + gap);
+      const available = Math.max(1, Math.floor((pdf.internal.pageSize.getHeight() - 48 - y) / lineHeight));
+      const chunk = lines.splice(0, available);
+      pdf.text(chunk, margin + indent, y);
+      y += chunk.length * lineHeight + (lines.length ? 0 : gap);
+    }
+  };
+
+  pdf.setFont("helvetica", "bold");
+  pdf.setFontSize(19);
+  pdf.setTextColor(23, 59, 114);
+  const titleLines = pdf.splitTextToSize(safe(title), width);
+  pdf.text(titleLines, margin, y);
+  y += titleLines.length * 24 + 4;
+  paragraph(subtitle, { size: 9, color: [102, 112, 133], gap: 14 });
+
+  for (const section of sections) {
+    newPageIfNeeded(30);
+    y += 5;
+    paragraph(section.heading, { size: 12, color: [37, 87, 166], font: "bold", gap: 7 });
+    for (const line of section.lines || []) paragraph(line, { indent: 8, gap: 4 });
+  }
+
+  const pages = pdf.internal.getNumberOfPages();
+  for (let page = 1; page <= pages; page += 1) {
+    pdf.setPage(page);
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(8);
+    pdf.setTextColor(130, 144, 164);
+    pdf.text("Website audit report", margin, pdf.internal.pageSize.getHeight() - 22);
+    pdf.text(`${page} / ${pages}`, pdf.internal.pageSize.getWidth() - margin, pdf.internal.pageSize.getHeight() - 22, { align: "right" });
+  }
+  pdf.save(filename);
+}
 async function call(path, opts = {}) {
   const r = await fetch(path, {
     ...opts,
@@ -224,55 +282,20 @@ function TechnicalSeoPanel({ data }) {
   </section>;
 }
 
-const wcagPrinciples = ["Perceivable", "Operable", "Understandable", "Robust", "Unmapped"];
-const wcagLevels = ["A", "AA", "AAA"];
 const resultLabel = (status) => ({ passed: "Pass", failed: "Fail", manual_review: "Review", not_tested: "Not tested", not_applicable: "Not applicable" }[status] || "Not tested");
 
-function AccessibilityCoverage({ checks = [] }) {
-  const [principleFilter, setPrincipleFilter] = useState("all");
-  const [levelFilter, setLevelFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const mappedCount = checks.filter((check) => check.wcagCriterion).length;
-  const testedCount = checks.filter((check) => ["passed", "failed"].includes(check.status)).length;
-  const passedCount = checks.filter((check) => check.status === "passed").length;
-  const failedCount = checks.filter((check) => check.status === "failed").length;
-  const groups = new Map();
-  const filteredChecks = checks.filter((check) => {
-    const criterion = check.wcagCriterion;
-    const principle = criterion?.principle || "Unmapped";
-    const level = criterion?.level || "—";
-    return (principleFilter === "all" || principle === principleFilter) &&
-      (levelFilter === "all" || level === levelFilter) &&
-      (statusFilter === "all" || check.status === statusFilter);
-  });
-  for (const check of filteredChecks) {
-    const criterion = check.wcagCriterion;
-    const principle = criterion?.principle || "Unmapped";
-    const level = criterion?.level || "—";
-    const key = `${principle}:${level}`;
-    if (!groups.has(key)) groups.set(key, { principle, level, checks: [] });
-    groups.get(key).checks.push(check);
-  }
-
-  return <section className="card wcagCoverage">
-    <div className="rowBetween"><div><p className="eyebrow">WCAG 2.1 / 2.2 COVERAGE</p><h2>Criterion coverage matrix</h2><p className="muted">Shows the automated checks this scan mapped to WCAG criteria. Unmapped checks remain visible; this is not a full conformance claim.</p></div><span className="countBadge">{mappedCount}/{checks.length} mapped</span></div>
-    <div className="wcagStats"><div><small>Mapped checks</small><b>{mappedCount}</b></div><div><small>Tested</small><b>{testedCount}</b></div><div><small>Passed</small><b>{passedCount}</b></div><div><small>Failed</small><b>{failedCount}</b></div></div>
-    <div className="wcagFilters" aria-label="Filter WCAG criteria">
-      <label>Principle<select value={principleFilter} onChange={(event) => setPrincipleFilter(event.target.value)}><option value="all">All principles</option>{wcagPrinciples.map((principle) => <option key={principle} value={principle}>{principle}</option>)}</select></label>
-      <label>Conformance level<select value={levelFilter} onChange={(event) => setLevelFilter(event.target.value)}><option value="all">All levels</option>{wcagLevels.map((level) => <option key={level} value={level}>Level {level}</option>)}</select></label>
-      <label>Result<select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">All results</option><option value="failed">Failed</option><option value="manual_review">Review</option><option value="passed">Passed</option><option value="not_tested">Not tested</option><option value="not_applicable">Not applicable</option></select></label>
-    </div>
-    {groups.size ? <div className="wcagGroupList">{[...groups.values()].map((group) => <section className="wcagGroup" key={`${group.principle}:${group.level}`}>
-      <div className="wcagGroupTitle"><b>{group.principle}</b><span>{group.level === "—" ? "Unmapped" : `Level ${group.level}`}</span><small>{group.checks.filter((check) => check.status === "passed").length} passed · {group.checks.filter((check) => check.status === "failed").length} failed</small></div>
-      <div className="wcagCriterionList">{group.checks.map((check, index) => <div className="wcagCriterion" key={`${check.id}-${index}`}>
-        <span className={`wcagResult ${check.status || "not_tested"}`}>{resultLabel(check.status)}</span>
-        <div><b>{check.wcagCriterion ? `${check.wcagCriterion.id} · ${check.wcagCriterion.name}` : check.title || check.id}</b><small>{check.title || check.id}{check.wcagCriterion?.versions?.length ? ` · WCAG ${check.wcagCriterion.versions.join(" / ")}` : ""}</small></div>
-      </div>)}</div>
-    </section>)}</div> : <div className="emptyState">No WCAG criteria match these filters.</div>}
-  </section>;
+function VisualReference({ reference, title }) {
+  if (!reference?.data || !reference.mimeType) return null;
+  return <details className="accessibilityVisualReference">
+    <summary>See where this issue appears</summary>
+    <figure>
+      <img src={`data:${reference.mimeType};base64,${reference.data}`} alt={`Page view showing an affected element for: ${title}`} loading="lazy" />
+      <figcaption>{reference.note || "The highlighted area is related to this accessibility finding."}</figcaption>
+    </figure>
+  </details>;
 }
 
-function AccessibilityAuditPanel() {
+function AccessibilityAuditPanel({ onViewHistory }) {
   const [pageUrl, setPageUrl] = useState("");
   const [strategy, setStrategy] = useState("mobile");
   const [includeHeadless, setIncludeHeadless] = useState(false);
@@ -280,15 +303,6 @@ function AccessibilityAuditPanel() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState("");
-  const [findingPrinciple, setFindingPrinciple] = useState("all");
-  const [findingLevel, setFindingLevel] = useState("all");
-
-  const filteredFindings = (result?.findings || []).filter((finding) => {
-    const criterion = finding.wcagCriterion;
-    return (findingPrinciple === "all" || (criterion?.principle || "Unmapped") === findingPrinciple) &&
-      (findingLevel === "all" || criterion?.level === findingLevel);
-  });
-
   async function runAudit(event) {
     event.preventDefault();
     setBusy(true);
@@ -316,6 +330,82 @@ function AccessibilityAuditPanel() {
     }
   }
 
+  function downloadAccessibilityPdf() {
+    if (!result) return;
+    const findings = (result.findings || []).map((finding) => {
+      const criterion = finding.wcagCriterion;
+      const lines = [
+        `Severity: ${pretty(finding.severity)} | WCAG: ${criterion ? `${criterion.id} ${criterion.principle}, Level ${criterion.level}` : finding.wcag || "Unmapped"}`,
+        `Affected elements: ${finding.nodeCount ?? finding.nodes?.length ?? 0}`,
+        finding.description,
+        ...(finding.nodes || []).flatMap((node) => [
+          `Selector: ${node.selector || "Unavailable"}`,
+          node.explanation ? `Evidence: ${node.explanation}` : "",
+          node.html ? `Element: ${node.html}` : "",
+        ]).filter(Boolean),
+        finding.codeSuggestion ? `Suggested fix (${finding.codeSuggestion.language}): ${finding.codeSuggestion.note}\n${finding.codeSuggestion.code}` : "",
+        finding.helpUrl ? `Guidance: ${finding.helpUrl}` : "",
+      ].filter(Boolean);
+      return { heading: finding.title || finding.id || "Accessibility finding", lines };
+    });
+    const checks = (result.checks || []).map((check) => ({
+      heading: `${check.title || check.id || "Check"} - ${check.status || (check.passed ? "Passed" : "Reviewed")}`,
+      lines: [check.description, check.displayValue, check.helpUrl].filter(Boolean),
+    }));
+    const host = domainOf(result.finalUrl || result.requestedUrl) || "page";
+    const date = new Date(result.createdAt || Date.now()).toISOString().slice(0, 10);
+    downloadPdfReport({
+      title: "Page Accessibility Audit",
+      subtitle: `${result.finalUrl || result.requestedUrl || pageUrl} | ${new Date(result.createdAt || Date.now()).toLocaleString()} | ${result.engine || "Automated accessibility checks"}`,
+      filename: `${host}-accessibility-audit-${date}.pdf`,
+      sections: [
+        { heading: "Summary", lines: [`Status: ${result.status || "completed"}`, `Accessibility score: ${result.score == null ? "Not available" : `${result.score}/100`}`, `Checks passed: ${result.passedChecks ?? 0}`, `Checks tested: ${result.testedChecks ?? 0}`, `Issues found: ${result.failedChecks ?? result.findings?.length ?? 0}`, `Device profile: ${pretty(result.strategy || strategy)}`, result.reason ? `Audit note: ${result.reason}` : "", result.headlessNotice ? `Rendered checks: ${result.headlessNotice}` : ""].filter(Boolean) },
+        ...(result.limitations ? [{ heading: "Scope and limitations", lines: [result.limitations] }] : []),
+        { heading: "Accessibility findings", lines: findings.length ? [] : ["No automated findings were recorded."] },
+        ...findings,
+        ...(checks.length ? [{ heading: "Automated checks", lines: [] }, ...checks] : []),
+      ],
+    });
+  }
+
+  function downloadAccessibilityReport(format) {
+    if (!result) return;
+    const report = { reportVersion: 1, generatedAt: new Date().toISOString(), audit: result };
+    const filenameHost = domainOf(result.finalUrl || result.requestedUrl || pageUrl) || "page";
+    const filenameDate = new Date(result.createdAt || Date.now()).toISOString().slice(0, 10);
+    let contents;
+    let mime;
+    let extension;
+    if (format === "markdown") {
+      const findings = (result.findings || []).map((finding) => [
+        `### ${finding.title || finding.id || "Accessibility finding"}`,
+        `- Severity: ${pretty(finding.severity)}`,
+        `- WCAG: ${finding.wcagCriterion ? `${finding.wcagCriterion.id} ${finding.wcagCriterion.principle}, Level ${finding.wcagCriterion.level}` : finding.wcag || "Unmapped"}`,
+        `- Affected elements: ${finding.nodeCount ?? finding.nodes?.length ?? 0}`,
+        finding.description || "",
+        ...(finding.nodes || []).flatMap((node) => [`- Selector: \`${node.selector || "Unavailable"}\``, node.explanation ? `  - Evidence: ${node.explanation}` : "", node.html ? `  - Element: \`${node.html}\`` : ""]),
+        finding.codeSuggestion ? `**Suggested fix (${finding.codeSuggestion.language}):** ${finding.codeSuggestion.note}\n\n\`\`\`\n${finding.codeSuggestion.code}\n\`\`\`` : "",
+        finding.helpUrl ? `Guidance: ${finding.helpUrl}` : "",
+      ].filter(Boolean).join("\n")).join("\n\n");
+      const checks = (result.checks || []).map((check) => `- ${resultLabel(check.status)}: ${check.title || check.id}${check.wcagCriterion ? ` (WCAG ${check.wcagCriterion.id}, Level ${check.wcagCriterion.level})` : ""}`).join("\n");
+      contents = `# Page Accessibility Audit\n\n- Page: ${result.finalUrl || result.requestedUrl || pageUrl}\n- Completed: ${new Date(result.createdAt || Date.now()).toLocaleString()}\n- Engine: ${result.engine || "Automated accessibility checks"}\n- Score: ${result.score == null ? "Not available" : `${result.score}/100`}\n- Checks passed: ${result.passedChecks ?? 0}/${result.testedChecks ?? 0}\n- Issues found: ${result.failedChecks ?? result.findings?.length ?? 0}\n- Device profile: ${pretty(result.strategy || strategy)}\n\n## Scope and limitations\n\n${result.limitations || "Automated checks do not establish full WCAG conformance."}\n\n## Findings\n\n${findings || "No automated findings were recorded."}\n\n## Automated checks\n\n${checks || "No individual checks were recorded."}\n`;
+      mime = "text/markdown;charset=utf-8";
+      extension = "md";
+    } else {
+      contents = JSON.stringify(report, null, 2);
+      mime = "application/json;charset=utf-8";
+      extension = "json";
+    }
+    const objectUrl = URL.createObjectURL(new Blob([contents], { type: mime }));
+    const link = document.createElement("a");
+    link.href = objectUrl;
+    link.download = `${filenameHost}-accessibility-audit-${filenameDate}.${extension}`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(objectUrl);
+  }
+
   return (
     <section className="accessibilityPage">
       <section className="card">
@@ -332,7 +422,15 @@ function AccessibilityAuditPanel() {
               <option value="desktop">Desktop</option>
             </select>
           </label>
-          <label className="headlessToggle"><input type="checkbox" checked={includeHeadless} onChange={(event) => setIncludeHeadless(event.target.checked)} /><span><b>Include rendered browser checks</b><small>Run axe on the live DOM, sample keyboard focus and check narrow viewport reflow. Requires a remote Playwright endpoint on the API service.</small></span></label>
+          <div className="headlessOptions">
+            <label className="headlessToggle" htmlFor="include-rendered-browser-checks">
+              <input id="include-rendered-browser-checks" type="checkbox" checked={includeHeadless} onChange={(event) => setIncludeHeadless(event.target.checked)} aria-describedby="headless-check-description" />
+              <span className="headlessToggleCopy">
+                <span className="headlessTitleRow"><b>Include rendered browser checks</b><span className="optionalPill">Optional</span></span>
+                <small id="headless-check-description">Check the JavaScript-rendered page with axe, sample keyboard focus, and look for horizontal overflow at narrow screen sizes.</small>
+              </span>
+            </label>
+          </div>
           <button disabled={busy || !pageUrl.trim()}>{busy ? "Checking page…" : "Run accessibility audit"}</button>
         </form>
         {busy && <p className="muted" role="status">Lighthouse can take up to a minute on a cold start. Keep this page open while the check runs.</p>}
@@ -342,7 +440,7 @@ function AccessibilityAuditPanel() {
       {result && <>
         <section className="card accessibilitySummary">
           <div className="sectionHeading"><div><p className="eyebrow">AUTOMATED RESULTS</p><h2>{result.status === "tested" ? "Accessibility results" : "Limited document scan"}</h2><p className="muted">{result.finalUrl || result.requestedUrl} · {result.engine}</p></div>
-            {result.score != null && <div className={`psiGauge ${scoreTone(result.score)}`} style={{"--score": `${result.score}%`}}><span>{result.score}</span></div>}
+            <div className="accessibilityResultTools"><div className="accessibilityReportActions"><button type="button" className="secondaryButton" onClick={downloadAccessibilityPdf}>Export PDF</button><button type="button" className="secondaryButton" onClick={() => downloadAccessibilityReport("markdown")}>Download report</button><button type="button" className="secondaryButton" onClick={() => downloadAccessibilityReport("json")}>Export JSON</button><button type="button" className="secondaryButton" onClick={onViewHistory}>View history</button></div>{result.score != null && <div className={`psiGauge ${scoreTone(result.score)}`} style={{"--score": `${result.score}%`}}><span>{result.score}</span></div>}</div>
           </div>
           <div className="grid">
             <Metric label="Checks passed" value={result.passedChecks ?? 0} detail={`${result.testedChecks ?? 0} checks tested`} />
@@ -356,20 +454,20 @@ function AccessibilityAuditPanel() {
           <p className="accessibilityLimitations">{result.limitations}</p>
         </section>
 
-        <AccessibilityCoverage checks={result.checks || []} />
-
         <section className="card">
           <div className="rowBetween"><div><h2>Accessibility issues and fixes</h2><p className="muted">Review failed checks, affected elements, WCAG references and implementation examples.</p></div><span className="countBadge">{result.findings?.length || 0} findings</span></div>
-          {(result.findings?.length || 0) > 0 && <div className="wcagFilters findingFilters" aria-label="Filter accessibility findings"><label>Principle<select value={findingPrinciple} onChange={(event) => setFindingPrinciple(event.target.value)}><option value="all">All principles</option>{[...wcagPrinciples].map((principle) => <option key={principle} value={principle}>{principle}</option>)}</select></label><label>Level<select value={findingLevel} onChange={(event) => setFindingLevel(event.target.value)}><option value="all">All levels</option>{wcagLevels.map((level) => <option key={level} value={level}>Level {level}</option>)}</select></label><span className="muted">Showing {filteredFindings.length} of {result.findings.length}</span></div>}
-          {filteredFindings.length ? filteredFindings.map((finding) => <article className="recommendation accessibilityFinding" key={finding.id}>
+          {!result.headless && <p className="accessibilityVisualHint" role="status">{result.headlessNotice ? `Visual references are unavailable because rendered browser checks could not run. ${result.headlessNotice}` : "Want screenshots with affected elements highlighted? Enable Include rendered browser checks and run this audit again."}</p>}
+          {result.headless && !(result.findings || []).some((finding) => finding.visualReference?.data) && <p className="accessibilityVisualHint" role="status">Rendered checks ran, but the affected elements could not be captured in a screenshot for this report.</p>}
+          {result.findings?.length ? result.findings.map((finding) => <article className="recommendation accessibilityFinding" key={finding.id}>
             <div className="rowBetween"><h3>{finding.title}</h3><span className={`severity ${finding.severity}`}>{pretty(finding.severity)}</span></div>
             <p>{finding.description}</p>
             <div className="accessibilityMeta"><code>{finding.id}</code>{finding.wcagCriterion && <span>{finding.wcagCriterion.principle} · WCAG {finding.wcagCriterion.id} · Level {finding.wcagCriterion.level}</span>}{finding.wcag && !finding.wcagCriterion && <span>WCAG {finding.wcag}</span>}{finding.nodeCount > 0 && <span>{finding.nodeCount} affected element{finding.nodeCount === 1 ? "" : "s"}</span>}{finding.helpUrl && <a href={finding.helpUrl} target="_blank" rel="noreferrer">Check guidance</a>}</div>
+            <VisualReference reference={finding.visualReference} title={finding.title} />
             {finding.helper?.type === "alt-text" && <div className="accessibilityHelper"><b>Alt-text helper · choose by purpose</b><ul>{finding.helper.choices.map((choice) => <li key={choice}>{choice}</li>)}</ul></div>}
             {finding.nodes?.length > 0 && <details className="accessibilityEvidence"><summary>View affected elements</summary><div className="accessibilityNodes">{finding.nodes.map((node, index) => <div key={`${finding.id}-${index}`}><code>{node.selector || "Element selector unavailable"}</code>{node.html && <pre>{node.html}</pre>}{node.explanation && <p>{node.explanation}</p>}</div>)}</div></details>}
             {finding.contrastAlternatives?.length > 0 && <div className="contrastHelper"><b>Accessible color pair ideas</b><p>These sample pairs exceed 4.5:1 for normal text and 3:1 for large text. Recheck against the actual background, overlays and states on your page.</p><div>{finding.contrastAlternatives.map((pair) => <button type="button" className="contrastPair" key={`${pair.foreground}-${pair.background}`} onClick={() => copySuggestion(finding.id, pair.snippet)}><span className="contrastSwatches"><i style={{backgroundColor:pair.foreground}}/><i style={{backgroundColor:pair.background}}/></span><span><b>{pair.foreground} on {pair.background}</b><small>{pair.ratio}:1 contrast · {copied === finding.id ? "CSS copied" : "Copy CSS"}</small></span></button>)}</div></div>}
             {finding.codeSuggestion && <div className="accessibilitySuggestion"><div className="rowBetween"><b>Suggested code ({finding.codeSuggestion.language})</b><button type="button" className="secondaryButton" onClick={() => copySuggestion(finding.id, finding.codeSuggestion.code)}>{copied === finding.id ? "Copied" : "Copy code"}</button></div><p>{finding.codeSuggestion.note}</p><pre><code>{finding.codeSuggestion.code}</code></pre></div>}
-          </article>) : result.findings?.length ? <div className="emptyState">No findings match the selected WCAG filters.</div> : <div className="emptyState"><b>No automated issues were found for this page.</b><p>This result covers the checks Lighthouse could run. Review keyboard access, screen-reader output, and key user flows manually before treating the page as conformant.</p></div>}
+          </article>) : <div className="emptyState"><b>No automated issues were found for this page.</b><p>This result covers the checks Lighthouse could run. Review keyboard access, screen-reader output, and key user flows manually before treating the page as conformant.</p></div>}
         </section>
       </>}
     </section>
@@ -409,6 +507,72 @@ function AccessibilityHistoryPanel() {
     }
   }
 
+  function downloadSelectedAccessibilityPdf() {
+    if (!selected) return;
+    const findings = (selected.findings || []).map((finding) => ({
+      heading: finding.title || finding.id || "Accessibility finding",
+      lines: [
+        `Severity: ${pretty(finding.severity)} | WCAG: ${finding.wcagCriterion ? `${finding.wcagCriterion.id} ${finding.wcagCriterion.principle}, Level ${finding.wcagCriterion.level}` : finding.wcag || "Unmapped"}`,
+        `Affected elements: ${finding.nodeCount ?? finding.nodes?.length ?? 0}`,
+        finding.description,
+        ...(finding.nodes || []).flatMap((node) => [`Selector: ${node.selector || "Unavailable"}`, node.explanation ? `Evidence: ${node.explanation}` : "", node.html ? `Element: ${node.html}` : ""]).filter(Boolean),
+        finding.codeSuggestion ? `Suggested fix (${finding.codeSuggestion.language}): ${finding.codeSuggestion.note}\n${finding.codeSuggestion.code}` : "",
+        finding.helpUrl ? `Guidance: ${finding.helpUrl}` : "",
+      ].filter(Boolean),
+    }));
+    const host = domainOf(selected.finalUrl || selected.requestedUrl) || "page";
+    const date = new Date(selected.createdAt || Date.now()).toISOString().slice(0, 10);
+    downloadPdfReport({
+      title: "Page Accessibility Audit",
+      subtitle: `${selected.finalUrl || selected.requestedUrl} | ${new Date(selected.createdAt || Date.now()).toLocaleString()} | ${selected.engine || "Automated accessibility checks"}`,
+      filename: `${host}-accessibility-audit-${date}.pdf`,
+      sections: [
+        { heading: "Summary", lines: [`Status: ${selected.status || "completed"}`, `Accessibility score: ${selected.score == null ? "Not available" : `${selected.score}/100`}`, `Checks passed: ${selected.passedChecks ?? 0}`, `Checks tested: ${selected.testedChecks ?? 0}`, `Issues found: ${selected.failedChecks ?? selected.findings?.length ?? 0}`, `Device profile: ${pretty(selected.strategy)}`] },
+        ...(selected.limitations ? [{ heading: "Scope and limitations", lines: [selected.limitations] }] : []),
+        { heading: "Accessibility findings", lines: findings.length ? [] : ["No automated findings were recorded."] },
+        ...findings,
+      ],
+    });
+  }
+
+  function downloadSelectedAccessibilityReport(format) {
+    if (!selected) return;
+    const report = { reportVersion: 1, generatedAt: new Date().toISOString(), audit: selected };
+    let contents;
+    let mime;
+    let extension;
+    if (format === "markdown") {
+      const findings = (selected.findings || []).map((finding) => [
+        `### ${finding.title || finding.id || "Accessibility finding"}`,
+        `- Severity: ${pretty(finding.severity)}`,
+        `- WCAG: ${finding.wcagCriterion ? `${finding.wcagCriterion.id} ${finding.wcagCriterion.principle}, Level ${finding.wcagCriterion.level}` : finding.wcag || "Unmapped"}`,
+        `- Affected elements: ${finding.nodeCount ?? finding.nodes?.length ?? 0}`,
+        finding.description || "",
+        ...(finding.nodes || []).flatMap((node) => [`- Selector: \`${node.selector || "Unavailable"}\``, node.explanation ? `  - Evidence: ${node.explanation}` : "", node.html ? `  - Element: \`${node.html}\`` : ""]),
+        finding.codeSuggestion ? `**Suggested fix (${finding.codeSuggestion.language}):** ${finding.codeSuggestion.note}\n\n\`\`\`\n${finding.codeSuggestion.code}\n\`\`\`` : "",
+        finding.helpUrl ? `Guidance: ${finding.helpUrl}` : "",
+      ].filter(Boolean).join("\n")).join("\n\n");
+      const checks = (selected.checks || []).map((check) => `- ${resultLabel(check.status)}: ${check.title || check.id}${check.wcagCriterion ? ` (WCAG ${check.wcagCriterion.id}, Level ${check.wcagCriterion.level})` : ""}`).join("\n");
+      contents = `# Page Accessibility Audit\n\n- Page: ${selected.finalUrl || selected.requestedUrl}\n- Completed: ${new Date(selected.createdAt || Date.now()).toLocaleString()}\n- Engine: ${selected.engine || "Automated accessibility checks"}\n- Score: ${selected.score == null ? "Not available" : `${selected.score}/100`}\n- Checks passed: ${selected.passedChecks ?? 0}/${selected.testedChecks ?? 0}\n- Issues found: ${selected.failedChecks ?? selected.findings?.length ?? 0}\n- Device profile: ${pretty(selected.strategy)}\n\n## Scope and limitations\n\n${selected.limitations || "Automated checks do not establish full WCAG conformance."}\n\n## Findings\n\n${findings || "No automated findings were recorded."}\n\n## Automated checks\n\n${checks || "No individual checks were recorded."}\n`;
+      mime = "text/markdown;charset=utf-8";
+      extension = "md";
+    } else {
+      contents = JSON.stringify(report, null, 2);
+      mime = "application/json;charset=utf-8";
+      extension = "json";
+    }
+    const host = domainOf(selected.finalUrl || selected.requestedUrl) || "page";
+    const date = new Date(selected.createdAt || Date.now()).toISOString().slice(0, 10);
+    const objectUrl = URL.createObjectURL(new Blob([contents], { type: mime }));
+    const link = document.createElement("a");
+    link.href = objectUrl;
+    link.download = `${host}-accessibility-audit-${date}.${extension}`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(objectUrl);
+  }
+
   return (
     <section className="accessibilityPage">
       <section className="card">
@@ -434,19 +598,21 @@ function AccessibilityHistoryPanel() {
         )}
       </section>
       {selected && <section className="card accessibilityHistoryReport">
-        <div className="rowBetween"><div><p className="eyebrow">SAVED REPORT</p><h2>Accessibility findings</h2><p className="muted">{selected.requestedUrl} · {new Date(selected.createdAt).toLocaleString()}</p></div><button type="button" className="secondaryButton" onClick={() => setSelected(null)}>Close report</button></div>
+        <div className="rowBetween accessibilityHistoryReportHeader"><div><p className="eyebrow">SAVED REPORT</p><h2>Accessibility findings</h2><p className="muted">{selected.requestedUrl} · {new Date(selected.createdAt).toLocaleString()}</p></div><div className="accessibilityHistoryActions"><button type="button" className="secondaryButton" onClick={downloadSelectedAccessibilityPdf}>Export PDF</button><button type="button" className="secondaryButton" onClick={() => downloadSelectedAccessibilityReport("markdown")}>Download report</button><button type="button" className="secondaryButton" onClick={() => downloadSelectedAccessibilityReport("json")}>Export JSON</button><button type="button" className="secondaryButton" onClick={() => setSelected(null)}>Close report</button></div></div>
         <div className="grid">
           <Metric label="Accessibility score" value={selected.score == null ? 'Not scored' : `${selected.score}/100`} detail={selected.engine} />
           <Metric label="Checks passed" value={selected.passedChecks ?? 0} detail={`${selected.testedChecks ?? 0} checks tested`} />
           <Metric label="Issues found" value={selected.failedChecks ?? selected.findings?.length ?? 0} detail={pretty(selected.strategy)} />
         </div>
-        <AccessibilityCoverage checks={selected.checks || []} />
         {selected.reason && <p className="warnText">Lighthouse note: {selected.reason}</p>}
         <p className="accessibilityLimitations">{selected.limitations}</p>
+        {!selected.headless && <p className="accessibilityVisualHint">This saved report has no visual references. Run a new audit with Include rendered browser checks enabled to capture highlighted screenshots.</p>}
+        {selected.headless && !(selected.findings || []).some((finding) => finding.visualReference?.data) && <p className="accessibilityVisualHint">Rendered checks ran, but no affected elements were captured in screenshots for this report.</p>}
         {(selected.findings || []).length === 0 ? <div className="emptyState">No automated issues were found in this saved report.</div> : selected.findings.map((finding, index) => <article className="recommendation accessibilityFinding" key={`${finding.id}-${index}`}>
           <div className="rowBetween"><h3>{finding.title}</h3><span className={`severity ${finding.severity}`}>{pretty(finding.severity)}</span></div>
           <p>{finding.description}</p>
           <div className="accessibilityMeta"><code>{finding.id}</code>{finding.wcagCriterion && <span>{finding.wcagCriterion.principle} · WCAG {finding.wcagCriterion.id} · Level {finding.wcagCriterion.level}</span>}{finding.wcag && !finding.wcagCriterion && <span>WCAG {finding.wcag}</span>}{finding.nodeCount > 0 && <span>{finding.nodeCount} affected elements</span>}{finding.helpUrl && <a href={finding.helpUrl} target="_blank" rel="noreferrer">Check guidance</a>}</div>
+          <VisualReference reference={finding.visualReference} title={finding.title} />
           {finding.helper?.type === "alt-text" && <div className="accessibilityHelper"><b>Alt-text helper · choose by purpose</b><ul>{finding.helper.choices.map((choice) => <li key={choice}>{choice}</li>)}</ul></div>}
           {finding.contrastAlternatives?.length > 0 && <div className="contrastHelper"><b>Accessible color pair ideas</b><p>Sample pairs provided by the audit.</p><div>{finding.contrastAlternatives.map((pair) => <div className="contrastPair" key={`${pair.foreground}-${pair.background}`}><span className="contrastSwatches"><i style={{backgroundColor:pair.foreground}}/><i style={{backgroundColor:pair.background}}/></span><span><b>{pair.foreground} on {pair.background}</b><small>{pair.ratio}:1 contrast</small></span></div>)}</div></div>}
           {finding.nodes?.length > 0 && <details className="accessibilityEvidence"><summary>View affected elements</summary><div className="accessibilityNodes">{finding.nodes.map((node, nodeIndex) => <div key={nodeIndex}><code>{node.selector || 'Element selector unavailable'}</code>{node.html && <pre>{node.html}</pre>}{node.explanation && <p>{node.explanation}</p>}</div>)}</div></details>}
@@ -597,6 +763,55 @@ export default function Home() {
     const link = document.createElement("a");
     link.href = objectUrl; link.download = `${filenameHost}-audit-${filenameDate}.${extension}`;
     document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(objectUrl);
+  }
+  function downloadAiAuditPdf() {
+    if (!audit) return;
+    const checks = audit.summary?.aiVisibility?.checks || [];
+    const technical = audit.summary?.technicalSeo;
+    const categoryScores = Object.entries(audit.categoryScores || {}).map(([name, score]) => `${pretty(name)}: ${fmt(score)}`);
+    const checkSections = checks.map((check) => ({
+      heading: `${check.name || check.id || "AI visibility check"} - ${check.tested ? (check.passed ? "Pass" : "Needs attention") : "Not tested"}`,
+      lines: [check.description, check.recommendation, check.evidence ? `Evidence: ${JSON.stringify(check.evidence)}` : ""].filter(Boolean),
+    }));
+    const issueSections = issues.map((item) => ({
+      heading: item.title || "Audit finding",
+      lines: [
+        `Severity: ${pretty(item.severity)} | Status: ${pretty(item.status || "open")} | Category: ${pretty(item.category)}`,
+        item.description ? `Finding: ${item.description}` : "",
+        item.recommendation ? `Recommended fix: ${item.recommendation}` : "",
+        item.evidence ? `Evidence: ${JSON.stringify(item.evidence)}` : "",
+      ].filter(Boolean),
+    }));
+    const host = domainOf(audit.websiteUrl) || "website";
+    const date = new Date(audit.completedAt || audit.startedAt || Date.now()).toISOString().slice(0, 10);
+    downloadPdfReport({
+      title: "AI Visibility & SEO Audit",
+      subtitle: `${audit.websiteUrl} | ${new Date(audit.completedAt || audit.startedAt || Date.now()).toLocaleString()} | Status: ${pretty(audit.status)}`,
+      filename: `${host}-ai-visibility-audit-${date}.pdf`,
+      sections: [
+        { heading: "Summary", lines: [`AI visibility score: ${fmt(audit.summary?.aiVisibilityScore)}`, `AI check coverage: ${audit.summary?.aiVisibility?.testedChecks ?? 0}/${audit.summary?.aiVisibility?.totalChecks ?? 0} (${audit.summary?.aiVisibility?.coveragePercent ?? 0}%)`, `Overall score: ${fmt(audit.overallScore)}`, `Pages crawled: ${pages.length}`, `Recommendations: ${issues.length}`] },
+        { heading: "Category scores", lines: categoryScores.length ? categoryScores : ["No category scores were recorded."] },
+        { heading: "Technical SEO", lines: [
+          `Links checked: ${technical?.links?.linksChecked ?? "Not tested"}`,
+          `Broken links: ${technical?.links?.brokenLinks?.length ?? "Not tested"}`,
+          `Redirect chains or loops: ${technical?.links?.redirectChains?.length ?? "Not tested"}`,
+          `Sitemap orphan pages: ${technical?.sitemap?.orphanPages?.length ?? "Not tested"}`,
+          `Hreflang issues: ${technical?.international?.findings?.length ?? "Not tested"}`,
+          `Mixed content resources: ${technical?.security?.mixedContent?.length ?? "Not tested"}`,
+          `Near-duplicate groups: ${technical?.duplicateContent?.groups?.length ?? "Not tested"}`,
+        ] },
+        { heading: "AI visibility checks", lines: checkSections.length ? [] : ["No AI visibility checks were recorded."] },
+        ...checkSections,
+        { heading: "Audit findings", lines: issueSections.length ? [] : ["No findings were recorded."] },
+        ...issueSections,
+        { heading: "Crawl coverage", lines: [
+          `Pages attempted: ${audit.summary?.crawl?.coverage?.attempted ?? "—"}`,
+          `Pages fetched: ${audit.summary?.crawl?.coverage?.pagesFetched ?? pages.length}`,
+          `Crawl limit reached: ${audit.summary?.crawl?.coverage?.capReached == null ? "—" : audit.summary.crawl.coverage.capReached ? "Yes" : "No"}`,
+        ] },
+        { heading: "Interpretation", lines: ["Scores are heuristic readiness signals. They do not measure actual citations or guarantee visibility in AI products. Findings are limited to the crawl and probe coverage recorded in this report."] },
+      ],
+    });
   }
   async function compareAudits() {
     if (!compareIds.older || !compareIds.newer || compareIds.older === compareIds.newer) return;
@@ -767,7 +982,7 @@ export default function Home() {
         <button className={accessibilitySection === "page" ? "active" : ""} aria-current={accessibilitySection === "page" ? "page" : undefined} onClick={() => setAccessibilitySection("page")}>Page Accessibility</button>
         <button className={accessibilitySection === "history" ? "active" : ""} aria-current={accessibilitySection === "history" ? "page" : undefined} onClick={() => setAccessibilitySection("history")}>Accessibility History</button>
       </nav>}
-      {tab === "accessibility" && accessibilitySection === "page" && <AccessibilityAuditPanel />}
+      {tab === "accessibility" && accessibilitySection === "page" && <AccessibilityAuditPanel onViewHistory={() => setAccessibilitySection("history")} />}
       {tab === "accessibility" && accessibilitySection === "history" && <AccessibilityHistoryPanel />}
       {tab === "infra" && (
         <>
@@ -990,7 +1205,7 @@ export default function Home() {
                   detail="Prioritized improvement actions"
                 />
               </div>
-              {audit.status === "completed" && <section className="auditComplete"><span className="completeMark">✓</span><div><b>Audit complete</b><p>{audit.websiteUrl} · {new Date(audit.completedAt || audit.startedAt).toLocaleString()}</p></div><div className="auditActions"><button className="secondaryButton" onClick={() => downloadAuditReport("markdown")}>Download report</button><button className="secondaryButton" onClick={() => downloadAuditReport("json")}>Export JSON</button><button className="secondaryButton" onClick={() => setAiSection("history")}>View history</button></div></section>}
+              {audit.status === "completed" && <section className="auditComplete"><span className="completeMark">✓</span><div><b>Audit complete</b><p>{audit.websiteUrl} · {new Date(audit.completedAt || audit.startedAt).toLocaleString()}</p></div><div className="auditActions"><button className="secondaryButton" onClick={downloadAiAuditPdf}>Export PDF</button><button className="secondaryButton" onClick={() => downloadAuditReport("markdown")}>Download report</button><button className="secondaryButton" onClick={() => downloadAuditReport("json")}>Export JSON</button><button className="secondaryButton" onClick={() => setAiSection("history")}>View history</button></div></section>}
               {issues.length > 0 && <section className="card issueToolbar">
                 <div className="sectionHeading"><div><p className="eyebrow">FINDINGS WORKSPACE</p><h2>Track audit findings</h2><p className="muted">Search findings, filter by severity or status, and update each item as you work.</p></div><div className="issueStatusCounts">{["open","fixed","ignored"].map((s) => <span key={s} className={`issueCount ${s}`}><b>{issueCounts[s]}</b> {pretty(s)}</span>)}</div></div>
                 <div className="issueFilters"><input type="search" value={issueQuery} onChange={(e) => setIssueQuery(e.target.value)} placeholder="Search findings or categories" aria-label="Search findings"/><select value={issueSeverity} onChange={(e) => setIssueSeverity(e.target.value)} aria-label="Filter findings by severity"><option value="all">All severities</option>{["critical","high","medium","low"].map((s) => <option key={s} value={s}>{pretty(s)}</option>)}</select><select value={issueStatus} onChange={(e) => setIssueStatus(e.target.value)} aria-label="Filter findings by status"><option value="all">All statuses</option>{["open","fixed","ignored"].map((s) => <option key={s} value={s}>{pretty(s)}</option>)}</select><button className="secondaryButton" onClick={() => {setIssueQuery("");setIssueSeverity("all");setIssueStatus("all");}}>Clear filters</button></div>
