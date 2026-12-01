@@ -1,21 +1,25 @@
 import axios from "axios";
 import { cfg } from "../config.js";
 import { validateURL } from "./security.js";
-export async function get(url, headers = {}) {
+export async function get(url, headers = {}, options = {}) {
   await validateURL(url);
   let err;
-  for (let i = 0; i < 2; i++) {
+  const attempts = options.retries == null ? 2 : Math.max(1, options.retries + 1);
+  for (let i = 0; i < attempts; i++) {
     try {
-      return await axios.get(url, {
-        timeout: cfg.timeout,
+      return await axios.request({
+        url,
+        method: options.method || 'GET',
+        responseType: options.responseType,
+        timeout: options.timeout ?? cfg.timeout,
         maxRedirects: 0,
-        maxContentLength: 5 * 1024 * 1024,
+        maxContentLength: options.maxContentLength ?? 5 * 1024 * 1024,
         headers: { "User-Agent": cfg.ua, ...headers },
         validateStatus: () => true,
       });
     } catch (e) {
       err = e;
-      if (i < 1) await new Promise((r) => setTimeout(r, 300));
+      if (i < attempts - 1) await new Promise((r) => setTimeout(r, 300));
     }
   }
   throw err;

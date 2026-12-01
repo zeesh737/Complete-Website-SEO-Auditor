@@ -2,6 +2,7 @@ import * as cheerio from 'cheerio';
 import { cfg } from '../config.js';
 import { get } from './http.js';
 import { sameHost } from './security.js';
+import { createHash } from 'node:crypto';
 
 function extract(url, response) {
   const $ = cheerio.load(response.data || '');
@@ -20,10 +21,9 @@ function extract(url, response) {
     try {
       const target = new URL($(element).attr('href'), url);
       target.hash = '';
-      return ['http:', 'https:'].includes(target.protocol) &&
-        sameHost(target.href, new URL(url).hostname)
-        ? { url: target.href, anchor: $(element).text().trim().slice(0, 300) }
-        : null;
+      if (!['http:', 'https:'].includes(target.protocol)) return null;
+      const value = { url: target.href, anchor: $(element).text().trim().slice(0, 300), rel: $(element).attr('rel') || null };
+      return { ...value, internal: sameHost(target.href, new URL(url).hostname) };
     } catch { return null; }
   }).get().filter(Boolean);
 
@@ -44,18 +44,90 @@ function extract(url, response) {
       .map((_, element) => $(element).text().trim()).get();
   }
 
+  const getMeta = (...keys) => {
+    for (const key of keys) {
+      const value = $(`meta[property="${key}" i],meta[name="${key}" i]`).first().attr('content')?.trim();
+      if (value) return value;
+    }
+    return null;
+  };
+  const social = {
+    ogTitle: getMeta('og:title'),
+    ogDescription: getMeta('og:description'),
+    ogImage: null,
+    ogSiteName: getMeta('og:site_name'),
+    twitterCard: getMeta('twitter:card'),
+    twitterTitle: getMeta('twitter:title'),
+    twitterDescription: getMeta('twitter:description'),
+    twitterImage: null,
+  };
+  for (const [key, attrs] of Object.entries({ ogImage: ['property', 'og:image'], twitterImage: ['name', 'twitter:image'] })) {
+    const value = $(`meta[${attrs[0]}="${attrs[1]}" i]`).first().attr('content')?.trim();
+    if (value) { try { social[key] = new URL(value, url).href; } catch {} }
+  }
+  const hreflang = $('link[rel~="alternate"][hreflang]').map((_, element) => {
+    const href = $(element).attr('href'), lang = $(element).attr('hreflang')?.trim();
+    if (!href || !lang) return null;
+    try { return { lang, href: new URL(href, url).href }; } catch { return { lang, href }; }
+  }).get().filter(Boolean);
+  const pagination = $('link[rel~="next"],link[rel~="prev"]').map((_, element) => {
+    const rel = $(element).attr('rel')?.toLowerCase().split(/\s+/).find((value) => ['next', 'prev'].includes(value));
+    const href = $(element).attr('href');
+    if (!rel || !href) return null;
+    try { return { rel, href: new URL(href, url).href }; } catch { return { rel, href }; }
+  }).get().filter(Boolean);
+  const mixedContent = [];
+  if (new URL(url).protocol === 'https:') {
+    $('[src],[srcset],[poster]').each((_, element) => {
+      const tag = element.tagName.toLowerCase();
+      for (const attr of ['src', 'srcset', 'poster']) {
+        const raw = $(element).attr(attr);
+        if (!raw) continue;
+        for (const candidate of raw.split(',').map((item) => item.trim().split(/\s+/)[0])) {
+          try { if (new URL(candidate, url).protocol === 'http:') mixedContent.push({ tag, attribute: attr, url: new URL(candidate, url).href }); } catch {}
+        }
+      }
+    });
+    $('link[href]').each((_, element) => {
+      const href = $(element).attr('href');
+      try { if (new URL(href, url).protocol === 'http:') mixedContent.push({ tag: 'link', attribute: 'href', url: new URL(href, url).href }); } catch {}
+    });
+  }
+  const mainText = ($('main').first().text() || $('article').first().text() || $('body').text()).replace(/\s+/g, ' ').trim();
+  const normalizedContent = mainText.toLowerCase().replace(/\s+/g, ' ').trim();
+  const peer = response.request?.res?.socket || response.request?.socket;
+  let certificate = null;
+  if (new URL(url).protocol === 'https:') {
+    try {
+      const cert = peer?.getPeerCertificate?.();
+      const expiresAt = cert?.valid_to ? new Date(cert.valid_to) : null;
+      if (expiresAt && !Number.isNaN(expiresAt.valueOf())) certificate = { expiresAt: expiresAt.toISOString(), daysRemaining: Math.ceil((expiresAt.valueOf() - Date.now()) / 86400000) };
+    } catch {}
+  }
+  const headers = response.headers || {};
+  const securityHeaders = Object.fromEntries(['strict-transport-security', 'content-security-policy', 'x-content-type-options'].map((name) => [name, headers[name] || null]));
+
   return {
     url,
     statusCode: response.status,
     title,
     metaDescription: $('meta[name="description"]').attr('content') || null,
     canonical: $('link[rel~="canonical"]').first().attr('href') || null,
+    social,
+    hreflang,
+    pagination,
+    securityHeaders,
+    mixedContent,
+    certificate,
     robotsMeta: $('meta[name="robots"]').attr('content') || null,
     headings,
     images,
-    internalLinks: links,
+    internalLinks: links.filter((link) => link.internal).slice(0, 500),
+    allLinks: links.slice(0, 1000),
     structuredData,
-    wordCount: $('body').text().trim().split(/\s+/).filter(Boolean).length,
+    wordCount: mainText.split(/\s+/).filter(Boolean).length,
+    _analysisText: mainText.slice(0, 50000),
+    contentHash: createHash('sha256').update(normalizedContent).digest('hex'),
     fetchStatus: 'success',
     errors: []
   };

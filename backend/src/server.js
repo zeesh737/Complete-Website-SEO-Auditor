@@ -29,13 +29,13 @@ app.get('/api/accessibility/history/:id', async (req, res) => {
  }
 });
 app.post('/api/accessibility', async (req, res) => {
- const parsed = z.object({ url: z.string().min(1).max(2048), strategy: z.enum(['mobile', 'desktop']).default('mobile') }).safeParse(req.body);
+ const parsed = z.object({ url: z.string().min(1).max(2048), strategy: z.enum(['mobile', 'desktop']).default('mobile'), includeHeadless: z.boolean().default(false) }).safeParse(req.body);
  if (!parsed.success) return res.status(400).json({ error: 'Provide a valid public HTTP(S) page URL and a mobile or desktop strategy.' });
  let validated;
  try { validated = await validateURL(parsed.data.url); }
  catch (error) { return res.status(400).json({ error: error.message || 'Provide a valid public HTTP(S) page URL.' }); }
  try {
-  const result = await auditPageAccessibility(validated.url, parsed.data.strategy);
+  const result = await auditPageAccessibility(validated.url, parsed.data.strategy, { includeHeadless: parsed.data.includeHeadless });
   const saved = await AccessibilityAudit.create({
    requestedUrl: result.requestedUrl || validated.url,
    finalUrl: result.finalUrl || validated.url,

@@ -7,6 +7,7 @@ import { schemas, aiResources, contentEntity, issuesFor } from "./analysis.js";
 import { pageSpeed, brandMentions } from "./external.js";
 import { score } from "./scoring.js";
 import { evaluateAIVisibility } from "./aiVisibility.js";
+import { analyzeTechnicalSeo, technicalSeoIssues } from "./seoIntelligence.js";
 
 async function progress(auditId, stage, percent, message, extra = {}) {
   const value = {
@@ -90,6 +91,13 @@ export async function runAudit(id, input) {
     const bots = botChecks(rb, url);
     const ce = contentEntity(p, host);
 
+    await progress(id, "technical_seo", 71, "Checking links, social metadata, hreflang, security and duplicate content", {
+      pagesFetched: p.length,
+      pagesAttempted: cr.attemptedUrls,
+      totalPages: cfg.maxPages
+    });
+    const technicalSeo = await analyzeTechnicalSeo({ baseUrl: url, sitemapUrls: sm.urls, pages: p });
+
     await progress(id, "ai_resources", 73, "Checking AI discovery resources");
     const ai = await aiResources(url);
 
@@ -111,7 +119,7 @@ export async function runAudit(id, input) {
       mentions
     });
 
-    const issues = [...issuesFor(p), ...aiVisibility.recommendations];
+    const issues = [...issuesFor(p), ...technicalSeoIssues(technicalSeo), ...aiVisibility.recommendations];
     const checks = [];
     const add = (category, passed, tested = true) =>
       checks.push({ category, passed: !!passed, tested });
@@ -146,6 +154,12 @@ export async function runAudit(id, input) {
     }
 
     add("entity", p.length > 0, p.length > 0);
+    add("technical", technicalSeo.links.brokenLinks.length === 0, technicalSeo.links.status === "tested");
+    add("technical", technicalSeo.sitemap.orphanPages.length === 0, technicalSeo.sitemap.status === "tested");
+    add("technical", technicalSeo.social.imageProblems.length === 0 && technicalSeo.social.missingOpenGraphImageUrls.length === 0, technicalSeo.social.status === "tested");
+    add("technical", technicalSeo.international.findings.length === 0 && technicalSeo.international.paginationFindings.length === 0, technicalSeo.international.status === "tested");
+    add("technical", Object.values(technicalSeo.security.headers).every((header) => header.missingUrls.length === 0) && technicalSeo.security.mixedContent.length === 0, technicalSeo.security.status === "tested");
+    add("technical", technicalSeo.duplicateContent.groups.length === 0 && technicalSeo.canonicalMismatches.length === 0, technicalSeo.duplicateContent.status === "tested");
     add("brand_authority", (mentions.results || []).length > 0, mentions.status === "tested");
     for (const check of aiVisibility.checks) {
       add("ai_visibility", check.passed, check.tested);
@@ -186,7 +200,10 @@ export async function runAudit(id, input) {
     await Page.deleteMany({ auditId: id });
     await Issue.deleteMany({ auditId: id });
     if (p.length) {
-      await Page.insertMany(p.map((page) => ({ ...page, auditId: id })));
+      await Page.insertMany(p.map((page) => {
+        const { _analysisText, allLinks, ...storedPage } = page;
+        return { ...storedPage, auditId: id };
+      }));
     }
     if (issues.length) {
       await Issue.insertMany(issues.map((issue) => ({ ...issue, auditId: id })));
@@ -200,7 +217,14 @@ export async function runAudit(id, input) {
         text: rb.text ?? null
       },
       sitemaps: sm,
-      crawl: cr,
+      crawl: {
+        errors: cr.errors,
+        attemptedUrls: cr.attemptedUrls,
+        crawlCap: cr.crawlCap,
+        concurrency: cr.concurrency,
+        coverage: cr.coverage
+      },
+      technicalSeo,
       schemas: sc,
       aiCrawlers: bots,
       aiResources: ai,

@@ -182,13 +182,112 @@ function PageSpeedPanel({ data }) {
   );
 }
 
+function TechnicalSeoPanel({ data }) {
+  const [selectedPreview, setSelectedPreview] = useState(0);
+  if (!data) return null;
+  const pages = data.social?.pages || [];
+  const preview = pages[Math.min(selectedPreview, Math.max(0, pages.length - 1))];
+  const details = [
+    { title: `Broken links (${data.links?.brokenLinks?.length || 0})`, values: data.links?.brokenLinks || [], render: (item) => <>{item.external ? "External" : "Internal"} · {item.sourceUrl} → <a href={item.url} target="_blank" rel="noreferrer">{item.url}</a> · HTTP {item.httpStatus}</> },
+    { title: `Redirect chains (${data.links?.redirects?.length || 0})`, values: data.links?.redirects || [], render: (item) => <>{item.url} · {item.redirectLoop ? "loop" : `${item.redirectChain?.length || 0} hop${item.redirectChain?.length === 1 ? "" : "s"}`}</> },
+    { title: `Sitemap orphans (${data.sitemap?.orphanPages?.length || 0})`, values: (data.sitemap?.orphanPages || []).map((url) => ({ url })), render: (item) => item.url },
+    { title: `Internationalization findings (${(data.international?.findings?.length || 0) + (data.international?.paginationFindings?.length || 0) + (data.international?.pagesWithoutXDefault?.length || 0)})`, values: [...(data.international?.findings || []), ...(data.international?.paginationFindings || []), ...(data.international?.pagesWithoutXDefault || []).map((url) => ({ type: "missing_x_default", sourceUrl: url }))], render: (item) => `${item.type || item.relation}: ${item.sourceUrl} → ${item.targetUrl || item.href || "review"}` },
+    { title: `Unverified language alternates (${data.international?.unverifiedAlternates?.length || 0})`, values: (data.international?.unverifiedAlternates || []).map((url) => ({ url })), render: (item) => item.url },
+    { title: `Social image problems (${data.social?.imageProblems?.length || 0})`, values: data.social?.imageProblems || [], render: (item) => `${item.platform}: ${item.url} · ${item.image} · ${item.reason || item.error || "not verified"}` },
+    { title: `Missing social tags (${(data.social?.missingOpenGraphTitleUrls?.length || 0) + (data.social?.missingOpenGraphDescriptionUrls?.length || 0) + (data.social?.missingOpenGraphImageUrls?.length || 0) + (data.social?.missingTwitterCardUrls?.length || 0)})`, values: [...(data.social?.missingOpenGraphTitleUrls || []).map((url) => ({ url, tag: "og:title" })), ...(data.social?.missingOpenGraphDescriptionUrls || []).map((url) => ({ url, tag: "og:description" })), ...(data.social?.missingOpenGraphImageUrls || []).map((url) => ({ url, tag: "og:image" })), ...(data.social?.missingTwitterCardUrls || []).map((url) => ({ url, tag: "twitter:card" }))], render: (item) => `${item.tag} missing · ${item.url}` },
+    { title: `Security header gaps (${Object.values(data.security?.headers || {}).reduce((sum, header) => sum + (header.missingUrls?.length || 0), 0)})`, values: Object.entries(data.security?.headers || {}).flatMap(([name, header]) => (header.missingUrls || []).map((url) => ({ name, url }))), render: (item) => `${item.name} missing · ${item.url}` },
+    { title: `Mixed content assets (${data.security?.mixedContent?.length || 0})`, values: data.security?.mixedContent || [], render: (item) => `${item.pageUrl} → ${item.url}` },
+    { title: `TLS certificates (${data.security?.certificateExpiries?.length || 0})`, values: data.security?.certificateExpiries || [], render: (item) => `${item.url} · ${item.daysRemaining} days remaining · expires ${item.expiresAt}` },
+    { title: `TLS certificates not inspected (${data.security?.certificatesNotInspected?.length || 0})`, values: (data.security?.certificatesNotInspected || []).map((url) => ({ url })), render: (item) => item.url },
+    { title: `Near-duplicate groups (${data.duplicateContent?.groups?.length || 0})`, values: data.duplicateContent?.groups || [], render: (item) => `${Math.round(item.similarity * 100)}% similar · ${item.urls.join(" ↔ ")}` },
+    { title: `Canonical issues (${(data.canonicalMismatches?.length || 0) + (data.invalidCanonicalUrls?.length || 0)})`, values: [...(data.canonicalMismatches || []), ...(data.invalidCanonicalUrls || []).map((url) => ({ url, canonical: "Invalid canonical URL" }))], render: (item) => `${item.url} → ${item.canonical}` },
+  ];
+  return <section className="card technicalSeoPanel">
+    <div className="rowBetween"><div><p className="eyebrow">CRAWL INTELLIGENCE</p><h2>Technical SEO & social previews</h2><p className="muted">Link health, sitemap coverage, international annotations, response security, and duplicate-content signals.</p></div><span className="countBadge">{data.links?.linksChecked || 0} links checked</span></div>
+    <div className="grid technicalSeoMetrics">
+      <Metric label="Broken links" value={data.links?.brokenLinks?.length ?? "—"} detail={`${data.links?.brokenInternal ?? 0} internal · ${data.links?.brokenExternal ?? 0} external · ${data.links?.linksChecked ?? 0} checked`} />
+      <Metric label="Redirect chains" value={data.links?.redirectChains?.length ?? "—"} detail={`${data.links?.redirects?.length ?? 0} links redirect${data.links?.truncated ? " · probe limit reached" : ""}`} />
+      <Metric label="Sitemap orphans" value={data.sitemap?.orphanPages?.length ?? "—"} detail={`${data.sitemap?.urls ?? 0} sitemap URLs compared`} />
+      <Metric label="Hreflang findings" value={(data.international?.findings?.length ?? 0) + (data.international?.paginationFindings?.length ?? 0)} detail={`${data.international?.pagesWithHreflang ?? 0} pages declare alternates`} />
+      <Metric label="Mixed content" value={data.security?.mixedContent?.length ?? "—"} detail={`${data.security?.pagesChecked ?? 0} page responses checked`} />
+      <Metric label="Near-duplicate pairs" value={data.duplicateContent?.groups?.length ?? "—"} detail={`${data.duplicateContent?.pagesCompared ?? 0} pages compared`} />
+    </div>
+    <div className="socialPreviewBlock"><div className="rowBetween"><div><h3>Search & social card preview</h3><p className="muted">Preview uses the crawled page metadata; it is not a live rendering from Google, LinkedIn, or X.</p></div>{pages.length > 1 && <select aria-label="Choose a page preview" value={selectedPreview} onChange={(event) => setSelectedPreview(Number(event.target.value))}>{pages.map((page, index) => <option value={index} key={page.url}>{page.url}</option>)}</select>}</div>
+      {preview ? <div className="socialPreviewGrid">
+        <article className="serpPreview"><small>GOOGLE SEARCH RESULT PREVIEW</small><div className="serpUrl">{preview.url}</div><h4>{preview.serpTitle || "Page title not set"}</h4><p>{preview.serpDescription || "Meta description not set"}</p></article>
+        <article className="sharePreview"><small>OPEN GRAPH / LINKEDIN</small>{preview.imageCheck?.previewUrl && <img src={preview.imageCheck.previewUrl} alt="" loading="lazy" referrerPolicy="no-referrer"/>}<div><b>{preview.ogTitle || preview.title || "Open Graph title missing"}</b><p>{preview.ogDescription || preview.description || "Open Graph description missing"}</p><small>{preview.siteName}</small></div></article>
+        <article className="sharePreview xPreview"><small>X CARD</small>{(preview.twitterImageCheck?.previewUrl || preview.imageCheck?.previewUrl) && <img src={preview.twitterImageCheck?.previewUrl || preview.imageCheck?.previewUrl} alt="" loading="lazy" referrerPolicy="no-referrer"/>}<div><b>{preview.twitterTitle || preview.ogTitle || preview.title || "Twitter title missing"}</b><p>{preview.twitterDescription || preview.ogDescription || preview.description || "Twitter description missing"}</p><small>{preview.twitterCard || "twitter:card not set"}</small></div></article>
+      </div> : <div className="emptyState">No crawled pages are available for metadata previews.</div>}
+    </div>
+    <div className="technicalSeoDetails">{details.map((section) => <details key={section.title}><summary>{section.title}</summary>{section.values.length ? <ul>{section.values.slice(0, 30).map((item, index) => <li key={index}>{section.render(item)}</li>)}</ul> : <p className="muted">No issues were recorded for this check.</p>}</details>)}</div>
+    <p className="accessibilityLimitations">Automated link and similarity checks are bounded and heuristic. Similarity may reflect shared templates; confirm canonical decisions and language behavior before changing pages.</p>
+  </section>;
+}
+
+const wcagPrinciples = ["Perceivable", "Operable", "Understandable", "Robust", "Unmapped"];
+const wcagLevels = ["A", "AA", "AAA"];
+const resultLabel = (status) => ({ passed: "Pass", failed: "Fail", manual_review: "Review", not_tested: "Not tested", not_applicable: "Not applicable" }[status] || "Not tested");
+
+function AccessibilityCoverage({ checks = [] }) {
+  const [principleFilter, setPrincipleFilter] = useState("all");
+  const [levelFilter, setLevelFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const mappedCount = checks.filter((check) => check.wcagCriterion).length;
+  const testedCount = checks.filter((check) => ["passed", "failed"].includes(check.status)).length;
+  const passedCount = checks.filter((check) => check.status === "passed").length;
+  const failedCount = checks.filter((check) => check.status === "failed").length;
+  const groups = new Map();
+  const filteredChecks = checks.filter((check) => {
+    const criterion = check.wcagCriterion;
+    const principle = criterion?.principle || "Unmapped";
+    const level = criterion?.level || "—";
+    return (principleFilter === "all" || principle === principleFilter) &&
+      (levelFilter === "all" || level === levelFilter) &&
+      (statusFilter === "all" || check.status === statusFilter);
+  });
+  for (const check of filteredChecks) {
+    const criterion = check.wcagCriterion;
+    const principle = criterion?.principle || "Unmapped";
+    const level = criterion?.level || "—";
+    const key = `${principle}:${level}`;
+    if (!groups.has(key)) groups.set(key, { principle, level, checks: [] });
+    groups.get(key).checks.push(check);
+  }
+
+  return <section className="card wcagCoverage">
+    <div className="rowBetween"><div><p className="eyebrow">WCAG 2.1 / 2.2 COVERAGE</p><h2>Criterion coverage matrix</h2><p className="muted">Shows the automated checks this scan mapped to WCAG criteria. Unmapped checks remain visible; this is not a full conformance claim.</p></div><span className="countBadge">{mappedCount}/{checks.length} mapped</span></div>
+    <div className="wcagStats"><div><small>Mapped checks</small><b>{mappedCount}</b></div><div><small>Tested</small><b>{testedCount}</b></div><div><small>Passed</small><b>{passedCount}</b></div><div><small>Failed</small><b>{failedCount}</b></div></div>
+    <div className="wcagFilters" aria-label="Filter WCAG criteria">
+      <label>Principle<select value={principleFilter} onChange={(event) => setPrincipleFilter(event.target.value)}><option value="all">All principles</option>{wcagPrinciples.map((principle) => <option key={principle} value={principle}>{principle}</option>)}</select></label>
+      <label>Conformance level<select value={levelFilter} onChange={(event) => setLevelFilter(event.target.value)}><option value="all">All levels</option>{wcagLevels.map((level) => <option key={level} value={level}>Level {level}</option>)}</select></label>
+      <label>Result<select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">All results</option><option value="failed">Failed</option><option value="manual_review">Review</option><option value="passed">Passed</option><option value="not_tested">Not tested</option><option value="not_applicable">Not applicable</option></select></label>
+    </div>
+    {groups.size ? <div className="wcagGroupList">{[...groups.values()].map((group) => <section className="wcagGroup" key={`${group.principle}:${group.level}`}>
+      <div className="wcagGroupTitle"><b>{group.principle}</b><span>{group.level === "—" ? "Unmapped" : `Level ${group.level}`}</span><small>{group.checks.filter((check) => check.status === "passed").length} passed · {group.checks.filter((check) => check.status === "failed").length} failed</small></div>
+      <div className="wcagCriterionList">{group.checks.map((check, index) => <div className="wcagCriterion" key={`${check.id}-${index}`}>
+        <span className={`wcagResult ${check.status || "not_tested"}`}>{resultLabel(check.status)}</span>
+        <div><b>{check.wcagCriterion ? `${check.wcagCriterion.id} · ${check.wcagCriterion.name}` : check.title || check.id}</b><small>{check.title || check.id}{check.wcagCriterion?.versions?.length ? ` · WCAG ${check.wcagCriterion.versions.join(" / ")}` : ""}</small></div>
+      </div>)}</div>
+    </section>)}</div> : <div className="emptyState">No WCAG criteria match these filters.</div>}
+  </section>;
+}
+
 function AccessibilityAuditPanel() {
   const [pageUrl, setPageUrl] = useState("");
   const [strategy, setStrategy] = useState("mobile");
+  const [includeHeadless, setIncludeHeadless] = useState(false);
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState("");
+  const [findingPrinciple, setFindingPrinciple] = useState("all");
+  const [findingLevel, setFindingLevel] = useState("all");
+
+  const filteredFindings = (result?.findings || []).filter((finding) => {
+    const criterion = finding.wcagCriterion;
+    return (findingPrinciple === "all" || (criterion?.principle || "Unmapped") === findingPrinciple) &&
+      (findingLevel === "all" || criterion?.level === findingLevel);
+  });
 
   async function runAudit(event) {
     event.preventDefault();
@@ -198,7 +297,7 @@ function AccessibilityAuditPanel() {
     try {
       setResult(await call("/api/accessibility", {
         method: "POST",
-        body: JSON.stringify({ url: pageUrl, strategy }),
+        body: JSON.stringify({ url: pageUrl, strategy, includeHeadless }),
       }));
     } catch (e) {
       setError(e.message);
@@ -233,6 +332,7 @@ function AccessibilityAuditPanel() {
               <option value="desktop">Desktop</option>
             </select>
           </label>
+          <label className="headlessToggle"><input type="checkbox" checked={includeHeadless} onChange={(event) => setIncludeHeadless(event.target.checked)} /><span><b>Include rendered browser checks</b><small>Run axe on the live DOM, sample keyboard focus and check narrow viewport reflow. Requires a remote Playwright endpoint on the API service.</small></span></label>
           <button disabled={busy || !pageUrl.trim()}>{busy ? "Checking page…" : "Run accessibility audit"}</button>
         </form>
         {busy && <p className="muted" role="status">Lighthouse can take up to a minute on a cold start. Keep this page open while the check runs.</p>}
@@ -251,18 +351,25 @@ function AccessibilityAuditPanel() {
           </div>
           {result.reason && <p className="warnText">Lighthouse was unavailable: {result.reason}</p>}
           {result.fetchWarning && <p className="warnText">Page fetch note: {result.fetchWarning}</p>}
+          {result.headlessNotice && <p className="warnText">{result.headlessNotice}</p>}
+          {result.headless && <div className="headlessSummary"><b>Rendered browser checks included</b><span>{result.headless.keyboard?.focusableCount ?? 0} keyboard-focusable controls sampled</span>{result.headless.viewportChecks?.map((viewport) => <span key={viewport.width}>{viewport.width}px: {viewport.overflowPx ? `${viewport.overflowPx}px overflow` : "no overflow"}</span>)}<span>Skip link {result.headless.skipLinkDetected ? "detected (review behavior)" : "not detected"}</span></div>}
           <p className="accessibilityLimitations">{result.limitations}</p>
         </section>
 
+        <AccessibilityCoverage checks={result.checks || []} />
+
         <section className="card">
-          <div className="rowBetween"><div><h2>Accessibility issues and fixes</h2><p className="muted">Each finding includes the failed check, affected element evidence, WCAG reference when available, and a starting code example.</p></div><span className="countBadge">{result.findings?.length || 0} findings</span></div>
-          {result.findings?.length ? result.findings.map((finding) => <article className="recommendation accessibilityFinding" key={finding.id}>
+          <div className="rowBetween"><div><h2>Accessibility issues and fixes</h2><p className="muted">Review failed checks, affected elements, WCAG references and implementation examples.</p></div><span className="countBadge">{result.findings?.length || 0} findings</span></div>
+          {(result.findings?.length || 0) > 0 && <div className="wcagFilters findingFilters" aria-label="Filter accessibility findings"><label>Principle<select value={findingPrinciple} onChange={(event) => setFindingPrinciple(event.target.value)}><option value="all">All principles</option>{[...wcagPrinciples].map((principle) => <option key={principle} value={principle}>{principle}</option>)}</select></label><label>Level<select value={findingLevel} onChange={(event) => setFindingLevel(event.target.value)}><option value="all">All levels</option>{wcagLevels.map((level) => <option key={level} value={level}>Level {level}</option>)}</select></label><span className="muted">Showing {filteredFindings.length} of {result.findings.length}</span></div>}
+          {filteredFindings.length ? filteredFindings.map((finding) => <article className="recommendation accessibilityFinding" key={finding.id}>
             <div className="rowBetween"><h3>{finding.title}</h3><span className={`severity ${finding.severity}`}>{pretty(finding.severity)}</span></div>
             <p>{finding.description}</p>
-            <div className="accessibilityMeta"><code>{finding.id}</code>{finding.wcag && <span>WCAG {finding.wcag}</span>}{finding.nodeCount > 0 && <span>{finding.nodeCount} affected element{finding.nodeCount === 1 ? "" : "s"}</span>}{finding.helpUrl && <a href={finding.helpUrl} target="_blank" rel="noreferrer">Check guidance</a>}</div>
+            <div className="accessibilityMeta"><code>{finding.id}</code>{finding.wcagCriterion && <span>{finding.wcagCriterion.principle} · WCAG {finding.wcagCriterion.id} · Level {finding.wcagCriterion.level}</span>}{finding.wcag && !finding.wcagCriterion && <span>WCAG {finding.wcag}</span>}{finding.nodeCount > 0 && <span>{finding.nodeCount} affected element{finding.nodeCount === 1 ? "" : "s"}</span>}{finding.helpUrl && <a href={finding.helpUrl} target="_blank" rel="noreferrer">Check guidance</a>}</div>
+            {finding.helper?.type === "alt-text" && <div className="accessibilityHelper"><b>Alt-text helper · choose by purpose</b><ul>{finding.helper.choices.map((choice) => <li key={choice}>{choice}</li>)}</ul></div>}
             {finding.nodes?.length > 0 && <details className="accessibilityEvidence"><summary>View affected elements</summary><div className="accessibilityNodes">{finding.nodes.map((node, index) => <div key={`${finding.id}-${index}`}><code>{node.selector || "Element selector unavailable"}</code>{node.html && <pre>{node.html}</pre>}{node.explanation && <p>{node.explanation}</p>}</div>)}</div></details>}
+            {finding.contrastAlternatives?.length > 0 && <div className="contrastHelper"><b>Accessible color pair ideas</b><p>These sample pairs exceed 4.5:1 for normal text and 3:1 for large text. Recheck against the actual background, overlays and states on your page.</p><div>{finding.contrastAlternatives.map((pair) => <button type="button" className="contrastPair" key={`${pair.foreground}-${pair.background}`} onClick={() => copySuggestion(finding.id, pair.snippet)}><span className="contrastSwatches"><i style={{backgroundColor:pair.foreground}}/><i style={{backgroundColor:pair.background}}/></span><span><b>{pair.foreground} on {pair.background}</b><small>{pair.ratio}:1 contrast · {copied === finding.id ? "CSS copied" : "Copy CSS"}</small></span></button>)}</div></div>}
             {finding.codeSuggestion && <div className="accessibilitySuggestion"><div className="rowBetween"><b>Suggested code ({finding.codeSuggestion.language})</b><button type="button" className="secondaryButton" onClick={() => copySuggestion(finding.id, finding.codeSuggestion.code)}>{copied === finding.id ? "Copied" : "Copy code"}</button></div><p>{finding.codeSuggestion.note}</p><pre><code>{finding.codeSuggestion.code}</code></pre></div>}
-          </article>) : <div className="emptyState"><b>No automated issues were found for this page.</b><p>This result covers the checks Lighthouse could run. Review keyboard access, screen-reader output, and key user flows manually before treating the page as conformant.</p></div>}
+          </article>) : result.findings?.length ? <div className="emptyState">No findings match the selected WCAG filters.</div> : <div className="emptyState"><b>No automated issues were found for this page.</b><p>This result covers the checks Lighthouse could run. Review keyboard access, screen-reader output, and key user flows manually before treating the page as conformant.</p></div>}
         </section>
       </>}
     </section>
@@ -333,12 +440,15 @@ function AccessibilityHistoryPanel() {
           <Metric label="Checks passed" value={selected.passedChecks ?? 0} detail={`${selected.testedChecks ?? 0} checks tested`} />
           <Metric label="Issues found" value={selected.failedChecks ?? selected.findings?.length ?? 0} detail={pretty(selected.strategy)} />
         </div>
+        <AccessibilityCoverage checks={selected.checks || []} />
         {selected.reason && <p className="warnText">Lighthouse note: {selected.reason}</p>}
         <p className="accessibilityLimitations">{selected.limitations}</p>
         {(selected.findings || []).length === 0 ? <div className="emptyState">No automated issues were found in this saved report.</div> : selected.findings.map((finding, index) => <article className="recommendation accessibilityFinding" key={`${finding.id}-${index}`}>
           <div className="rowBetween"><h3>{finding.title}</h3><span className={`severity ${finding.severity}`}>{pretty(finding.severity)}</span></div>
           <p>{finding.description}</p>
-          <div className="accessibilityMeta"><code>{finding.id}</code>{finding.wcag && <span>WCAG {finding.wcag}</span>}{finding.nodeCount > 0 && <span>{finding.nodeCount} affected elements</span>}{finding.helpUrl && <a href={finding.helpUrl} target="_blank" rel="noreferrer">Check guidance</a>}</div>
+          <div className="accessibilityMeta"><code>{finding.id}</code>{finding.wcagCriterion && <span>{finding.wcagCriterion.principle} · WCAG {finding.wcagCriterion.id} · Level {finding.wcagCriterion.level}</span>}{finding.wcag && !finding.wcagCriterion && <span>WCAG {finding.wcag}</span>}{finding.nodeCount > 0 && <span>{finding.nodeCount} affected elements</span>}{finding.helpUrl && <a href={finding.helpUrl} target="_blank" rel="noreferrer">Check guidance</a>}</div>
+          {finding.helper?.type === "alt-text" && <div className="accessibilityHelper"><b>Alt-text helper · choose by purpose</b><ul>{finding.helper.choices.map((choice) => <li key={choice}>{choice}</li>)}</ul></div>}
+          {finding.contrastAlternatives?.length > 0 && <div className="contrastHelper"><b>Accessible color pair ideas</b><p>Sample pairs provided by the audit.</p><div>{finding.contrastAlternatives.map((pair) => <div className="contrastPair" key={`${pair.foreground}-${pair.background}`}><span className="contrastSwatches"><i style={{backgroundColor:pair.foreground}}/><i style={{backgroundColor:pair.background}}/></span><span><b>{pair.foreground} on {pair.background}</b><small>{pair.ratio}:1 contrast</small></span></div>)}</div></div>}
           {finding.nodes?.length > 0 && <details className="accessibilityEvidence"><summary>View affected elements</summary><div className="accessibilityNodes">{finding.nodes.map((node, nodeIndex) => <div key={nodeIndex}><code>{node.selector || 'Element selector unavailable'}</code>{node.html && <pre>{node.html}</pre>}{node.explanation && <p>{node.explanation}</p>}</div>)}</div></details>}
           {finding.codeSuggestion && <div className="accessibilitySuggestion"><b>Suggested code ({finding.codeSuggestion.language})</b><p>{finding.codeSuggestion.note}</p><pre><code>{finding.codeSuggestion.code}</code></pre></div>}
         </article>)}
@@ -472,10 +582,11 @@ export default function Home() {
     let contents, mime, extension;
     if (format === "markdown") {
       const checks = audit.summary?.aiVisibility?.checks || [];
+      const technical = audit.summary?.technicalSeo;
       const categories = Object.entries(audit.categoryScores || {}).map(([name, score]) => `| ${pretty(name)} | ${fmt(score)} |`).join("\n");
       const checkRows = checks.map((check) => `| ${check.tested ? (check.passed ? "Pass" : "Needs attention") : "Not tested"} | ${check.name} | ${check.evidence ? JSON.stringify(check.evidence) : "—"} |`).join("\n");
       const issueRows = issues.map((item) => `### ${item.title}\n- Severity: ${item.severity || "—"}\n- Status: ${item.status || "open"}\n- Category: ${pretty(item.category)}\n- Finding: ${item.description || "—"}\n- Recommended fix: ${item.recommendation || "—"}\n- Evidence: \`${JSON.stringify(item.evidence || {})}\``).join("\n\n");
-      contents = `# Website AI Visibility & SEO Audit\n\n- Website: ${audit.websiteUrl}\n- Completed: ${new Date(audit.completedAt || audit.startedAt).toLocaleString()}\n- AI visibility score: ${fmt(audit.summary?.aiVisibilityScore)}\n- AI check coverage: ${audit.summary?.aiVisibility?.testedChecks ?? 0}/${audit.summary?.aiVisibility?.totalChecks ?? 0} tested (${audit.summary?.aiVisibility?.coveragePercent ?? 0}%)\n- Overall score: ${fmt(audit.overallScore)}\n- Pages fetched: ${pages.length}\n\n## Category scores\n\n| Category | Score |\n|---|---:|\n${categories || "| No category scores | — |"}\n\n## AI visibility checks\n\n| Result | Check | Evidence |\n|---|---|---|\n${checkRows || "| — | No checks returned | — |"}\n\n## Findings\n\n${issueRows || "No findings were recorded."}\n\n## Crawl coverage\n\n- Attempted: ${audit.summary?.crawl?.coverage?.attempted ?? "—"}\n- Fetched: ${audit.summary?.crawl?.coverage?.pagesFetched ?? pages.length}\n- Crawl limit reached: ${audit.summary?.crawl?.coverage?.capReached == null ? "—" : audit.summary.crawl.coverage.capReached ? "Yes" : "No"}\n\n> Scores are heuristic readiness signals; they do not measure actual citations or guarantee visibility in AI products.\n`;
+      contents = `# Website AI Visibility & SEO Audit\n\n- Website: ${audit.websiteUrl}\n- Completed: ${new Date(audit.completedAt || audit.startedAt).toLocaleString()}\n- AI visibility score: ${fmt(audit.summary?.aiVisibilityScore)}\n- AI check coverage: ${audit.summary?.aiVisibility?.testedChecks ?? 0}/${audit.summary?.aiVisibility?.totalChecks ?? 0} tested (${audit.summary?.aiVisibility?.coveragePercent ?? 0}%)\n- Overall score: ${fmt(audit.overallScore)}\n- Pages fetched: ${pages.length}\n\n## Category scores\n\n| Category | Score |\n|---|---:|\n${categories || "| No category scores | — |"}\n\n## Technical SEO\n\n- Links checked: ${technical?.links?.linksChecked ?? "Not tested"}\n- Broken links: ${technical?.links?.brokenLinks?.length ?? "Not tested"}\n- Redirect loops/chains: ${technical?.links?.redirectChains?.length ?? "Not tested"}\n- Sitemap orphan pages: ${technical?.sitemap?.orphanPages?.length ?? "Not tested"}\n- Hreflang issues: ${technical?.international?.findings?.length ?? "Not tested"}\n- Mixed content resources: ${technical?.security?.mixedContent?.length ?? "Not tested"}\n- Near-duplicate groups: ${technical?.duplicateContent?.groups?.length ?? "Not tested"}\n\n## AI visibility checks\n\n| Result | Check | Evidence |\n|---|---|---|\n${checkRows || "| — | No checks returned | — |"}\n\n## Findings\n\n${issueRows || "No findings were recorded."}\n\n## Crawl coverage\n\n- Attempted: ${audit.summary?.crawl?.coverage?.attempted ?? "—"}\n- Fetched: ${audit.summary?.crawl?.coverage?.pagesFetched ?? pages.length}\n- Crawl limit reached: ${audit.summary?.crawl?.coverage?.capReached == null ? "—" : audit.summary.crawl.coverage.capReached ? "Yes" : "No"}\n\n> Scores are heuristic readiness signals; they do not measure actual citations or guarantee visibility in AI products. Technical SEO findings are bounded to the crawl and probe limits recorded in the JSON report.\n`;
       mime = "text/markdown;charset=utf-8"; extension = "md";
     } else {
       contents = JSON.stringify(report, null, 2); mime = "application/json;charset=utf-8"; extension = "json";
@@ -953,6 +1064,7 @@ export default function Home() {
                 <p>{ai?.note}</p>
               </section>
               <PageSpeedPanel data={audit.summary?.pagespeed} />
+              <TechnicalSeoPanel data={audit.summary?.technicalSeo} />
               <section className="card">
                 <h2>Priority AI visibility improvement plan</h2>
                 {visibleIssues("ai").length === 0 ? (
