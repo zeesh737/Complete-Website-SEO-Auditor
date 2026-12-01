@@ -8,6 +8,7 @@ import { pageSpeed, brandMentions } from "./external.js";
 import { score } from "./scoring.js";
 import { evaluateAIVisibility } from "./aiVisibility.js";
 import { analyzeTechnicalSeo, technicalSeoIssues } from "./seoIntelligence.js";
+import { compareRenderedPage } from "./renderDiff.js";
 
 async function progress(auditId, stage, percent, message, extra = {}) {
   const value = {
@@ -101,6 +102,9 @@ export async function runAudit(id, input) {
     await progress(id, "ai_resources", 73, "Checking AI discovery resources");
     const ai = await aiResources(url);
 
+    await progress(id, "rendering_comparison", 76, "Comparing raw HTML with the rendered page");
+    const renderingDiff = await compareRenderedPage(url, p.find((page) => page.fetchStatus === "success") || null);
+
     await progress(id, "external_checks", 78, "Running PageSpeed and external brand checks");
     const [mobile, desktop, mentions] = await Promise.all([
       pageSpeed(url, "mobile"),
@@ -116,7 +120,8 @@ export async function runAudit(id, input) {
       resources: ai,
       schemaSummary: sc,
       entity: ce,
-      mentions
+      mentions,
+      renderingDiff
     });
 
     const issues = [...issuesFor(p), ...technicalSeoIssues(technicalSeo), ...aiVisibility.recommendations];
@@ -228,6 +233,7 @@ export async function runAudit(id, input) {
       schemas: sc,
       aiCrawlers: bots,
       aiResources: ai,
+      renderingDiff,
       pagespeed: { mobile, desktop },
       contentEntity: ce,
       externalMentions: mentions,

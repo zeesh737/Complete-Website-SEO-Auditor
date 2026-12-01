@@ -282,6 +282,94 @@ function TechnicalSeoPanel({ data }) {
   </section>;
 }
 
+function findTypedSchema(value, type, found = []) {
+  if (Array.isArray(value)) value.forEach((item) => findTypedSchema(item, type, found));
+  else if (value && typeof value === "object") {
+    const types = Array.isArray(value["@type"]) ? value["@type"] : [value["@type"]];
+    if (types.some((item) => typeof item === "string" && item.split("/").pop() === type)) found.push(value);
+    Object.values(value).forEach((item) => { if (item && typeof item === "object") findTypedSchema(item, type, found); });
+  }
+  return found;
+}
+
+function makeSchemaDraft(type, audit, pages) {
+  const siteUrl = audit?.websiteUrl || pages[0]?.url || "";
+  const hostname = domainOf(siteUrl).replace(/^www\./, "");
+  const home = pages.find((page) => { try { return new URL(page.url).pathname === "/"; } catch { return false; } }) || pages[0] || {};
+  const siteName = (home.title || "").split(/\s+[|·—–-]\s+/)[0].trim() || hostname || "Your organization";
+  const homeDescription = home.metaDescription || "";
+  const productPage = pages.find((page) => /product|shop|item/i.test(page.url)) || home;
+  const articlePage = pages.find((page) => /article|blog|news|guide/i.test(page.url) || findTypedSchema(page.structuredData, "Article").length) || home;
+  const rawArticle = articlePage.structuredData?.flatMap((item) => findTypedSchema(item, "Article"))[0] || {};
+  const titleFor = (page) => page.headings?.h1?.[0] || page.title || new URL(page.url).pathname.split("/").filter(Boolean).pop() || "Home";
+  let schema;
+  if (type === "Organization") schema = { "@context": "https://schema.org", "@type": type, name: siteName, url: siteUrl, ...(homeDescription ? { description: homeDescription } : {}) };
+  else if (type === "WebSite") schema = { "@context": "https://schema.org", "@type": type, name: siteName, url: siteUrl, ...(homeDescription ? { description: homeDescription } : {}) };
+  else if (type === "Product") schema = { "@context": "https://schema.org", "@type": type, name: titleFor(productPage), url: productPage.url, ...(productPage.metaDescription ? { description: productPage.metaDescription } : {}), ...(productPage.social?.ogImage ? { image: productPage.social.ogImage } : {}) };
+  else if (type === "Article") schema = { "@context": "https://schema.org", "@type": type, headline: rawArticle.headline || titleFor(articlePage), url: articlePage.url, ...(rawArticle.author ? { author: rawArticle.author } : {}), ...(rawArticle.datePublished ? { datePublished: rawArticle.datePublished } : {}), ...(rawArticle.image ? { image: rawArticle.image } : {}), ...(articlePage.metaDescription ? { description: articlePage.metaDescription } : {}) };
+  else {
+    const crumbs = [{ "@type": "ListItem", position: 1, name: "Home", item: siteUrl }];
+    if (productPage.url && productPage.url !== siteUrl) crumbs.push({ "@type": "ListItem", position: 2, name: titleFor(productPage), item: productPage.url });
+    schema = { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: crumbs };
+  }
+  return JSON.stringify(schema, null, 2);
+}
+
+function makeLlmsDraft(audit, pages) {
+  const siteUrl = audit?.websiteUrl || pages[0]?.url || "";
+  const host = domainOf(siteUrl);
+  const home = pages.find((page) => { try { return new URL(page.url).pathname === "/"; } catch { return false; } }) || pages[0] || {};
+  const siteName = (home.title || "").split(/\s+[|·—–-]\s+/)[0].trim() || host || "Website";
+  const candidates = pages.filter((page) => page.fetchStatus === "success").slice().sort((a, b) => {
+    const rank = (page) => /about|product|service|pricing|documentation|support|contact/i.test(page.url) ? 0 : 1;
+    return rank(a) - rank(b);
+  }).slice(0, 30);
+  const links = candidates.map((page) => {
+    let canonicalUrl = page.url;
+    try { if (page.canonical) canonicalUrl = new URL(page.canonical, page.url).href; } catch {}
+    return `- [${page.headings?.h1?.[0] || page.title || page.url}](${canonicalUrl})${page.metaDescription ? `: ${page.metaDescription.replace(/\s+/g, " ").trim()}` : ""}`;
+  });
+  return `# ${siteName}\n\n${home.metaDescription || `Key public pages for ${host || siteName}. Review this summary and the selected links before publishing.`}\n\n## Key pages\n\n${links.length ? links.join("\n") : `- [${siteName}](${siteUrl})`}`;
+}
+
+function AIGeneratorPanel({ audit, pages }) {
+  const [draft, setDraft] = useState("");
+  const [draftKind, setDraftKind] = useState("");
+  const [schemaType, setSchemaType] = useState("Organization");
+  const [copied, setCopied] = useState(false);
+  useEffect(() => { setDraft(""); setDraftKind(""); setCopied(false); }, [audit?.id]);
+  if (!audit || audit.status !== "completed") return null;
+  const createLlms = () => { setDraft(makeLlmsDraft(audit, pages)); setDraftKind("llms"); setCopied(false); };
+  const createJsonLd = () => { setDraft(makeSchemaDraft(schemaType, audit, pages)); setDraftKind("jsonld"); setCopied(false); };
+  const copy = async () => { try { await navigator.clipboard.writeText(draft); setCopied(true); } catch { setCopied(false); } };
+  const download = () => {
+    const blob = new Blob([draft], { type: "text/plain;charset=utf-8" });
+    const href = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = href;
+    anchor.download = draftKind === "llms" ? "llms.txt" : `${schemaType.toLowerCase()}-schema.jsonld`;
+    anchor.click();
+    URL.revokeObjectURL(href);
+  };
+  return <section className="card aiGeneratorPanel">
+    <div className="sectionHeading"><div><p className="eyebrow">READY-TO-EDIT DRAFTS</p><h2>AI discovery & structured data tools</h2><p className="muted">Start with details found during this crawl. Review every draft before publishing.</p></div></div>
+    <div className="generatorActions"><button type="button" onClick={createLlms}>Generate llms.txt</button><label>Schema type<select value={schemaType} onChange={(event) => setSchemaType(event.target.value)}>{["Organization", "WebSite", "Product", "Article", "BreadcrumbList"].map((type) => <option key={type}>{type}</option>)}</select></label><button type="button" className="secondaryButton" onClick={createJsonLd}>Generate JSON-LD</button></div>
+    <p className="generatorNote">These are drafts, not verified facts. Confirm organization names, product pricing, availability, article dates and every URL before adding markup to your site.</p>
+    {draft && <div className="generatorOutput"><div className="rowBetween"><b>{draftKind === "llms" ? "llms.txt draft" : `${schemaType} JSON-LD draft`}</b><div><button type="button" className="secondaryButton" onClick={copy}>{copied ? "Copied" : "Copy"}</button><button type="button" className="secondaryButton" onClick={download}>Download</button></div></div><textarea aria-label="Editable generated draft" spellCheck={false} value={draft} onChange={(event) => { setDraft(event.target.value); setCopied(false); }}/></div>}
+    <details className="schemaValidation"><summary>Structured data property review</summary>
+      {(audit.summary?.schemas?.propertyValidation || []).map((item) => <div className="schemaValidationItem" key={item.type}><div className="rowBetween"><b>{item.type}</b><span className={`status ${item.foundInstances ? item.missingRequired.length ? "warn" : "good" : "bad"}`}>{item.foundInstances ? `${item.completeInstances}/${item.foundInstances} complete` : "Not found"}</span></div>{item.foundInstances ? <><p><b>Required fields checked:</b> {item.required.join(", ") || "None"}</p><p><b>Missing required:</b> {item.missingRequired.join(", ") || "None"}</p><p><b>Missing recommended:</b> {item.missingRecommended.join(", ") || "None"}</p></> : <p className="muted">No {item.type} data was detected on the crawled pages.</p>}</div>)}
+      <p className="generatorNote">Property checks are practical completeness guidance. Requirements vary by schema type and search feature; they do not establish rich-result eligibility.</p>
+    </details>
+  </section>;
+}
+
+function RenderingDiffPanel({ data }) {
+  return <section className="card renderingDiffPanel">
+    <div className="rowBetween"><div><p className="eyebrow">SERVER HTML VS BROWSER PAGE</p><h2>JavaScript rendering comparison</h2><p className="muted">Compares extracted text and internal links before and after browser rendering on the homepage.</p></div><span className={`status ${data?.status === "tested" ? data.heavilyClientRendered ? "warn" : "good" : "warn"}`}>{data?.status === "tested" ? data.heavilyClientRendered ? "Review recommended" : "Similar coverage" : "Not tested"}</span></div>
+    {data?.status === "tested" ? <><div className="grid"><Metric label="Words in raw HTML" value={data.rawHtml?.wordCount ?? 0}/><Metric label="Words after rendering" value={data.renderedDom?.wordCount ?? 0} detail={`${data.differences?.wordCount > 0 ? "+" : ""}${data.differences?.wordCount ?? 0} words revealed by JavaScript`}/><Metric label="Internal links · raw / rendered" value={`${data.rawHtml?.internalLinkCount ?? 0} / ${data.renderedDom?.internalLinkCount ?? 0}`} detail={`${data.differences?.internalLinks > 0 ? "+" : ""}${data.differences?.internalLinks ?? 0} after rendering`}/></div><p className="generatorNote">{data.note}</p></> : <p className="renderingUnavailable">{data?.reason || "Run a new audit to compare source HTML with a rendered browser page."} A valid remote Playwright WebSocket endpoint is needed for this optional check.</p>}
+  </section>;
+}
+
 const resultLabel = (status) => ({ passed: "Pass", failed: "Fail", manual_review: "Review", not_tested: "Not tested", not_applicable: "Not applicable" }[status] || "Not tested");
 
 function VisualReference({ reference, title }) {
@@ -1278,6 +1366,8 @@ export default function Home() {
                 </div>
                 <p>{ai?.note}</p>
               </section>
+              <AIGeneratorPanel audit={audit} pages={pages} />
+              <RenderingDiffPanel data={audit.summary?.renderingDiff} />
               <PageSpeedPanel data={audit.summary?.pagespeed} />
               <TechnicalSeoPanel data={audit.summary?.technicalSeo} />
               <section className="card">

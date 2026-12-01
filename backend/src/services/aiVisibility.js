@@ -30,6 +30,7 @@ export function evaluateAIVisibility({
   schemaSummary,
   entity,
   mentions,
+  renderingDiff,
 }) {
   const checks = [];
   const recommendations = [];
@@ -244,6 +245,36 @@ export function evaluateAIVisibility({
       ),
     );
 
+  for (const validation of schemaSummary?.propertyValidation || []) {
+    if (!validation.foundInstances) continue;
+    const requiredMissing = validation.missingRequired || [];
+    const recommendedMissing = validation.missingRecommended || [];
+    addCheck(
+      `${validation.type} schema required properties`,
+      requiredMissing.length === 0,
+      true,
+      validation.type === "Organization" || validation.type === "Product" ? 2 : 1,
+      { foundInstances: validation.foundInstances, missingRequired: requiredMissing, missingRecommended: recommendedMissing },
+    );
+    if (requiredMissing.length || recommendedMissing.length) {
+      const missing = [...requiredMissing.map((name) => `required: ${name}`), ...recommendedMissing.map((name) => `recommended: ${name}`)];
+      recommendations.push(issue(
+        requiredMissing.length ? "medium" : "low",
+        `${validation.type} schema is missing properties`,
+        `The audit found ${validation.foundInstances} ${validation.type} schema instance${validation.foundInstances === 1 ? "" : "s"}, with ${requiredMissing.length} required and ${recommendedMissing.length} recommended properties missing. These checks are practical completeness guidance; confirm each property is accurate for your content before publishing it.`,
+        { type: validation.type, missingRequired: requiredMissing, missingRecommended: recommendedMissing, pages: validation.pages },
+        `Review the ${validation.type} JSON-LD and add accurate values for ${missing.slice(0, 8).join(", ")}.`,
+        [
+          "Open the JSON-LD on each affected page and confirm it matches visible page content.",
+          `Add the missing ${validation.type} properties only when the values are accurate and current.`,
+          "Validate the JSON-LD syntax and rerun the audit after publishing.",
+        ],
+        "low",
+        requiredMissing.length ? "medium" : "low",
+      ));
+    }
+  }
+
   const avgWords = entity?.meanWordCount ?? 0;
   const thin = entity?.pagesUnder100Words || [];
   addCheck(
@@ -329,6 +360,31 @@ export function evaluateAIVisibility({
       status: mentions?.status || "not_tested",
     },
   );
+
+  const renderingTested = renderingDiff?.status === "tested";
+  addCheck(
+    "Important page content is available in raw HTML",
+    !renderingDiff?.heavilyClientRendered,
+    renderingTested,
+    2,
+    renderingDiff || { status: "not_tested" },
+  );
+  if (renderingTested && renderingDiff.heavilyClientRendered) {
+    recommendations.push(issue(
+      "medium",
+      "Important page content appears after JavaScript rendering",
+      "The browser found substantially more visible text in the rendered page than in the original HTML response. Some crawlers may see less content when essential information depends on JavaScript.",
+      renderingDiff,
+      "Make the page’s main facts, links and headings available in server-rendered HTML where practical.",
+      [
+        "Server-render the main heading, product or service details, and primary navigation links.",
+        "Keep JavaScript for enhancement while preserving useful HTML if scripts do not run.",
+        "Compare the page source with the rendered DOM after publishing the change.",
+      ],
+      "medium",
+      "medium",
+    ));
+  }
 
   const tested = checks.filter((c) => c.tested);
   const possible = tested.reduce((s, c) => s + c.weight, 0);
