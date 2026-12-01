@@ -2,7 +2,7 @@
 
 A website auditing platform covering technical SEO, AI visibility, Lighthouse performance, audit history and infrastructure diagnostics.
 
-For a no-cost Render deployment, follow [DEPLOY_RENDER.md](DEPLOY_RENDER.md). The free API service runs the queue worker in-process; Render free web services may spin down after inactivity, so audit processing pauses while the service is asleep.
+The project is designed to run locally with Docker Compose. The dashboard is available at http://localhost:3000.
 
 ## Stack
 - Node.js 22 + Express API
@@ -29,7 +29,7 @@ For a no-cost Render deployment, follow [DEPLOY_RENDER.md](DEPLOY_RENDER.md). Th
    ```
 
 5. Open:
-   - Dashboard: http://localhost:3001
+   - Dashboard: http://localhost:3000
    - API health: http://localhost:8001/api/health
    - MongoDB Compass: `mongodb://localhost:27018`
 
@@ -193,13 +193,11 @@ Rebuild after code changes:
 docker compose up --build -d
 ```
 
-## Production deployment
+## Git and local deployment
 
-The GitHub `main` branch is deployed to Render as two free services: [Dashboard](https://website-seo-ai-audit-dashboard.onrender.com) and [API](https://website-seo-ai-audit-api.onrender.com). The API runs the MongoDB-backed queue worker in-process, so no separate paid Background Worker is used. Configure `PAGESPEED_API_KEY`, `SEARCH_API_URL` and `SEARCH_API_KEY` in the API service's **Environment** settings; keep secrets out of Git. Render generates `INTERNAL_API_TOKEN` and shares it with the dashboard. Free services can spin down after inactivity, so the first request may take longer and audit processing pauses while the API is asleep. See [DEPLOY_RENDER.md](DEPLOY_RENDER.md) for setup and troubleshooting.
+Keep source changes in this repository. Docker Compose builds the dashboard, API and worker locally and stores audits in the MongoDB volume. After committing changes, push the current branch with `git push origin <branch-name>`. The local Docker deployment is independent from GitHub; Git is used to share and version the source.
 
-
-
-For public production exposure, add real user authentication, TLS, strict CORS, rate limiting, network egress controls, monitoring, backups and secret-manager integration. Keep secrets in `.env` or the hosting provider's environment settings; never commit `.env`.
+Keep secrets in the ignored `.env` file or a hosting provider's secret settings. Never commit `.env`.
 
 ## Security and evidence standards
 
