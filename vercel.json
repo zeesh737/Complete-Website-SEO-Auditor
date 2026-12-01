@@ -1,0 +1,20 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "backend": { "root": "backend", "framework": "express" },
+    "dashboard": {
+      "root": "dashboard",
+      "framework": "nextjs",
+      "bindings": [{ "type": "service", "service": "backend", "format": "url", "env": "BACKEND_SERVICE_URL" }]
+    }
+  },
+  "daemons": {
+    "audit-worker": {
+      "root": "backend",
+      "entrypoint": "Dockerfile",
+      "command": ["node", "src/workers/auditWorker.js"],
+      "instances": { "iad1": 1 }
+    }
+  },
+  "rewrites": [{ "source": "/(.*)", "destination": { "service": "dashboard" } }]
+}
