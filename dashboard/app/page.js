@@ -360,6 +360,8 @@ export default function Home() {
     [diagError, setDiagError] = useState(""),
     [diagBusy, setDiagBusy] = useState(false),
     [tab, setTab] = useState("ai");
+  const [showHome, setShowHome] = useState(true);
+  const [heroLens, setHeroLens] = useState("discovery");
   const [aiSection, setAiSection] = useState("audit");
   const [accessibilitySection, setAccessibilitySection] = useState("page");
   const [compareIds, setCompareIds] = useState({ older: "", newer: "" });
@@ -575,14 +577,57 @@ export default function Home() {
     <main>
       <header className="hero">
         <div>
-          <p className="eyebrow">INTELLIGENCE & HEALTH PLATFORM</p>
-          <h1>Website AI Visibility & SEO Audit</h1>
+          <p className="eyebrow">WEBSITE DISCOVERY & ACCESSIBILITY WORKSPACE</p>
+          <h1>Website SEO, AI Visibility & Accessibility Auditor</h1>
           <p className="muted">
-            AI discoverability first · Evidence-based recommendations ·
-            Infrastructure diagnostics
+            Understand how your website is found, experienced and served.
           </p>
         </div>
+        {!showHome && <button className="heroHomeButton" onClick={() => setShowHome(true)}>← Overview</button>}
       </header>
+      {showHome && <section className="landingPage">
+        <div className="landingHero">
+          <div className="landingCopy">
+            <span className="landingKicker"><i /> A clearer picture of your website</span>
+            <h2>Be discoverable.<br/><span>Be accessible.</span></h2>
+            <p>One practical workspace to understand how search engines and AI systems discover your site, how people experience your pages, and whether the platform behind it is healthy.</p>
+            <div className="landingActions">
+              <button onClick={() => { setTab("ai"); setAiSection("audit"); setShowHome(false); }}>Start an AI visibility audit <span aria-hidden="true">→</span></button>
+              <button className="landingSecondary" onClick={() => { setTab("accessibility"); setAccessibilitySection("page"); setShowHome(false); }}>Check page accessibility <span aria-hidden="true">→</span></button>
+            </div>
+            <div className="landingTrust"><span>✓ Evidence-led findings</span><span>✓ Clear next steps</span><span>✓ Saved audit history</span></div>
+          </div>
+          <div className="landingVisual" aria-label="Interactive audit preview">
+            <div className="visualGlow" />
+            <div className="orbit orbitOne"/><div className="orbit orbitTwo"/>
+            <div className="visualEyebrow"><span className="livePulse"/> EXPLORE AN AUDIT LENS</div>
+            <div className="lensSwitch" role="group" aria-label="Choose an audit preview">
+              <button className={heroLens === "discovery" ? "selected" : ""} onClick={() => setHeroLens("discovery")} aria-pressed={heroLens === "discovery"}><span>✦</span> AI & SEO</button>
+              <button className={heroLens === "accessibility" ? "selected" : ""} onClick={() => setHeroLens("accessibility")} aria-pressed={heroLens === "accessibility"}><span>◉</span> Access</button>
+              <button className={heroLens === "infrastructure" ? "selected" : ""} onClick={() => setHeroLens("infrastructure")} aria-pressed={heroLens === "infrastructure"}><span>⌁</span> Platform</button>
+            </div>
+            <div className="floatingTag tagSearch"><span>⌕</span> Discover</div>
+            <div className="floatingTag tagAi"><span>✦</span> AI ready</div>
+            <div className="floatingTag tagAccess"><span>✓</span> Inclusive</div>
+            <div className="auditPreview">
+              <div className="previewTop"><div><span className="previewDot"/><span className="previewDot"/><span className="previewDot"/></div><span>INTERACTIVE PREVIEW</span><b>•••</b></div>
+              <div className="previewHeading"><div className="previewMark">◎</div><div><b>{heroLens === "discovery" ? "Search & AI discovery" : heroLens === "accessibility" ? "Inclusive page experience" : "Platform reliability"}</b><small>{heroLens === "discovery" ? "See what helps people and AI find you" : heroLens === "accessibility" ? "Find barriers and see how to fix them" : "Understand the services behind your audits"}</small></div></div>
+              {[{id:"discovery",icon:"↗",title:"Search visibility",sub:"SEO & AI discovery",color:"blue",width:"78%"},{id:"accessibility",icon:"◉",title:"Page accessibility",sub:"Inclusive experiences",color:"violet",width:"64%"},{id:"infrastructure",icon:"⌁",title:"Infrastructure",sub:"Services & runtime",color:"green",width:"88%"}].map((item) => <button type="button" className={`previewRow ${heroLens === item.id ? "focused" : ""}`} key={item.title} onClick={() => setHeroLens(item.id)} aria-pressed={heroLens === item.id}><span className={`previewIcon ${item.color}`}>{item.icon}</span><span className="previewRowBody"><span><b>{item.title}</b><small>{item.sub}</small></span><span className="previewArrow">{heroLens === item.id ? "✓" : "↗"}</span><span className="previewTrack"><i style={{width:item.width}}/></span></span></button>)}
+              <div className="previewSweep" />
+            </div>
+            <div className="visualCaption"><span className="livePulse"/> {heroLens === "discovery" ? "Find your next discovery opportunity" : heroLens === "accessibility" ? "Make every page work for more people" : "Keep your audit platform in view"}</div>
+          </div>
+        </div>
+        <div className="landingIntro"><div><p className="eyebrow">WHAT YOU CAN DO</p><h2>Make every part of your site work better.</h2><p>Choose a focused audit to find issues, understand their impact and decide what to fix next.</p></div><button className="landingTextLink" onClick={() => { setTab("infra"); setShowHome(false); }}>Explore system health <span aria-hidden="true">→</span></button></div>
+        <div className="landingCards">
+          <button className="landingCard aiCard" onClick={() => { setTab("ai"); setAiSection("audit"); setShowHome(false); }}><span className="landingCardIcon">✦</span><span className="landingCardLabel">01 · DISCOVERY</span><h3>AI visibility & SEO</h3><p>Check crawl access, AI-readable resources, structured data, useful content and brand signals.</p><span className="landingCardLink">Explore visibility audit <b>→</b></span></button>
+          <button className="landingCard accessCard" onClick={() => { setTab("accessibility"); setAccessibilitySection("page"); setShowHome(false); }}><span className="landingCardIcon">◉</span><span className="landingCardLabel">02 · INCLUSION</span><h3>Page accessibility</h3><p>Inspect a page for accessibility barriers, review affected elements and get practical code suggestions.</p><span className="landingCardLink">Explore accessibility audit <b>→</b></span></button>
+          <button className="landingCard infraCard" onClick={() => { setTab("infra"); setShowHome(false); }}><span className="landingCardIcon">⌁</span><span className="landingCardLabel">03 · RELIABILITY</span><h3>Infrastructure health</h3><p>Review the API, database, audit queue, worker and runtime diagnostics in one place.</p><span className="landingCardLink">Explore infrastructure <b>→</b></span></button>
+        </div>
+        <div className="landingBottom"><span className="bottomSpark">✳</span><div><b>Better websites start with knowing what to improve.</b><p>Run an audit to get a clear, evidence-based starting point.</p></div><button onClick={() => { setTab("ai"); setAiSection("audit"); setShowHome(false); }}>Run your first audit <span aria-hidden="true">→</span></button></div>
+        <p className="landingNote">Audit scores are evidence-based signals, not guarantees of search rankings, AI citations or full legal compliance.</p>
+      </section>}
+      {!showHome && <>
       <nav className="tabs">
         <button
           className={tab === "ai" ? "active" : ""}
@@ -1126,6 +1171,7 @@ export default function Home() {
           )}
         </section>
       )}
+      </>}
       <footer className="muted">
         AI visibility scores are evidence-based heuristics, not guarantees of
         citations or ranking in ChatGPT, Gemini, Claude, Perplexity or other AI
