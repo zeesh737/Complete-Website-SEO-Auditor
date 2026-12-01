@@ -582,9 +582,6 @@ export default function Home() {
             Infrastructure diagnostics
           </p>
         </div>
-        <button onClick={loadDiagnostics} disabled={diagBusy}>
-          {diagBusy ? "Refreshing…" : "Refresh system health"}
-        </button>
       </header>
       <nav className="tabs">
         <button
@@ -618,6 +615,18 @@ export default function Home() {
       {tab === "accessibility" && accessibilitySection === "history" && <AccessibilityHistoryPanel />}
       {tab === "infra" && (
         <>
+          <section className="card">
+            <div className="rowBetween">
+              <div>
+                <p className="eyebrow">RUNTIME MONITORING</p>
+                <h2>Infrastructure health</h2>
+                <p className="muted">Refresh the API, database, worker and runtime diagnostics.</p>
+              </div>
+              <button onClick={loadDiagnostics} disabled={diagBusy}>
+                {diagBusy ? "Refreshing…" : "Refresh system health"}
+              </button>
+            </div>
+          </section>
           {diagError && <section className="card error">{diagError}</section>}
           <div className="grid">
             <Metric
