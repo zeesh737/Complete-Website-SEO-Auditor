@@ -195,3 +195,4 @@ form{align-items:center;gap:9px}form input{min-width:240px}.secondaryButton,.dev
 body{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
 body>main{flex:1 0 auto;width:100%;margin:0 auto}
 body>.siteFooter{flex:0 0 auto;margin-top:auto}
+.deviceSwitch button{transition:background .16s ease,color .16s ease,border-color .16s ease,box-shadow .16s ease}.deviceSwitch button.selected,.ownerLighthouse .deviceSwitch button.selected{background:#1f704f!important;color:#fff!important;border-color:#1f704f!important;box-shadow:0 0 0 2px #dcefe4,0 2px 6px #143c291c!important}.deviceSwitch button.selected:hover:not(:disabled),.ownerLighthouse .deviceSwitch button.selected:hover:not(:disabled){background:#195b40!important;border-color:#195b40!important;color:#fff!important}
