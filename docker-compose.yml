@@ -46,6 +46,9 @@ services:
     environment:
       API_INTERNAL_URL: http://api:8000
       INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN}
+      PRIVATE_HEALTH_TOKEN: ${PRIVATE_HEALTH_TOKEN}
+      INFRA_HEALTH_PASSWORD: ${INFRA_HEALTH_PASSWORD:-infrahealth}
+      AUDIT_HISTORY_ADMIN_PASSWORD: ${AUDIT_HISTORY_ADMIN_PASSWORD:-audithistory}
     depends_on:
       api:
         condition: service_healthy

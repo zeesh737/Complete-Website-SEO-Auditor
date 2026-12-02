@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 const mixed=mongoose.Schema.Types.Mixed;
 export const Audit=mongoose.model('Audit',new mongoose.Schema({
- websiteUrl:{type:String,required:true},hostname:{type:String,required:true,index:true},
+ ownerId:{type:String,index:true},ownerName:{type:String,trim:true,maxlength:80},websiteUrl:{type:String,required:true},hostname:{type:String,required:true,index:true},
  status:{type:String,enum:['queued','running','completed','failed'],default:'queued',index:true},
  startedAt:{type:Date,default:Date.now},completedAt:Date,overallScore:{type:Number,default:null},
  categoryScores:{type:mixed,default:{}},summary:{type:mixed,default:{}},progress:{type:mixed,default:{stage:"queued",percent:0,message:"Waiting for worker"}},error:{type:String,default:null}
@@ -19,6 +19,8 @@ export const Issue=mongoose.model('Issue',new mongoose.Schema({
 },{timestamps:true}));
 
 export const AccessibilityAudit = mongoose.model('AccessibilityAudit', new mongoose.Schema({
+ ownerId: { type: String, index: true },
+ ownerName: { type: String, trim: true, maxlength: 80 },
  requestedUrl: { type: String, required: true, index: true },
  finalUrl: String,
  strategy: { type: String, enum: ['mobile', 'desktop'], default: 'mobile' },

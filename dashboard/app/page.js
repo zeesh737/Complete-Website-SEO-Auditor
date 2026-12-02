@@ -383,6 +383,17 @@ function VisualReference({ reference, title }) {
   </details>;
 }
 
+const visitorNameStorageKey = "website-audit-visitor-name";
+function NamePrompt({ initialName = "", onContinue, onCancel }) {
+  const [name, setName] = useState(initialName);
+  function submit(event) {
+    event.preventDefault();
+    const cleanName = name.trim();
+    if (cleanName) onContinue(cleanName);
+  }
+  return <div className="namePromptBackdrop"><section className="namePromptDialog" role="dialog" aria-modal="true" aria-labelledby="visitor-name-title" aria-describedby="visitor-name-description"><span className="namePromptMark" aria-hidden="true">✦</span><p className="eyebrow">BEFORE WE BEGIN</p><h2 id="visitor-name-title">Would love to know your name</h2><p id="visitor-name-description" className="muted">We’ll use it to label your saved audit history on this browser.</p><form onSubmit={submit}><label htmlFor="visitor-name">Your name</label><input id="visitor-name" autoFocus autoComplete="given-name" maxLength={80} value={name} onChange={(event) => setName(event.target.value)} placeholder="Enter your name" required/><div className="namePromptActions"><button type="button" className="secondaryButton" onClick={onCancel}>Cancel</button><button type="submit" disabled={!name.trim()}>Continue</button></div></form></section></div>;
+}
+
 function AccessibilityAuditPanel({ onViewHistory }) {
   const [pageUrl, setPageUrl] = useState("");
   const [strategy, setStrategy] = useState("mobile");
@@ -391,15 +402,31 @@ function AccessibilityAuditPanel({ onViewHistory }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState("");
-  async function runAudit(event) {
+  const [visitorName, setVisitorName] = useState("");
+  const [showNamePrompt, setShowNamePrompt] = useState(false);
+  useEffect(() => { try { setVisitorName(window.localStorage.getItem(visitorNameStorageKey) || ""); } catch { /* local storage may be disabled */ } }, []);
+  function submitAudit(event) {
     event.preventDefault();
+    if (visitorName.trim()) {
+      executeAudit(visitorName.trim());
+      return;
+    }
+    setShowNamePrompt(true);
+  }
+  function continueWithName(name) {
+    try { window.localStorage.setItem(visitorNameStorageKey, name); } catch { /* the current run can continue without persistence */ }
+    setVisitorName(name);
+    setShowNamePrompt(false);
+    executeAudit(name);
+  }
+  async function executeAudit(name) {
     setBusy(true);
     setError("");
     setResult(null);
     try {
       setResult(await call("/api/accessibility", {
         method: "POST",
-        body: JSON.stringify({ url: pageUrl, strategy, includeHeadless }),
+        body: JSON.stringify({ url: pageUrl, strategy, includeHeadless, ownerName: name }),
       }));
     } catch (e) {
       setError(e.message);
@@ -500,7 +527,7 @@ function AccessibilityAuditPanel({ onViewHistory }) {
         <p className="eyebrow">PAGE-LEVEL WCAG REVIEW</p>
         <h2>Accessibility audit</h2>
         <p className="muted">Enter a public page URL to run rendered Lighthouse accessibility checks and receive affected selectors, evidence, and code examples.</p>
-        <form onSubmit={runAudit}>
+        <form onSubmit={submitAudit}>
           <label className="accessibilityUrlField" htmlFor="accessibility-url">Page URL
             <input id="accessibility-url" type="url" required value={pageUrl} onChange={(event) => setPageUrl(event.target.value)} placeholder="https://yourwebsite.com/page" />
           </label>
@@ -521,6 +548,7 @@ function AccessibilityAuditPanel({ onViewHistory }) {
           </div>
           <button disabled={busy || !pageUrl.trim()}>{busy ? "Checking page…" : "Run accessibility audit"}</button>
         </form>
+        {showNamePrompt && <NamePrompt initialName={visitorName} onContinue={continueWithName} onCancel={() => setShowNamePrompt(false)} />}
         {busy && <p className="muted" role="status">Lighthouse can take up to a minute on a cold start. Keep this page open while the check runs.</p>}
         {error && <p className="error" role="alert">{error}</p>}
       </section>
@@ -665,7 +693,7 @@ function AccessibilityHistoryPanel() {
     <section className="accessibilityPage">
       <section className="card">
         <div className="rowBetween">
-          <div><p className="eyebrow">SAVED PAGE CHECKS</p><h2>Accessibility audit history</h2><p className="muted">Every successful page audit is saved to the project database with its findings and code suggestions.</p></div>
+          <div><p className="eyebrow">SAVED PAGE CHECKS</p><h2>Accessibility audit history</h2><p className="muted">Your saved page audits and code suggestions, private to this browser.</p></div>
           <button type="button" className="secondaryButton" onClick={loadHistory} disabled={busy}>{busy ? 'Refreshing…' : 'Refresh history'}</button>
         </div>
         {error && <p className="error" role="alert">{error}</p>}
@@ -718,13 +746,11 @@ export default function Home() {
     [pages, setPages] = useState([]),
     [issues, setIssues] = useState([]),
     [busy, setBusy] = useState(false),
-    [deleteBusyId, setDeleteBusyId] = useState(null),
     [error, setError] = useState(""),
-    [diag, setDiag] = useState(null),
-    [diagError, setDiagError] = useState(""),
-    [diagBusy, setDiagBusy] = useState(false),
     [tab, setTab] = useState("ai");
   const [showHome, setShowHome] = useState(true);
+  const [visitorName, setVisitorName] = useState("");
+  const [showNamePrompt, setShowNamePrompt] = useState(false);
   const [heroLens, setHeroLens] = useState("discovery");
   const [aiSection, setAiSection] = useState("audit");
   const [accessibilitySection, setAccessibilitySection] = useState("page");
@@ -745,39 +771,6 @@ export default function Home() {
       setHistory(await call("/api/audits"));
     } catch (e) {
       setError(e.message);
-    }
-  }
-  async function deleteAudit(a) {
-    const confirmed = window.confirm(
-      `Delete the audit for ${a.websiteUrl}?\n\nThis permanently removes the audit, its page records, and its issues from the database.`
-    );
-    if (!confirmed) return;
-    setDeleteBusyId(a.id);
-    setError("");
-    try {
-      await call(`/api/audits/${a.id}`, { method: "DELETE" });
-      setHistory((current) => current.filter((item) => item.id !== a.id));
-      if (String(audit?.id) === String(a.id)) {
-        setAudit(null);
-        setPages([]);
-        setIssues([]);
-        setBusy(false);
-      }
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setDeleteBusyId(null);
-    }
-  }
-  async function loadDiagnostics() {
-    setDiagBusy(true);
-    setDiagError("");
-    try {
-      setDiag(await call("/api/diagnostics"));
-    } catch (e) {
-      setDiagError(e.message);
-    } finally {
-      setDiagBusy(false);
     }
   }
   async function open(id) {
@@ -937,6 +930,13 @@ export default function Home() {
   }
   async function submit(e) {
     e.preventDefault();
+    if (visitorName.trim()) {
+      runAudit(visitorName.trim());
+      return;
+    }
+    setShowNamePrompt(true);
+  }
+  async function runAudit(name) {
     setBusy(true);
     setError("");
     setAudit(null);
@@ -946,7 +946,7 @@ export default function Home() {
     try {
       const d = await call("/api/audits", {
         method: "POST",
-        body: JSON.stringify({ websiteUrl: url }),
+        body: JSON.stringify({ websiteUrl: url, ownerName: name }),
       });
       historyLoad();
       open(d.auditId);
@@ -955,9 +955,17 @@ export default function Home() {
       setBusy(false);
     }
   }
+  function continueWithName(name) {
+    try { window.localStorage.setItem(visitorNameStorageKey, name); } catch { /* the current run can continue without persistence */ }
+    setVisitorName(name);
+    setShowNamePrompt(false);
+    runAudit(name);
+  }
   useEffect(() => {
     historyLoad();
-    loadDiagnostics();
+  }, []);
+  useEffect(() => {
+    try { setVisitorName(window.localStorage.getItem(visitorNameStorageKey) || ""); } catch { /* local storage may be disabled */ }
   }, []);
   useEffect(() => {
     if (!trendSite && history.length) setTrendSite(domainOf(history.find((a) => a.status === "completed")?.websiteUrl));
@@ -1004,39 +1012,40 @@ export default function Home() {
           <div className="landingCopy">
             <span className="landingKicker"><i /> A clearer picture of your website</span>
             <h2>Be discoverable.<br/><span>Be accessible.</span></h2>
-            <p>One practical workspace to understand how search engines and AI systems discover your site, how people experience your pages, and whether the platform behind it is healthy.</p>
+            <p>One practical workspace to understand how search engines and AI systems discover your site and how people experience your pages.</p>
             <div className="landingActions">
               <button onClick={() => { setTab("ai"); setAiSection("audit"); setShowHome(false); }}>Start an AI visibility audit <span aria-hidden="true">→</span></button>
               <button className="landingSecondary" onClick={() => { setTab("accessibility"); setAccessibilitySection("page"); setShowHome(false); }}>Check page accessibility <span aria-hidden="true">→</span></button>
             </div>
             <div className="landingTrust"><span>✓ Evidence-led findings</span><span>✓ Clear next steps</span><span>✓ Saved audit history</span></div>
           </div>
-          <div className="landingVisual" aria-label="Interactive audit preview">
+          <div className={`landingVisual ${heroLens === "discovery" ? "discoveryLens" : "accessibilityLens"}`} aria-label="Interactive audit preview">
             <div className="visualGlow" />
             <div className="orbit orbitOne"/><div className="orbit orbitTwo"/>
             <div className="visualEyebrow"><span className="livePulse"/> EXPLORE AN AUDIT LENS</div>
             <div className="lensSwitch" role="group" aria-label="Choose an audit preview">
               <button className={heroLens === "discovery" ? "selected" : ""} onClick={() => setHeroLens("discovery")} aria-pressed={heroLens === "discovery"}><span>✦</span> AI & SEO</button>
               <button className={heroLens === "accessibility" ? "selected" : ""} onClick={() => setHeroLens("accessibility")} aria-pressed={heroLens === "accessibility"}><span>◉</span> Access</button>
-              <button className={heroLens === "infrastructure" ? "selected" : ""} onClick={() => setHeroLens("infrastructure")} aria-pressed={heroLens === "infrastructure"}><span>⌁</span> Platform</button>
             </div>
             <div className="floatingTag tagSearch"><span>⌕</span> Discover</div>
             <div className="floatingTag tagAi"><span>✦</span> AI ready</div>
             <div className="floatingTag tagAccess"><span>✓</span> Inclusive</div>
             <div className="auditPreview">
               <div className="previewTop"><div><span className="previewDot"/><span className="previewDot"/><span className="previewDot"/></div><span>INTERACTIVE PREVIEW</span><b>•••</b></div>
-              <div className="previewHeading"><div className="previewMark">◎</div><div><b>{heroLens === "discovery" ? "Search & AI discovery" : heroLens === "accessibility" ? "Inclusive page experience" : "Platform reliability"}</b><small>{heroLens === "discovery" ? "See what helps people and AI find you" : heroLens === "accessibility" ? "Find barriers and see how to fix them" : "Understand the services behind your audits"}</small></div></div>
-              {[{id:"discovery",icon:"↗",title:"Search visibility",sub:"SEO & AI discovery",color:"blue",width:"78%"},{id:"accessibility",icon:"◉",title:"Page accessibility",sub:"Inclusive experiences",color:"violet",width:"64%"},{id:"infrastructure",icon:"⌁",title:"Infrastructure",sub:"Services & runtime",color:"green",width:"88%"}].map((item) => <button type="button" className={`previewRow ${heroLens === item.id ? "focused" : ""}`} key={item.title} onClick={() => setHeroLens(item.id)} aria-pressed={heroLens === item.id}><span className={`previewIcon ${item.color}`}>{item.icon}</span><span className="previewRowBody"><span><b>{item.title}</b><small>{item.sub}</small></span><span className="previewArrow">{heroLens === item.id ? "✓" : "↗"}</span><span className="previewTrack"><i style={{width:item.width}}/></span></span></button>)}
+              <div className="previewHeading" aria-live="polite"><div className="previewMark">{heroLens === "discovery" ? "✦" : "◉"}</div><div><b>{heroLens === "discovery" ? "Search & AI discovery" : "Inclusive page experience"}</b><small>{heroLens === "discovery" ? "See what helps people and AI find you" : "Find barriers and see how to fix them"}</small></div><span className="previewMode">{heroLens === "discovery" ? "DISCOVERY" : "ACCESSIBILITY"}</span></div>
+              <div className="previewChecks" key={heroLens} aria-live="polite">
+                {(heroLens === "discovery" ? ["Crawler access", "Structured data", "AI-readable content"] : ["Page structure", "Form labels", "Keyboard access"]).map((label) => <span className="previewCheck" key={label}><i aria-hidden="true">✓</i>{label}</span>)}
+              </div>
+              {[{id:"discovery",icon:"↗",title:"Search visibility",sub:"SEO & AI discovery",color:"blue",width:"78%"},{id:"accessibility",icon:"◉",title:"Page accessibility",sub:"Inclusive experiences",color:"violet",width:"64%"},].map((item) => <button type="button" className={`previewRow ${heroLens === item.id ? "focused" : ""}`} key={item.title} onClick={() => setHeroLens(item.id)} aria-pressed={heroLens === item.id}><span className={`previewIcon ${item.color}`}>{item.icon}</span><span className="previewRowBody"><span><b>{item.title}</b><small>{item.sub}</small></span><span className="previewArrow">{heroLens === item.id ? "✓" : "↗"}</span><span className="previewTrack"><i style={{width:item.width}}/></span></span></button>)}
               <div className="previewSweep" />
             </div>
-            <div className="visualCaption"><span className="livePulse"/> {heroLens === "discovery" ? "Find your next discovery opportunity" : heroLens === "accessibility" ? "Make every page work for more people" : "Keep your audit platform in view"}</div>
+            <div className="visualCaption"><span className="livePulse"/> {heroLens === "discovery" ? "Find your next discovery opportunity" : "Make every page work for more people"}</div>
           </div>
         </div>
-        <div className="landingIntro"><div><p className="eyebrow">WHAT YOU CAN DO</p><h2>Make every part of your site work better.</h2><p>Choose a focused audit to find issues, understand their impact and decide what to fix next.</p></div><button className="landingTextLink" onClick={() => { setTab("infra"); setShowHome(false); }}>Explore system health <span aria-hidden="true">→</span></button></div>
+        <div className="landingIntro"><div><p className="eyebrow">WHAT YOU CAN DO</p><h2>Make every part of your site work better.</h2><p>Choose a focused audit to find issues, understand their impact and decide what to fix next.</p></div></div>
         <div className="landingCards">
           <button className="landingCard aiCard" onClick={() => { setTab("ai"); setAiSection("audit"); setShowHome(false); }}><span className="landingCardIcon">✦</span><span className="landingCardLabel">01 · DISCOVERY</span><h3>AI visibility & SEO</h3><p>Check crawl access, AI-readable resources, structured data, useful content and brand signals.</p><span className="landingCardLink">Explore visibility audit <b>→</b></span></button>
           <button className="landingCard accessCard" onClick={() => { setTab("accessibility"); setAccessibilitySection("page"); setShowHome(false); }}><span className="landingCardIcon">◉</span><span className="landingCardLabel">02 · INCLUSION</span><h3>Page accessibility</h3><p>Inspect a page for accessibility barriers, review affected elements and get practical code suggestions.</p><span className="landingCardLink">Explore accessibility audit <b>→</b></span></button>
-          <button className="landingCard infraCard" onClick={() => { setTab("infra"); setShowHome(false); }}><span className="landingCardIcon">⌁</span><span className="landingCardLabel">03 · RELIABILITY</span><h3>Infrastructure health</h3><p>Review the API, database, audit queue, worker and runtime diagnostics in one place.</p><span className="landingCardLink">Explore infrastructure <b>→</b></span></button>
         </div>
         <div className="landingBottom"><span className="bottomSpark">✳</span><div><b>Better websites start with knowing what to improve.</b><p>Run an audit to get a clear, evidence-based starting point.</p></div><button onClick={() => { setTab("ai"); setAiSection("audit"); setShowHome(false); }}>Run your first audit <span aria-hidden="true">→</span></button></div>
         <p className="landingNote">Audit scores are evidence-based signals, not guarantees of search rankings, AI citations or full legal compliance.</p>
@@ -1055,12 +1064,6 @@ export default function Home() {
         >
           Accessibility Audit
         </button>
-        <button
-          className={tab === "infra" ? "active" : ""}
-          onClick={() => setTab("infra")}
-        >
-          Infrastructure Health
-        </button>
       </nav>
       {tab === "ai" && <nav className="tabs secondaryTabs" aria-label="AI visibility views">
         <button className={aiSection === "audit" ? "active" : ""} aria-current={aiSection === "audit" ? "page" : undefined} onClick={() => setAiSection("audit")}>AI Visibility Audit</button>
@@ -1072,177 +1075,6 @@ export default function Home() {
       </nav>}
       {tab === "accessibility" && accessibilitySection === "page" && <AccessibilityAuditPanel onViewHistory={() => setAccessibilitySection("history")} />}
       {tab === "accessibility" && accessibilitySection === "history" && <AccessibilityHistoryPanel />}
-      {tab === "infra" && (
-        <>
-          <section className="card">
-            <div className="rowBetween">
-              <div>
-                <p className="eyebrow">RUNTIME MONITORING</p>
-                <h2>Infrastructure health</h2>
-                <p className="muted">Refresh the API, database, worker and runtime diagnostics.</p>
-              </div>
-              <button onClick={loadDiagnostics} disabled={diagBusy}>
-                {diagBusy ? "Refreshing…" : "Refresh system health"}
-              </button>
-            </div>
-          </section>
-          {diagError && <section className="card error">{diagError}</section>}
-          <div className="grid">
-            <Metric
-              label="API"
-              value={<Status value={diag?.application?.api?.status} />}
-              detail={`Node ${diag?.api?.node || "—"} · PID ${diag?.api?.pid || "—"}`}
-            />
-            <Metric
-              label="MongoDB"
-              value={<Status value={diag?.mongodb?.status} />}
-              detail={`${diag?.mongodb?.database || "Database"} · ${diag?.mongodb?.version || "version unavailable"}`}
-            />
-            <Metric
-              label="Audit queue"
-              value={<Status value={diag?.queue?.status} />}
-              detail={`${diag?.queue?.queue?.queued ?? 0} queued · ${diag?.queue?.queue?.processing ?? 0} processing`}
-            />
-            <Metric
-              label="Worker"
-              value={<Status value={diag?.application?.worker?.status} />}
-              detail={`${diag?.application?.worker?.workers?.length || 0} active worker(s)`}
-            />
-          </div>
-          <section className="card">
-            <h2>Server & runtime</h2>
-            <div className="grid">
-              <Metric
-                label="Host / OS"
-                value={diag?.server?.hostname || "—"}
-                detail={`${diag?.server?.platform || ""} ${diag?.server?.release || ""}`}
-              />
-              <Metric
-                label="CPU"
-                value={diag?.server?.cpuCount ?? "—"}
-                detail={diag?.server?.cpuModel}
-              />
-              <Metric
-                label="Memory used"
-                value={`${diag?.server?.memory?.usedPercent ?? "—"}%`}
-                detail={`${diag?.server?.memory?.usedMB ?? "—"} MB / ${diag?.server?.memory?.totalMB ?? "—"} MB`}
-              />
-              <Metric
-                label="Process uptime"
-                value={`${diag?.server?.processUptimeSeconds ?? "—"}s`}
-                detail={`System uptime ${diag?.server?.systemUptimeSeconds ?? "—"}s`}
-              />
-            </div>
-            <p>
-              Load average:{" "}
-              {(diag?.server?.loadAverage || []).join(" · ") || "—"} | Disk:{" "}
-              {diag?.server?.disk?.usedPercent ?? "—"}% used (
-              {diag?.server?.disk?.freeMB ?? "—"} MB free)
-            </p>
-          </section>
-          <section className="card">
-            <h2>MongoDB database</h2>
-            <p>
-              Host: {diag?.mongodb?.host || "—"} · Port:{" "}
-              {diag?.mongodb?.port || "—"} · Database:{" "}
-              {diag?.mongodb?.database || "—"}
-            </p>
-            <div className="grid">
-              <Metric
-                label="Collections"
-                value={diag?.mongodb?.totals?.collections}
-              />
-              <Metric
-                label="Documents"
-                value={diag?.mongodb?.totals?.documents}
-              />
-              <Metric
-                label="Data size"
-                value={`${diag?.mongodb?.totals?.dataMB ?? "—"} MB`}
-              />
-              <Metric
-                label="Index size"
-                value={`${diag?.mongodb?.totals?.indexStorageMB ?? "—"} MB`}
-              />
-            </div>
-            <div className="tableWrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Collection</th>
-                    <th>Documents</th>
-                    <th>Storage</th>
-                    <th>Indexes</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(diag?.mongodb?.collections || []).map((c) => (
-                    <tr key={c.name}>
-                      <td>{c.name}</td>
-                      <td>{c.documents ?? "—"}</td>
-                      <td>{c.storageMB ?? "—"} MB</td>
-                      <td>{c.indexes ?? "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-          <section className="card">
-            <h2>MongoDB audit queue</h2>
-            <div className="grid">
-              {[
-                "queued",
-                "processing",
-                "completed",
-                "failed",
-                "expired",
-              ].map((k) => (
-                <Metric
-                  key={k}
-                  label={pretty(k)}
-                  value={diag?.queue?.queue?.[k] ?? "—"}
-                />
-              ))}
-            </div>
-          </section>
-          <section className="card">
-            <h2>API information & endpoints</h2>
-            <p>
-              {diag?.api?.name} · {diag?.api?.version} ·{" "}
-              {diag?.api?.environment}
-            </p>
-            <div className="tableWrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Method</th>
-                    <th>Endpoint</th>
-                    <th>Description</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(diag?.api?.endpoints || []).map((e) => (
-                    <tr key={e.method + e.path}>
-                      <td>
-                        <b>{e.method}</b>
-                      </td>
-                      <td>
-                        <code>{e.path}</code>
-                      </td>
-                      <td>{e.description}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <details>
-              <summary>Raw diagnostics payload</summary>
-              <pre>{JSON.stringify(diag, null, 2)}</pre>
-            </details>
-          </section>
-        </>
-      )}
       {tab === "ai" && aiSection === "audit" && (
         <>
           <section className="card">
@@ -1267,6 +1099,7 @@ export default function Home() {
                 Reset for new audit
               </button>
             </form>
+            {showNamePrompt && <NamePrompt initialName={visitorName} onContinue={continueWithName} onCancel={() => setShowNamePrompt(false)} />}
             {error && <p className="error">{error}</p>}
           </section>
           {audit && (
@@ -1510,7 +1343,7 @@ export default function Home() {
       )}
       {tab === "ai" && aiSection === "history" && (
         <section className="card">
-          <div className="sectionHeading historyHeading"><div><p className="eyebrow">MONITORING</p><h2>Audit history & trends</h2><p className="muted">Follow score movement and compare completed runs for the same site.</p></div><span className="countBadge">{history.length} saved audits</span></div>
+          <div className="sectionHeading historyHeading"><div><p className="eyebrow">MONITORING</p><h2>Audit history & trends</h2><p className="muted">Your audits saved in this browser only. Follow score movement and compare completed runs.</p></div><span className="countBadge">{history.length} saved audits</span></div>
           <section className="trendPanel"><div className="rowBetween"><div><h3>Score trend</h3><p className="muted">Last 12 completed audits for one website.</p></div><select aria-label="Choose website for score trend" value={trendSite} onChange={(e) => setTrendSite(e.target.value)}>{historySites.map(([host, siteUrl]) => <option key={host} value={host}>{host || siteUrl}</option>)}</select></div><ScoreTrend audits={trendAudits}/></section>
           <div className="compareControls">
             <label>Earlier audit<select value={compareIds.older} onChange={(e) => {setCompareIds({older:e.target.value,newer:""});setComparison(null);}}><option value="">Choose an audit</option>{completedHistory.map((a) => <option key={a.id} value={a.id}>{a.websiteUrl} · {new Date(a.startedAt).toLocaleString()}</option>)}</select></label>
@@ -1570,14 +1403,6 @@ export default function Home() {
                           >
                             Open
                           </button>
-                          <button
-                            className="deleteButton"
-                            onClick={() => deleteAudit(a)}
-                            disabled={deleteBusyId === a.id || a.status === "running"}
-                            title={a.status === "running" ? "Running audits cannot be deleted" : "Delete this audit and its stored results"}
-                          >
-                            {deleteBusyId === a.id ? "Deleting…" : "Delete"}
-                          </button>
                         </div>
                       </td>
                     </tr>
@@ -1592,7 +1417,7 @@ export default function Home() {
       <footer className="muted">
         AI visibility scores are evidence-based heuristics, not guarantees of
         citations or ranking in ChatGPT, Gemini, Claude, Perplexity or other AI
-        systems. Server diagnostics are scoped to this app's runtime/container.
+        systems.
       </footer>
     </main>
   );

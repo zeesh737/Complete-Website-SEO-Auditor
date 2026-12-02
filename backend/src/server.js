@@ -1,27 +1,108 @@
 import express from 'express';import cors from 'cors';import {z} from 'zod';import {connectDB} from './db.js';import {cfg} from './config.js';import { enqueueAudit, removeQueuedAuditJob } from './queue.js';
 import {Audit,Page,Issue,AccessibilityAudit} from './models.js';import {validateURL} from './services/security.js';
 import { auditPageAccessibility } from './services/accessibility.js';
-import { apiInformation, serverDiagnostics, mongoDiagnostics, queueDiagnostics, applicationDiagnostics, allDiagnostics, recordRequest, apiRequestDiagnostics } from './services/diagnostics.js';
-import mongoose from 'mongoose';
+import { allDiagnostics } from './services/diagnostics.js';
 import os from 'node:os';
+import { timingSafeEqual } from 'node:crypto';
 import { startAuditWorker } from './workers/auditWorkerRuntime.js';
-const app=express();app.use(recordRequest);app.use(cors({origin:cfg.origin}));app.use(express.json({limit:'32kb'}));
-app.get('/api/health',async(req,res)=>{const d=await mongoose.connection.db?.admin().command({ping:1}).then(x=>x?.ok===1).catch(()=>false);const status=d?'ok':'degraded';res.status(d?200:503).json({status,database:d?'healthy':'down',timestamp:new Date()})});
+const app=express();app.use(cors({origin:cfg.origin}));app.use(express.json({limit:'32kb'}));
+app.get('/api/health',(req,res)=>res.set({ 'Cache-Control':'no-store', 'X-Robots-Tag':'noindex, nofollow' }).json({status:'ok'}));
+app.get('/api/private-health/:token',async(req,res)=>{
+ const expected=cfg.privateHealthToken||'';
+ const supplied=String(req.params.token||'');
+ const expectedBytes=Buffer.from(expected),suppliedBytes=Buffer.from(supplied);
+ const valid=expectedBytes.length>0&&expectedBytes.length===suppliedBytes.length&&timingSafeEqual(expectedBytes,suppliedBytes);
+ if(!valid)return res.status(404).set({ 'Cache-Control':'no-store', 'X-Robots-Tag':'noindex, nofollow, noarchive', 'Referrer-Policy':'no-referrer' }).json({error:'Not found'});
+ try {
+  const diagnostics=await allDiagnostics();
+  const status=diagnostics.status==='healthy'?200:503;
+  return res.status(status).set({ 'Cache-Control':'no-store', 'X-Robots-Tag':'noindex, nofollow, noarchive', 'Referrer-Policy':'no-referrer' }).json(diagnostics);
+ } catch {
+  return res.status(503).set({ 'Cache-Control':'no-store', 'X-Robots-Tag':'noindex, nofollow, noarchive', 'Referrer-Policy':'no-referrer' }).json({status:'degraded',error:'Private health diagnostics are temporarily unavailable'});
+ }
+});
 app.use('/api',(req,res,next)=>req.path==='/health'||req.header('x-api-token')===cfg.token?next():res.status(401).json({error:'Unauthorized'}));
-app.get('/api/diagnostics',async(req,res)=>res.json(await allDiagnostics()));
-app.get('/api/diagnostics/api',(req,res)=>res.json({...apiInformation(),requestMetrics:apiRequestDiagnostics()}));
-app.get('/api/diagnostics/server',async(req,res)=>res.json(await serverDiagnostics()));
-app.get('/api/diagnostics/mongodb',async(req,res)=>{const d=await mongoDiagnostics();res.status(d.status==='down'?503:200).json(d)});
-app.get('/api/diagnostics/queue',async(req,res)=>res.json(await queueDiagnostics()));
-app.get('/api/diagnostics/application',async(req,res)=>res.json(await applicationDiagnostics()));
+const requestOwner = (req) => {
+ const value = String(req.header('x-audit-owner') || '');
+ return /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value) ? value : null;
+};
+const requireOwner = (req, res) => {
+ const ownerId = requestOwner(req);
+ if (!ownerId) res.status(401).json({ error: 'A private browser identity is required. Reload the page and try again.' });
+ return ownerId;
+};
+app.get('/api/admin/audit-history', async (_req, res) => {
+ const [audits, accessibilityAudits] = await Promise.all([
+  Audit.find().sort({ createdAt: -1 }).select('websiteUrl hostname status startedAt completedAt overallScore summary ownerId ownerName').lean(),
+  AccessibilityAudit.find().sort({ createdAt: -1 }).select('requestedUrl finalUrl strategy status score passedChecks failedChecks testedChecks createdAt ownerId ownerName').lean()
+ ]);
+ res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow, noarchive' }).json({
+  aiAudits: audits.map((audit) => ({ id: String(audit._id), websiteUrl: audit.websiteUrl, status: audit.status, startedAt: audit.startedAt, completedAt: audit.completedAt, overallScore: audit.overallScore, aiVisibilityScore: audit.summary?.aiVisibilityScore ?? null, ownerId: audit.ownerId || 'legacy', ownerName: audit.ownerName || null })),
+  accessibilityAudits: accessibilityAudits.map((audit) => ({ id: String(audit._id), websiteUrl: audit.finalUrl || audit.requestedUrl, status: audit.status, createdAt: audit.createdAt, score: audit.score, failedChecks: audit.failedChecks, passedChecks: audit.passedChecks, testedChecks: audit.testedChecks, strategy: audit.strategy, ownerId: audit.ownerId || 'legacy', ownerName: audit.ownerName || null }))
+ });
+});
+app.get('/api/admin/audit-history/:type/:id', async (req, res) => {
+ const { type, id } = req.params;
+ try {
+  if (type === 'accessibility') {
+   const audit = await AccessibilityAudit.findById(id).lean();
+   if (!audit) return res.status(404).json({ error: 'Accessibility audit not found.' });
+   const { _id, __v, result, ...savedRecord } = audit;
+   return res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow, noarchive' }).json({ id: String(_id), type, savedRecord, ...result });
+  }
+  if (type !== 'ai') return res.status(400).json({ error: 'Choose an AI visibility or accessibility audit.' });
+  const audit = await Audit.findById(id).lean();
+  if (!audit) return res.status(404).json({ error: 'AI visibility audit not found.' });
+  const [pages, issues] = await Promise.all([
+   Page.find({ auditId: audit._id }).sort({ url: 1 }).lean(),
+   Issue.find({ auditId: audit._id }).sort({ severity: 1, category: 1 }).lean()
+  ]);
+  const { _id, __v, ...savedRecord } = audit;
+  return res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow, noarchive' }).json({ id: String(_id), type, savedRecord, websiteUrl: audit.websiteUrl, status: audit.status, startedAt: audit.startedAt, completedAt: audit.completedAt, overallScore: audit.overallScore, categoryScores: audit.categoryScores, summary: audit.summary, progress: audit.progress, error: audit.error, issues, pages });
+ } catch {
+  return res.status(400).json({ error: 'Could not load this audit report.' });
+ }
+});
+app.delete('/api/admin/audit-history/:type/:id', async (req, res) => {
+ const { type, id } = req.params;
+ try {
+  if (type === 'accessibility') {
+   const result = await AccessibilityAudit.deleteOne({ _id: id });
+   if (!result.deletedCount) return res.status(404).json({ error: 'Accessibility audit not found.' });
+   return res.json({ deleted: true, type, id });
+  }
+  if (type !== 'ai') return res.status(400).json({ error: 'Choose an AI visibility or accessibility audit.' });
+  const audit = await Audit.findById(id);
+  if (!audit) return res.status(404).json({ error: 'AI visibility audit not found.' });
+  if (audit.status === 'running') return res.status(409).json({ error: 'This audit is running. Wait for it to finish before deleting it.' });
+  const queueRemoval = await removeQueuedAuditJob(audit._id);
+  if (audit.status === 'queued' && queueRemoval.deletedCount === 0) {
+   const { AuditJob } = await import('./models.js');
+   const activeJob = await AuditJob.findOne({ auditId: audit._id, status: 'processing' }).lean();
+   if (activeJob) return res.status(409).json({ error: 'This audit is being processed. Wait for it to finish before deleting it.' });
+  }
+  const { AuditJob } = await import('./models.js');
+  await Promise.all([
+   Page.deleteMany({ auditId: audit._id }),
+   Issue.deleteMany({ auditId: audit._id }),
+   AuditJob.deleteOne({ auditId: audit._id }),
+   Audit.deleteOne({ _id: audit._id })
+  ]);
+  return res.json({ deleted: true, type, id });
+ } catch {
+  return res.status(400).json({ error: 'Could not delete this audit record.' });
+ }
+});
 app.get('/api/accessibility/history', async (req, res) => {
+ const ownerId = requireOwner(req, res); if (!ownerId) return;
  const limit = Math.min(200, Math.max(1, Number.parseInt(req.query.limit, 10) || 50));
- const rows = await AccessibilityAudit.find().sort({ createdAt: -1 }).limit(limit).select('-result -__v').lean();
+ const rows = await AccessibilityAudit.find({ ownerId }).sort({ createdAt: -1 }).limit(limit).select('-result -__v -ownerId').lean();
  res.json(rows.map((row) => ({ ...row, id: String(row._id), _id: undefined })));
 });
 app.get('/api/accessibility/history/:id', async (req, res) => {
+ const ownerId = requireOwner(req, res); if (!ownerId) return;
  try {
-  const audit = await AccessibilityAudit.findById(req.params.id).lean();
+  const audit = await AccessibilityAudit.findOne({ _id: req.params.id, ownerId }).lean();
   if (!audit) return res.status(404).json({ error: 'Accessibility audit not found' });
   res.json({ id: String(audit._id), ...audit.result, createdAt: audit.createdAt });
  } catch {
@@ -29,7 +110,8 @@ app.get('/api/accessibility/history/:id', async (req, res) => {
  }
 });
 app.post('/api/accessibility', async (req, res) => {
- const parsed = z.object({ url: z.string().min(1).max(2048), strategy: z.enum(['mobile', 'desktop']).default('mobile'), includeHeadless: z.boolean().default(false) }).safeParse(req.body);
+ const ownerId = requireOwner(req, res); if (!ownerId) return;
+ const parsed = z.object({ url: z.string().min(1).max(2048), strategy: z.enum(['mobile', 'desktop']).default('mobile'), includeHeadless: z.boolean().default(false), ownerName: z.string().trim().min(1).max(80).optional() }).safeParse(req.body);
  if (!parsed.success) return res.status(400).json({ error: 'Provide a valid public HTTP(S) page URL and a mobile or desktop strategy.' });
  let validated;
  try { validated = await validateURL(parsed.data.url); }
@@ -37,6 +119,8 @@ app.post('/api/accessibility', async (req, res) => {
  try {
   const result = await auditPageAccessibility(validated.url, parsed.data.strategy, { includeHeadless: parsed.data.includeHeadless });
   const saved = await AccessibilityAudit.create({
+   ownerId,
+   ownerName: parsed.data.ownerName,
    requestedUrl: result.requestedUrl || validated.url,
    finalUrl: result.finalUrl || validated.url,
    strategy: result.strategy || parsed.data.strategy,
@@ -55,31 +139,18 @@ app.post('/api/accessibility', async (req, res) => {
   res.status(502).json({ error: error.message || 'The accessibility audit could not be completed.' });
  }
 });
-app.post('/api/audits',async(req,res)=>{try{const body=z.object({websiteUrl:z.string().min(1).max(2048)}).parse(req.body),v=await validateURL(body.websiteUrl),a=await Audit.create({websiteUrl:v.url,hostname:v.host,status:'queued'});
+app.post('/api/audits',async(req,res)=>{const ownerId=requireOwner(req,res);if(!ownerId)return;try{const body=z.object({websiteUrl:z.string().min(1).max(2048),ownerName:z.string().trim().min(1).max(80).optional()}).parse(req.body),v=await validateURL(body.websiteUrl),a=await Audit.create({ownerId,ownerName:body.ownerName,websiteUrl:v.url,hostname:v.host,status:'queued'});
  try{await enqueueAudit({auditId:a.id,websiteUrl:v.url,maxAttempts:2})}
  catch(e){a.status='failed';a.error='Queue submission failed: '+e.message;await a.save();throw e}
  res.status(202).json({auditId:a.id,status:a.status,websiteUrl:v.url})}catch(e){res.status(400).json({error:e.message})}});
-app.get('/api/audits',async(req,res)=>{const rows=await Audit.find().sort({createdAt:-1}).limit(Math.min(200,+req.query.limit||50)).lean();res.json(rows.map(a=>({id:a._id,websiteUrl:a.websiteUrl,status:a.status,progress:a.progress,startedAt:a.startedAt,completedAt:a.completedAt,overallScore:a.overallScore,aiVisibilityScore:a.summary?.aiVisibilityScore??null})))});
-app.get('/api/audits/:id',async(req,res)=>{const a=await Audit.findById(req.params.id).lean();if(!a)return res.status(404).json({error:'Audit not found'});res.json({id:a._id,websiteUrl:a.websiteUrl,hostname:a.hostname,status:a.status,progress:a.progress,startedAt:a.startedAt,completedAt:a.completedAt,overallScore:a.overallScore,categoryScores:a.categoryScores,summary:a.summary,error:a.error,aiVisibilityScore:a.summary?.aiVisibilityScore??null})});
-app.delete('/api/audits/:id',async(req,res)=>{
- try {
-  const audit=await Audit.findById(req.params.id);
-  if(!audit)return res.status(404).json({error:'Audit not found'});
-  if(audit.status==='running')return res.status(409).json({error:'This audit is currently running. Wait for it to finish before deleting it.'});
-  const queueRemoval = await removeQueuedAuditJob(audit._id);
-  if (audit.status === 'queued' && queueRemoval.deletedCount === 0) {
-    const { AuditJob } = await import('./models.js');
-    const activeJob = await AuditJob.findOne({ auditId: audit._id, status: 'processing' }).lean();
-    if (activeJob) return res.status(409).json({error:'This audit is already being processed. Wait for it to finish before deleting it.'});
-  }
-  await Promise.all([Page.deleteMany({auditId:audit._id}),Issue.deleteMany({auditId:audit._id})]);
-  await Audit.deleteOne({_id:audit._id});
-  res.json({success:true,deletedAuditId:String(audit._id)});
- } catch(error){res.status(500).json({error:'Failed to delete audit: '+error.message});}
-});
-app.get('/api/audits/:id/pages',async(req,res)=>res.json(await Page.find({auditId:req.params.id}).select('-__v -auditId').lean()));
-app.get('/api/audits/:id/issues',async(req,res)=>{const f={auditId:req.params.id};if(['critical','high','medium','low'].includes(req.query.severity))f.severity=req.query.severity;if(req.query.category)f.category=req.query.category;res.json(await Issue.find(f).select('-__v -auditId').lean())});
+app.get('/api/audits',async(req,res)=>{const ownerId=requireOwner(req,res);if(!ownerId)return;const rows=await Audit.find({ownerId}).sort({createdAt:-1}).limit(Math.min(200,+req.query.limit||50)).lean();res.json(rows.map(a=>({id:a._id,websiteUrl:a.websiteUrl,status:a.status,progress:a.progress,startedAt:a.startedAt,completedAt:a.completedAt,overallScore:a.overallScore,aiVisibilityScore:a.summary?.aiVisibilityScore??null})))});
+app.get('/api/audits/:id',async(req,res)=>{const ownerId=requireOwner(req,res);if(!ownerId)return;const a=await Audit.findOne({_id:req.params.id,ownerId}).lean();if(!a)return res.status(404).json({error:'Audit not found'});res.json({id:a._id,websiteUrl:a.websiteUrl,hostname:a.hostname,status:a.status,progress:a.progress,startedAt:a.startedAt,completedAt:a.completedAt,overallScore:a.overallScore,categoryScores:a.categoryScores,summary:a.summary,error:a.error,aiVisibilityScore:a.summary?.aiVisibilityScore??null})});
+app.delete('/api/audits/:id',(_req,res)=>res.status(403).json({error:'Only the owner audit history page can delete records.'}));
+app.get('/api/audits/:id/pages',async(req,res)=>{const ownerId=requireOwner(req,res);if(!ownerId)return;const audit=await Audit.exists({_id:req.params.id,ownerId});if(!audit)return res.status(404).json({error:'Audit not found'});res.json(await Page.find({auditId:req.params.id}).select('-__v -auditId').lean())});
+app.get('/api/audits/:id/issues',async(req,res)=>{const ownerId=requireOwner(req,res);if(!ownerId)return;const audit=await Audit.exists({_id:req.params.id,ownerId});if(!audit)return res.status(404).json({error:'Audit not found'});const f={auditId:req.params.id};if(['critical','high','medium','low'].includes(req.query.severity))f.severity=req.query.severity;if(req.query.category)f.category=req.query.category;res.json(await Issue.find(f).select('-__v -auditId').lean())});
 app.patch('/api/audits/:auditId/issues/:issueId',async(req,res)=>{
+ const ownerId=requireOwner(req,res);if(!ownerId)return;
+ const ownedAudit=await Audit.exists({_id:req.params.auditId,ownerId});if(!ownedAudit)return res.status(404).json({error:'Audit not found'});
  const parsed=z.object({status:z.enum(['open','fixed','ignored'])}).safeParse(req.body);
  if(!parsed.success)return res.status(400).json({error:'Status must be open, fixed or ignored'});
  try{const issue=await Issue.findOneAndUpdate({_id:req.params.issueId,auditId:req.params.auditId},{$set:{status:parsed.data.status}},{new:true,runValidators:true}).select('-__v -auditId').lean();if(!issue)return res.status(404).json({error:'Issue not found'});res.json(issue)}catch(e){res.status(400).json({error:'Invalid audit or issue ID'})}

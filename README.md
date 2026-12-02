@@ -1,6 +1,6 @@
 # Website SEO & AI Visibility Audit — Node.js + MongoDB
 
-A website auditing platform covering technical SEO, AI visibility, Lighthouse performance, audit history and infrastructure diagnostics.
+A website auditing platform covering technical SEO, AI visibility, Lighthouse performance and audit history.
 
 Technical SEO reports also inspect a bounded sample of internal/external links and redirect hops, identify sitemap URLs without internal links, validate social-card metadata and image responses, review hreflang and pagination relationships, inspect selected response-security headers and mixed content, and flag likely duplicate text/canonical chains. The dashboard renders search and social metadata previews from the crawl. These checks are bounded and heuristic; skipped checks and limits are included in the report.
 
@@ -23,9 +23,10 @@ The project is designed to run locally with Docker Compose. The dashboard is ava
    ```
 
 2. Set `INTERNAL_API_TOKEN` to a long random value.
-3. Configure `PAGESPEED_API_KEY`, `SEARCH_API_URL` and `SEARCH_API_KEY` if required.
-4. For optional rendered accessibility checks, configure `ACCESSIBILITY_BROWSER_WS_ENDPOINT` with a trusted remote Playwright Chromium WebSocket endpoint. Keep this backend-only; without it the standard Lighthouse/document audit remains available and the dashboard explains that browser checks were skipped.
-5. Start the application:
+3. Set `PRIVATE_HEALTH_TOKEN` to a separate long random value. This protects the private diagnostics URL.
+4. Configure `PAGESPEED_API_KEY`, `SEARCH_API_URL` and `SEARCH_API_KEY` if required.
+5. For optional rendered accessibility checks, configure `ACCESSIBILITY_BROWSER_WS_ENDPOINT` with a trusted remote Playwright Chromium WebSocket endpoint. Keep this backend-only; without it the standard Lighthouse/document audit remains available and the dashboard explains that browser checks were skipped.
+6. Start the application:
 
    ```bash
    docker compose up --build -d
@@ -33,7 +34,8 @@ The project is designed to run locally with Docker Compose. The dashboard is ava
 
 6. Open:
    - Dashboard: http://localhost:3000
-   - API health: http://localhost:8001/api/health
+   - Basic API liveness: http://localhost:8001/api/health
+   - Private diagnostics: `http://localhost:3000/api/private-health/<PRIVATE_HEALTH_TOKEN>`
    - MongoDB Compass: `mongodb://localhost:27018`
 
 The API and worker use `mongodb://mongo:27017/website_seo_audit` inside Docker. The host-mapped MongoDB port `27018` is only for tools running on the host.
@@ -43,7 +45,7 @@ The API and worker use `mongodb://mongo:27017/website_seo_audit` inside Docker. 
 | Service | Purpose |
 |---|---|
 | `dashboard` | Next.js user interface and same-origin API proxy |
-| `api` | Express API, audit submission, history and diagnostics |
+| `api` | Express API, audit submission, history and token-protected private diagnostics |
 | `worker` | Persistent MongoDB queue consumer and audit execution |
 | `mongo` | Audit data, queue records and worker heartbeats |
 
@@ -140,25 +142,23 @@ Available metrics include FCP, LCP, Speed Index, TBT, CLS, INP and server respon
 }
 ```
 
-## Infrastructure diagnostics
+## Private health URL
 
-All diagnostics endpoints except `/api/health` require the internal `x-api-token`.
+The dashboard does not display infrastructure diagnostics. Use the private URL directly:
 
-- `GET /api/health` — API and MongoDB liveness/dependency health.
-- `GET /api/diagnostics` — combined API, server, MongoDB, queue and worker snapshot.
-- `GET /api/diagnostics/api` — API metadata, endpoint catalogue and request latency samples.
-- `GET /api/diagnostics/server` — runtime OS, CPU, memory, disk, uptime and Node process metrics.
-- `GET /api/diagnostics/mongodb` — connection state, database statistics, collection counts/storage/indexes and permitted server status.
-- `GET /api/diagnostics/queue` — MongoDB queue counts.
-- `GET /api/diagnostics/application` — API status and worker heartbeat details.
+```text
+https://YOUR-DASHBOARD-DOMAIN/api/private-health/YOUR_PRIVATE_HEALTH_TOKEN
+```
 
-Server metrics describe the API container/runtime, not the physical host. MongoDB privileged statistics depend on database permissions. Request telemetry is an in-memory rolling sample and resets when the API restarts; it does not record request bodies, authorization headers, cookies or secrets.
+For local Docker, use `http://localhost:3000/api/private-health/<PRIVATE_HEALTH_TOKEN>`. The API checks the token in constant time, returns `404` for an invalid or unset token, and marks the response `no-store`, `noindex` and `no-referrer`. The URL is a bearer secret: anyone who obtains it can view the diagnostics. Keep `PRIVATE_HEALTH_TOKEN` separate from `INTERNAL_API_TOKEN`, store it in the API service's environment, and do not commit or share the complete URL. The normal `/api/health` route returns only a minimal liveness status for Docker and hosting probes.
+
+Private diagnostics describe the API container/runtime, not the physical host. MongoDB privileged statistics depend on database permissions.
 
 ## Dashboard
 
 The dashboard includes:
 - AI Visibility Audit
-- Infrastructure Health
+- Accessibility Audit
 - Audit History with score and issue comparisons between runs for the same website
 - Issue tracking with persistent open, fixed and ignored statuses
 
@@ -214,3 +214,13 @@ Keep secrets in the ignored `.env` file or a hosting provider's secret settings.
 ## License
 
 Add the project's chosen license before public distribution.
+
+### Private infrastructure health page
+
+Open `/infra-health` to view the runtime, MongoDB, audit queue and worker diagnostics. The page is password protected; the local default is `infrahealth`. Set `INFRA_HEALTH_PASSWORD` in the deployment environment to change it. The dashboard service also needs the same `PRIVATE_HEALTH_TOKEN` configured on the API service so it can retrieve diagnostics without exposing that token in the browser.
+
+### User-specific audit history
+
+Audit history is scoped to a private, browser-specific identity. Visitors do not need to register or provide a password, and their audit history is isolated from other browser profiles. The owner-only `/audit-history` page combines all saved AI visibility and accessibility audits; its local default password is `audithistory`, configurable with `AUDIT_HISTORY_ADMIN_PASSWORD`. Earlier records without an owner identity remain visible in that owner-only page as legacy records.
+
+Normal visitors now see only their own audits. A private per-browser ID is stored in an HttpOnly cookie, so no account or password prompt is required. The all-user owner view is at `/audit-history`; enter the configured owner password to view combined AI visibility and accessibility history and delete records. Existing records created before browser identities were added are labeled as earlier records in this view. Running AI audits cannot be deleted until processing finishes.
