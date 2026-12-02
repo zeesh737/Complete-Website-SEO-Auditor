@@ -6,23 +6,6 @@ import { queueDiagnostics as getQueueDiagnostics, workerDiagnostics } from '../q
 
 const bytes = (n) => Math.round(n / 1024 / 1024 * 10) / 10;
 const startedAt = new Date();
-const requestSamples = [];
-export function recordRequest(req, res, next) {
-  const start = process.hrtime.bigint();
-  res.on('finish', () => {
-    const durationMs = Number(process.hrtime.bigint() - start) / 1e6;
-    requestSamples.push({ method: req.method, path: req.path, statusCode: res.statusCode, durationMs: Math.round(durationMs * 100) / 100, responseHeaders: { 'content-type': res.getHeader('content-type') || null, 'cache-control': res.getHeader('cache-control') || null }, at: new Date() });
-    if (requestSamples.length > 200) requestSamples.shift();
-  });
-  next();
-}
-export function apiRequestDiagnostics() {
-  const samples = requestSamples.slice(-100);
-  const durations = samples.map(x => x.durationMs).sort((a,b) => a-b);
-  const percentile = p => durations.length ? durations[Math.min(durations.length-1, Math.ceil(durations.length*p)-1)] : null;
-  return { sampledRequests: samples.length, averageLatencyMs: durations.length ? Math.round(durations.reduce((a,b)=>a+b,0)/durations.length*100)/100 : null, p95LatencyMs: percentile(.95), statusCounts: samples.reduce((a,x)=>(a[x.statusCode]=(a[x.statusCode]||0)+1,a),{}), recent: samples.slice(-30).reverse() };
-}
-
 export function apiInformation() {
   return {
     name: 'Website SEO & AI Visibility Audit API',
@@ -33,13 +16,8 @@ export function apiInformation() {
     startedAt,
     uptimeSeconds: Math.floor(process.uptime()),
     endpoints: [
-      { method: 'GET', path: '/api/health', description: 'Liveness and dependency health' },
-      { method: 'GET', path: '/api/diagnostics', description: 'API, server, MongoDB, MongoDB-backed queue and worker diagnostics' },
-      { method: 'GET', path: '/api/diagnostics/server', description: 'Server and process metrics' },
-      { method: 'GET', path: '/api/diagnostics/mongodb', description: 'MongoDB connection and database statistics' },
-      { method: 'GET', path: '/api/diagnostics/queue', description: 'MongoDB-backed audit queue statistics' },
-      { method: 'GET', path: '/api/diagnostics/application', description: 'Application process and worker status' },
-      { method: 'GET', path: '/api/diagnostics/api', description: 'API metadata and endpoint catalogue' },
+      { method: 'GET', path: '/api/health', description: 'Basic liveness check for platform probes' },
+      { method: 'GET', path: '/api/private-health/:token', description: 'Private runtime, database, queue and worker diagnostics' },
       { method: 'GET', path: '/api/audits', description: 'Audit history' },
       { method: 'POST', path: '/api/audits', description: 'Queue a website audit' },
       { method: 'POST', path: '/api/accessibility', description: 'Audit one public page for accessibility and return affected elements and code suggestions' }
@@ -122,7 +100,7 @@ export async function allDiagnostics() {
   const statuses = [mongodb.status, queue.status, application.worker.status];
   return {
     status: statuses.some((status) => !['healthy', 'ok'].includes(status)) ? 'degraded' : 'healthy',
-    api: { ...apiInformation(), requestMetrics: apiRequestDiagnostics() },
+    api: apiInformation(),
     server,
     mongodb,
     queue,

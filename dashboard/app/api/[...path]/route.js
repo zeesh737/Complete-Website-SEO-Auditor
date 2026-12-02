@@ -17,6 +17,8 @@ async function proxy(request, context) {
     const target = `${backendBase}/api/${path}${incoming.search}`;
     const headers = new Headers();
     headers.set("x-api-token", apiToken);
+    const auditOwner = request.headers.get("x-audit-owner");
+    if (auditOwner) headers.set("x-audit-owner", auditOwner);
     const contentType = request.headers.get("content-type");
     if (contentType) headers.set("content-type", contentType);
     const init = { method: request.method, headers, cache: "no-store" };

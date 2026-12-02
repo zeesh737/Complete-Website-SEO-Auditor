@@ -42,6 +42,7 @@ export const cfg = {
     process.env.MONGO_URI ||
     "mongodb://mongo:27017/website_seo_audit",
   token: process.env.INTERNAL_API_TOKEN || "dev-token",
+  privateHealthToken: process.env.PRIVATE_HEALTH_TOKEN || "",
   origin: process.env.DASHBOARD_ORIGIN || "http://localhost:3000",
   maxPages: Math.min(100, Math.max(1, +(process.env.MAX_CRAWL_PAGES || 100))),
   timeout: +(process.env.REQUEST_TIMEOUT_MS || 10000),
