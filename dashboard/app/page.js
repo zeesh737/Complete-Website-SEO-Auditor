@@ -1414,11 +1414,11 @@ export default function Home() {
         </section>
       )}
       </>}
-      <footer className="muted">
+      <p className="auditDisclaimer muted">
         AI visibility scores are evidence-based heuristics, not guarantees of
         citations or ranking in ChatGPT, Gemini, Claude, Perplexity or other AI
         systems.
-      </footer>
+      </p>
     </main>
   );
 }
