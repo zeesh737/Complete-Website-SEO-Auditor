@@ -168,9 +168,9 @@ function PageSpeedPanel({ data }) {
           <h2>PageSpeed Insights</h2>
           <p className="muted">Separate mobile and desktop lab results, Lighthouse category scores, experience metrics and actionable opportunities.</p>
         </div>
-        <div className="deviceSwitch" role="tablist" aria-label="PageSpeed device">
-          <button className={device === "mobile" ? "selected" : ""} onClick={() => setDevice("mobile")}>▯ Mobile</button>
-          <button className={device === "desktop" ? "selected" : ""} onClick={() => setDevice("desktop")}>▭ Desktop</button>
+        <div className="deviceSwitch" role="group" aria-label="PageSpeed device">
+          <button type="button" aria-pressed={device === "mobile"} className={device === "mobile" ? "selected" : ""} onClick={() => setDevice("mobile")}>▯ Mobile</button>
+          <button type="button" aria-pressed={device === "desktop"} className={device === "desktop" ? "selected" : ""} onClick={() => setDevice("desktop")}>▭ Desktop</button>
         </div>
       </div>
       {!result || result.status !== "tested" ? (
