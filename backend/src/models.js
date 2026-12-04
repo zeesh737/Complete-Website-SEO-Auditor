@@ -35,6 +35,12 @@ export const AccessibilityAudit = mongoose.model('AccessibilityAudit', new mongo
  result: { type: mixed, required: true }
 }, { timestamps: true }));
 
+export const PublicReport = mongoose.model('PublicReport', new mongoose.Schema({
+ token: { type: String, required: true, unique: true, index: true },
+ report: { type: mixed, required: true },
+ expiresAt: { type: Date, required: true, index: { expires: 0 } }
+}, { timestamps: true }));
+
 
 // MongoDB-backed durable audit queue. Jobs are claimed atomically by a worker.
 export const AuditJob = mongoose.model('AuditJob', new mongoose.Schema({
