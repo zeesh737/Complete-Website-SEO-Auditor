@@ -197,6 +197,42 @@ function Metric({ label, value, detail }) {
     </div>
   );
 }
+function compactPageSpeedResult(result) {
+  if (!result) return null;
+  return {
+    status: result.status,
+    strategy: result.strategy,
+    requestedUrl: result.requestedUrl,
+    finalUrl: result.finalUrl,
+    fetchTime: result.fetchTime,
+    lighthouseVersion: result.lighthouseVersion,
+    userAgent: result.userAgent,
+    reason: result.reason || result.error,
+    scores: result.scores || {},
+    categories: Object.fromEntries(Object.entries(result.categories || {}).map(([key, category]) => [key, {
+      score: category.score,
+      title: category.title,
+      description: category.description,
+      auditRefs: (category.auditRefs || []).map((ref) => ({
+        id: ref.id,
+        weight: ref.weight,
+        group: ref.group,
+        title: ref.title,
+        description: ref.description,
+        displayValue: ref.displayValue,
+        score: ref.score == null ? null : Math.round(ref.score <= 1 ? ref.score * 100 : ref.score),
+        scoreDisplayMode: ref.scoreDisplayMode,
+      })),
+    }])),
+    metrics: result.metrics || {},
+    opportunities: (result.opportunities || []).slice(0, 15).map((item) => ({
+      id: item.id, title: item.title, description: item.description, displayValue: item.displayValue,
+      score: item.score, savingsMs: item.savingsMs, savingsBytes: item.savingsBytes,
+      items: (item.items || []).slice(0, 5),
+    })),
+    diagnostics: (result.diagnostics || []).slice(0, 30),
+  };
+}
 function compactReport(report) {
   const accessibility = report.type === "accessibility";
   const issues = accessibility ? (report.findings || []) : (report.issues || []);
@@ -207,6 +243,7 @@ function compactReport(report) {
     completedAt: report.completedAt || report.createdAt || report.startedAt || new Date().toISOString(),
     scores: accessibility ? { accessibility: report.score } : { overall: report.overallScore, aiVisibility: report.aiVisibilityScore ?? report.summary?.aiVisibilityScore },
     categories: report.categoryScores || {},
+    pageSpeed: accessibility ? null : Object.fromEntries(["mobile", "desktop"].map((device) => [device, compactPageSpeedResult(report.summary?.pagespeed?.[device])])),
     pages: (report.pages || []).slice(0, 100).map((page) => ({ url: page.url, title: page.title, statusCode: page.statusCode || page.fetchStatus, wordCount: page.wordCount })),
     findings: issues.slice(0, 100).map((item) => ({
       title: item.title || item.id || "Audit finding", severity: item.severity || "medium",
@@ -244,7 +281,24 @@ function ClientReportView({ report }) {
   const accessibility = report.type === "accessibility";
   const scoreRows = accessibility ? [["Accessibility", report.scores?.accessibility]] : [["AI visibility", report.scores?.aiVisibility], ["Overall", report.scores?.overall]];
   const pageIssues = (report.pages || []).map((page) => ({ ...page, findings: (report.findings || []).filter((finding) => (finding.urls || []).some((url) => url === page.url)) }));
-  return <main className="clientReportPage"><header className="clientReportHeader"><p className="eyebrow">SHARED CLIENT REPORT</p><h1>{accessibility ? "Page accessibility report" : "AI visibility & SEO report"}</h1><a href={window.location.pathname}>Open audit tool</a></header><section className="card clientReportIntro"><p className="muted">{report.websiteUrl} · Audited {new Date(report.completedAt).toLocaleString()}</p><div className="clientReportMetrics">{scoreRows.map(([label,value])=><div key={label}><small>{label}</small><b>{value == null ? "Not tested" : `${value}/100`}</b></div>)}<div><small>Findings</small><b>{report.findings?.length || 0}</b></div>{!accessibility && <div><small>Pages crawled</small><b>{report.pages?.length || 0}</b></div>}</div></section><section className="card"><h2>Recommended next steps</h2>{report.findings?.length ? report.findings.slice(0,8).map((finding,i)=><article className="recommendation clientReportFinding" key={`${finding.title}-${i}`}><div className="rowBetween"><h3>{i+1}. {finding.title}</h3><span className={`severity ${finding.severity}`}>{pretty(finding.severity)}</span></div><p>{finding.description}</p>{finding.recommendation && <p><b>Suggested fix:</b> {finding.recommendation}</p>}{finding.wcag && <small>{finding.wcag}</small>}{finding.code && <pre><code>{finding.code}</code></pre>}</article>) : <p>No automated findings were recorded in this audit.</p>}</section>{pageIssues.length>0 && <section className="card"><h2>Pages reviewed</h2><div className="tableWrap"><table><thead><tr><th>Page</th><th>HTTP</th><th>Words</th><th>Findings</th></tr></thead><tbody>{pageIssues.map((page,i)=><tr key={`${page.url}-${i}`}><td><a href={page.url} target="_blank" rel="noreferrer">{page.title || page.url}</a><small>{page.url}</small></td><td>{page.statusCode ?? "—"}</td><td>{page.wordCount ?? "—"}</td><td>{page.findings.length ? page.findings.map((f)=>f.title).join(" · ") : "No page-specific findings recorded"}</td></tr>)}</tbody></table></div></section>}<p className="clientReportLimitations">{report.limitations}</p></main>;
+  return <main className="clientReportPage"><header className="clientReportHeader"><div><p className="eyebrow">SHARED CLIENT REPORT</p><h1>{accessibility ? "Page accessibility report" : "AI visibility & SEO report"}</h1></div><a href={window.location.pathname}>Open audit tool</a></header><section className="card clientReportIntro"><p className="muted">{report.websiteUrl} · Audited {new Date(report.completedAt).toLocaleString()}</p><div className="clientReportMetrics">{scoreRows.map(([label,value])=><div key={label}><small>{label}</small><b>{value == null ? "Not tested" : `${value}/100`}</b></div>)}<div><small>Findings</small><b>{report.findings?.length || 0}</b></div>{!accessibility && <div><small>Pages crawled</small><b>{report.pages?.length || 0}</b></div>}</div></section>{!accessibility && <ClientPageSpeedReport data={report.pageSpeed} />}{!accessibility && <section className="card"><h2>Recommended next steps</h2>{report.findings?.length ? report.findings.slice(0,8).map((finding,i)=><article className="recommendation clientReportFinding" key={`${finding.title}-${i}`}><div className="rowBetween"><h3>{i+1}. {finding.title}</h3><span className={`severity ${finding.severity}`}>{pretty(finding.severity)}</span></div><p>{finding.description}</p>{finding.recommendation && <p><b>Suggested fix:</b> {finding.recommendation}</p>}{finding.wcag && <small>{finding.wcag}</small>}{finding.code && <pre><code>{finding.code}</code></pre>}</article>) : <p>No automated findings were recorded in this audit.</p>}</section>}{pageIssues.length>0 && <section className="card"><h2>Pages reviewed</h2><div className="tableWrap"><table><thead><tr><th>Page</th><th>HTTP</th><th>Words</th><th>Findings</th></tr></thead><tbody>{pageIssues.map((page,i)=><tr key={`${page.url}-${i}`}><td><a href={page.url} target="_blank" rel="noreferrer">{page.title || page.url}</a><small>{page.url}</small></td><td>{page.statusCode ?? "—"}</td><td>{page.wordCount ?? "—"}</td><td>{page.findings.length ? page.findings.map((f)=>f.title).join(" · ") : "No page-specific findings recorded"}</td></tr>)}</tbody></table></div></section>}<p className="clientReportLimitations">{report.limitations}</p><footer className="clientReportFooter">{copyrightNotice()}</footer></main>;
+}
+function ClientPageSpeedReport({ data }) {
+  if (!data || !Object.values(data).some(Boolean)) return null;
+  const categories = [["performance", "Performance"], ["accessibility", "Accessibility"], ["best-practices", "Best Practices"], ["seo", "SEO"]];
+  const categoryMeaning = { performance: "Loading speed and responsiveness", accessibility: "Automated accessibility checks", "best-practices": "Modern web and security practices", seo: "Search readiness and crawl signals" };
+  const metricMeaning = {
+    "first-contentful-paint": "How long until the first text or image appears.",
+    "largest-contentful-paint": "How long until the main visible content appears.",
+    "speed-index": "How quickly the visible page content fills in.",
+    "total-blocking-time": "How long scripts keep the page from responding during load.",
+    "cumulative-layout-shift": "How much visible content moves unexpectedly while loading.",
+    "interaction-to-next-paint": "How quickly the page responds after a visitor interacts.",
+    "server-response-time": "How long the server takes to begin responding.",
+  };
+  const metricNames = { "first-contentful-paint": "First Contentful Paint", "largest-contentful-paint": "Largest Contentful Paint", "speed-index": "Speed Index", "total-blocking-time": "Total Blocking Time", "cumulative-layout-shift": "Cumulative Layout Shift", "interaction-to-next-paint": "Interaction to Next Paint", "server-response-time": "Server Response Time" };
+  const grade = (score) => score == null ? "Not scored" : score >= 90 ? "Good" : score >= 50 ? "Needs improvement" : "Poor";
+  return <section className="card clientPageSpeed"><div className="clientPageSpeedIntro"><p className="eyebrow">GOOGLE PAGESPEED INSIGHTS</p><h2>Site speed and experience</h2><p>Google Lighthouse ran separate simulated tests for mobile and desktop. Scores range from 0 to 100; higher is better. These lab results help identify issues, but real visitor results can vary by device and network.</p></div><div className="clientPageSpeedDevices">{["mobile", "desktop"].map((device) => { const result = data[device]; return <article className="clientPageSpeedDevice" key={device}><div className="clientPageSpeedDeviceHeader"><div><h3>{device === "mobile" ? "Mobile" : "Desktop"}</h3><p>{result?.status === "tested" ? `${result.strategy || device} test · Lighthouse ${result.lighthouseVersion || "version unavailable"}` : "Test result"}</p></div>{result?.status === "tested" && <span className="clientPageSpeedDate">Tested {result.fetchTime ? new Date(result.fetchTime).toLocaleString() : "date unavailable"}</span>}</div>{result?.status !== "tested" ? <div className="clientPageSpeedUnavailable"><b>{result?.status === "not_tested" ? "This profile could not be tested" : "No result was saved for this profile"}</b><p>{result?.reason || "Run a new audit to include PageSpeed results."}</p></div> : <><p className="clientPageSpeedUrl">Tested page: <a href={result.finalUrl || result.requestedUrl} target="_blank" rel="noreferrer">{result.finalUrl || result.requestedUrl || "URL unavailable"}</a></p><div className="clientPageSpeedScores">{categories.map(([key,label]) => { const score = result.scores?.[key]; return <div key={key} className={`clientPageSpeedScore ${score == null ? "neutral" : score >= 90 ? "good" : score >= 50 ? "warn" : "bad"}`}><span title={categoryMeaning[key]}>{label}</span><b>{score == null ? "—" : `${score}/100`}</b><small>{grade(score)} · {categoryMeaning[key]}</small></div>; })}</div><details className="clientPageSpeedChecks"><summary>What goes into these category scores? ({categories.reduce((total,[key])=>total+(result.categories?.[key]?.auditRefs?.length||0),0)} checks)</summary><div className="clientPageSpeedCheckGroups">{categories.map(([key,label]) => { const refs = result.categories?.[key]?.auditRefs || []; return refs.length ? <div key={key}><h4>{label}</h4><ul>{refs.map((ref,index) => <li key={`${ref.id}-${index}`}><span title={ref.description || undefined}>{ref.title || pretty(ref.id)}{ref.displayValue ? ` · ${ref.displayValue}` : ""}{ref.description && <small>{ref.description}</small>}</span><b>{ref.score == null ? "Informational" : `${ref.score}/100`}</b></li>)}</ul></div> : null; })}</div><p className="clientPageSpeedHint">Some Lighthouse checks are informational and don’t affect a category score. A lower score on a check highlights an area to review.</p></details><div className="clientPageSpeedMetrics"><h4>Performance measurements</h4><p className="clientPageSpeedHint">These measurements explain how quickly the page loads and responds. The context below each result describes what it measures.</p>{Object.entries(result.metrics || {}).map(([id,metric]) => <article key={id}><div><b>{metric.title || metricNames[id] || pretty(id)}</b><span>{metric.displayValue || "Not available"}</span></div><p>{metric.description || metricMeaning[id] || "Lighthouse measurement for this page."}</p><small>{metric.score == null ? "Diagnostic measurement" : `Metric score: ${metric.score}/100 · ${grade(metric.score)}`}</small></article>)}</div><details className="clientPageSpeedDetails"><summary>Opportunities to improve ({result.opportunities?.length || 0})</summary>{result.opportunities?.length ? result.opportunities.map((item,index) => <article key={`${item.id}-${index}`}><div className="rowBetween"><b>{item.title || pretty(item.id)}</b><span>{item.displayValue || "Review recommended"}</span></div><p>{item.description || "Lighthouse identified a possible improvement."}</p>{(item.savingsMs || item.savingsBytes) && <p><b>Estimated potential savings:</b> {item.savingsMs ? `${(item.savingsMs/1000).toFixed(2)} seconds` : ""}{item.savingsMs && item.savingsBytes ? " · " : ""}{item.savingsBytes ? `${(item.savingsBytes/1024).toFixed(1)} KB` : ""}</p>}{item.items?.length > 0 && <ul>{item.items.map((entry,entryIndex) => <li key={entryIndex}>{entry.url ? <a href={entry.url} target="_blank" rel="noreferrer">{entry.url}</a> : entry.label || "Affected resource"}{entry.wastedBytes ? ` · ${ (entry.wastedBytes/1024).toFixed(1)} KB potential savings` : ""}</li>)}</ul>}</article>) : <p>No opportunities were returned for this profile.</p>}</details><details className="clientPageSpeedDetails"><summary>Diagnostics to review ({result.diagnostics?.length || 0})</summary>{result.diagnostics?.length ? result.diagnostics.map((item,index) => <article key={`${item.id}-${index}`}><div className="rowBetween"><b>{item.title || pretty(item.id)}</b><span>{item.score == null ? "Informational" : `${item.score}/100 · ${grade(item.score)}`}</span></div>{item.displayValue && <p><b>Result:</b> {item.displayValue}</p>}{item.description && <p>{item.description}</p>}</article>) : <p>No diagnostics were returned for this profile.</p>}</details><details className="clientPageSpeedDetails"><summary>Test details</summary><dl><dt>Page tested</dt><dd>{result.finalUrl || result.requestedUrl || "—"}</dd><dt>Test profile</dt><dd>{pretty(result.strategy || device)}</dd><dt>Lighthouse version</dt><dd>{result.lighthouseVersion || "—"}</dd><dt>Tested at</dt><dd>{result.fetchTime ? new Date(result.fetchTime).toLocaleString() : "—"}</dd><dt>Test browser</dt><dd>{result.userAgent || "Not provided by PageSpeed"}</dd></dl></details></>}</article>; })}</div></section>;
 }
 function Status({ value }) {
   const v = String(value || "unknown");
