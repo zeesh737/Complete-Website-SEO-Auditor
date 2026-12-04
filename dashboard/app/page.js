@@ -17,6 +17,47 @@ const domainOf = (value) => { try { return new URL(value).hostname.toLowerCase()
 const copyrightHolder = "Zeeshan Khan";
 const copyrightNotice = () => `Copyright (c) ${new Date().getFullYear()} ${copyrightHolder}. All rights reserved.`;
 const copyrightMetadata = () => ({ holder: copyrightHolder, year: new Date().getFullYear(), notice: copyrightNotice() });
+const severityWeight = { critical: 4, high: 3, medium: 2, low: 1 };
+function prioritizedFindings(findings = [], limit = Infinity) {
+  return findings.slice().sort((a, b) => (severityWeight[b.severity] || 0) - (severityWeight[a.severity] || 0)).slice(0, limit);
+}
+function severityMeaning(value) {
+  return ({ critical: "Address as soon as possible; this may block an important task or create a serious barrier.", high: "Prioritize this fix; it can significantly affect usability, access, or site quality.", medium: "Plan this improvement after urgent issues; it can still affect some users or signals.", low: "A lower-impact refinement to consider during routine maintenance." })[String(value || "").toLowerCase()] || "Review the evidence and decide whether the issue applies to your page.";
+}
+function aiScoreExplanation(score, label = "AI visibility") {
+  if (score == null) return `${label} was not scored in this audit.`;
+  return `${label} is ${score}/100. This is a heuristic based on the signals tested in this audit; it is not an AI citation, ranking, or recommendation prediction.`;
+}
+function accessibilityScoreExplanation(score, passed, tested) {
+  const scoreText = score == null ? "The accessibility score was not available" : `The automated accessibility score is ${score}/100`;
+  return `${scoreText}${tested != null ? `, with ${passed ?? 0} of ${tested} tested checks passing` : ""}. Automated checks identify common barriers, but do not prove full WCAG conformance or replace manual keyboard and assistive-technology testing.`;
+}
+function aiReportGuide() {
+  return {
+    purpose: "This report summarizes observable AI crawler access, discovery, entity, structured data, technical SEO, and PageSpeed signals for the audited website.",
+    scoreMeaning: "AI visibility and overall scores are evidence-based heuristics over the checks available to this audit. They do not predict citations or rankings in ChatGPT, Gemini, Claude, Perplexity, or other AI products.",
+    howToUse: ["Start with critical and high severity findings, then review medium and low severity improvements.", "Apply each recommendation to the affected page or template. Check code examples before publishing.", "Re-run the audit and compare the new evidence. PageSpeed scores are simulated lab results and can vary between runs."],
+  };
+}
+function accessibilityReportGuide(score, passed, tested) {
+  return {
+    purpose: "This report records automated accessibility checks for one public page and includes affected elements, evidence, and suggested fixes when available.",
+    scoreMeaning: accessibilityScoreExplanation(score, passed, tested),
+    howToUse: ["Fix critical and high severity findings first, then work through the remaining findings.", "Use the affected selector and code suggestion to find the relevant component. Adapt examples to your page and design system.", "Re-run the scan, then manually check keyboard navigation and screen-reader behavior. Automated checks cannot verify every WCAG requirement."],
+  };
+}
+function pageSpeedMarkdown(pageSpeed) {
+  if (!pageSpeed) return "No PageSpeed results were saved for this audit.";
+  return ["Google Lighthouse runs simulated lab tests. Scores range from 0 to 100; results can vary by device and network.", ...["mobile", "desktop"].map((device) => {
+    const result = pageSpeed[device];
+    const title = device === "mobile" ? "### Mobile" : "### Desktop";
+    if (!result || result.status !== "tested") return `${title}\n\n${result?.reason || "No result was saved for this device profile."}`;
+    const scores = Object.entries({ performance: "Performance", accessibility: "Accessibility", "best-practices": "Best practices", seo: "SEO" }).map(([key, label]) => `- ${label}: ${result.scores?.[key] == null ? "Not scored" : `${result.scores[key]}/100`}`).join("\n");
+    const metrics = Object.entries(result.metrics || {}).map(([id, metric]) => `- ${metric.title || pretty(id)}: ${metric.displayValue || "Not available"}${metric.description ? ` — ${metric.description}` : ""}`).join("\n") || "- No measurements returned.";
+    const opportunities = (result.opportunities || []).map((item) => `- **${item.title || pretty(item.id)}:** ${item.description || "Review this Lighthouse improvement."}${item.displayValue ? ` (${item.displayValue})` : ""}${item.savingsMs ? ` · estimated ${Math.round(item.savingsMs)} ms potential savings` : ""}`).join("\n") || "- No opportunities returned.";
+    return `${title}\n\n- Tested page: ${result.finalUrl || result.requestedUrl || "Not available"}\n- Tested: ${result.fetchTime ? new Date(result.fetchTime).toLocaleString() : "Date unavailable"}\n- Lighthouse: ${result.lighthouseVersion || "Not available"}\n\n**Category scores**\n\n${scores}\n\n**Performance measurements**\n\n${metrics}\n\n**Recommended improvements**\n\n${opportunities}`;
+  })].join("\n\n");
+}
 function formatPdfEvidence(value) {
   if (!value || typeof value !== "object") return value == null ? [] : [`Evidence: ${String(value)}`];
   const entries = Array.isArray(value) ? [["items", value]] : Object.entries(value);
@@ -278,6 +319,9 @@ function compactReport(report) {
     websiteUrl: report.websiteUrl || report.finalUrl || report.requestedUrl,
     completedAt: report.completedAt || report.createdAt || report.startedAt || new Date().toISOString(),
     scores: accessibility ? { accessibility: report.score } : { overall: report.overallScore, aiVisibility: report.aiVisibilityScore ?? report.summary?.aiVisibilityScore },
+    reportGuide: accessibility ? accessibilityReportGuide(report.score, report.passedChecks, report.testedChecks) : aiReportGuide(),
+    passedChecks: accessibility ? report.passedChecks : undefined,
+    testedChecks: accessibility ? report.testedChecks : undefined,
     categories: report.categoryScores || {},
     pageSpeed: accessibility ? null : Object.fromEntries(["mobile", "desktop"].map((device) => [device, compactPageSpeedResult(report.summary?.pagespeed?.[device])])),
     pages: (report.pages || []).slice(0, 100).map((page) => ({ url: page.url, title: page.title, statusCode: page.statusCode || page.fetchStatus, wordCount: page.wordCount })),
@@ -285,6 +329,7 @@ function compactReport(report) {
       title: item.title || item.id || "Audit finding", severity: item.severity || "medium",
       description: item.description || "", recommendation: item.recommendation || item.codeSuggestion?.note || "",
       status: item.status || "open", urls: item.affectedUrls || [],
+      implementationSteps: item.implementationSteps || [], effort: item.effort, impact: item.impact, verification: item.verification,
       code: item.codeSuggestion?.code, language: item.codeSuggestion?.language,
       wcag: item.wcagCriterion ? `WCAG ${item.wcagCriterion.id} · Level ${item.wcagCriterion.level}` : item.wcag,
     })),
@@ -330,7 +375,22 @@ function ClientReportView({ report }) {
   const accessibility = report.type === "accessibility";
   const scoreRows = accessibility ? [["Accessibility", report.scores?.accessibility]] : [["AI visibility", report.scores?.aiVisibility], ["Overall", report.scores?.overall]];
   const pageIssues = (report.pages || []).map((page) => ({ ...page, findings: (report.findings || []).filter((finding) => (finding.urls || []).some((url) => url === page.url)) }));
-  return <main className="clientReportPage"><header className="clientReportHeader"><div><p className="eyebrow">SHARED CLIENT REPORT</p><h1>{accessibility ? "Page accessibility report" : "AI visibility & SEO report"}</h1></div><a href={window.location.pathname}>Open audit tool</a></header><section className="card clientReportIntro"><p className="muted">{report.websiteUrl} · Audited {new Date(report.completedAt).toLocaleString()}</p><div className="clientReportMetrics">{scoreRows.map(([label,value])=><div key={label}><small>{label}</small><b>{value == null ? "Not tested" : `${value}/100`}</b></div>)}<div><small>Findings</small><b>{report.findings?.length || 0}</b></div>{!accessibility && <div><small>Pages crawled</small><b>{report.pages?.length || 0}</b></div>}</div></section>{!accessibility && <ClientPageSpeedReport data={report.pageSpeed} />}{!accessibility && <section className="card"><h2>Recommended next steps</h2>{report.findings?.length ? report.findings.slice(0,8).map((finding,i)=><article className="recommendation clientReportFinding" key={`${finding.title}-${i}`}><div className="rowBetween"><h3>{i+1}. {finding.title}</h3><span className={`severity ${finding.severity}`}>{pretty(finding.severity)}</span></div><p>{finding.description}</p>{finding.recommendation && <p><b>Suggested fix:</b> {finding.recommendation}</p>}{finding.wcag && <small>{finding.wcag}</small>}{finding.code && <pre><code>{finding.code}</code></pre>}</article>) : <p>No automated findings were recorded in this audit.</p>}</section>}{pageIssues.length>0 && <section className="card"><h2>Pages reviewed</h2><div className="tableWrap"><table><thead><tr><th>Page</th><th>HTTP</th><th>Words</th><th>Findings</th></tr></thead><tbody>{pageIssues.map((page,i)=><tr key={`${page.url}-${i}`}><td><a href={page.url} target="_blank" rel="noreferrer">{page.title || page.url}</a><small>{page.url}</small></td><td>{page.statusCode ?? "—"}</td><td>{page.wordCount ?? "—"}</td><td>{page.findings.length ? page.findings.map((f)=>f.title).join(" · ") : "No page-specific findings recorded"}</td></tr>)}</tbody></table></div></section>}<p className="clientReportLimitations">{report.limitations}</p><footer className="clientReportFooter">{copyrightNotice()}</footer></main>;
+  const findings = prioritizedFindings(report.findings || [], 8);
+  const scoreMeaning = report.reportGuide?.scoreMeaning || (accessibility
+    ? accessibilityScoreExplanation(report.scores?.accessibility, report.passedChecks, report.testedChecks)
+    : `${aiScoreExplanation(report.scores?.aiVisibility)} The overall score combines the tested audit categories; untested checks are excluded.`);
+  const guideSteps = report.reportGuide?.howToUse || ["Start with critical and high severity findings.", "Apply the suggested change to the affected page or template.", "Re-run and manually check anything automated tools cannot confirm."];
+  return (
+    <main className="clientReportPage">
+      <header className="clientReportHeader"><div><p className="eyebrow">SHARED CLIENT REPORT</p><h1>{accessibility ? "Page accessibility report" : "AI visibility & SEO report"}</h1><p>Findings, context, and practical next steps for your website.</p></div><a href={window.location.pathname}>Open audit tool</a></header>
+      <section className="card clientReportIntro"><p className="muted">{report.websiteUrl} · Audited {new Date(report.completedAt).toLocaleString()}</p><div className="clientReportMetrics">{scoreRows.map(([label,value])=><div key={label}><small>{label}</small><b>{value == null ? "Not tested" : `${value}/100`}</b></div>)}<div><small>Findings to review</small><b>{report.findings?.length || 0}</b></div>{!accessibility && <div><small>Pages crawled</small><b>{report.pages?.length || 0}</b></div>}</div></section>
+      <section className="card clientReportGuide"><div><p className="eyebrow">HOW TO READ THIS REPORT</p><h2>What the score means</h2><p>{scoreMeaning}</p></div><ol>{guideSteps.map((step,index)=><li key={index}><b>{["Prioritize", "Make the change", "Verify"][index] || `Step ${index + 1}`}</b><span>{step}</span></li>)}</ol></section>
+      {!accessibility && <ClientPageSpeedReport data={report.pageSpeed} />}
+      <section className="card clientReportActions"><div className="clientReportSectionHeading"><div><p className="eyebrow">ACTION PLAN</p><h2>Recommended next steps</h2><p>Findings are ordered by severity. Start at the top, then verify your changes.</p></div><span>{report.findings?.length || 0} finding{report.findings?.length === 1 ? "" : "s"}</span></div>{findings.length ? findings.map((finding,i)=><article className="recommendation clientReportFinding" key={`${finding.title}-${i}`}><div className="rowBetween"><h3>{i+1}. {finding.title}</h3><span className={`severity ${finding.severity}`}>{pretty(finding.severity)}</span></div><p>{finding.description || "The audit identified an item to review."}</p><p className="clientReportSeverityMeaning">{severityMeaning(finding.severity)}</p><div className="clientReportFindingMeta"><span>Status: {pretty(finding.status || "open")}</span>{finding.effort && <span>Effort: {pretty(finding.effort)}</span>}{finding.impact && <span>Expected impact: {pretty(finding.impact)}</span>}{finding.wcag && <span>{finding.wcag}</span>}</div>{finding.recommendation && <p><b>Suggested change:</b> {finding.recommendation}</p>}{finding.implementationSteps?.length > 0 && <div><b>Steps to take</b><ol>{finding.implementationSteps.map((step,index)=><li key={index}>{step}</li>)}</ol></div>}{finding.code && <details className="clientReportCode"><summary>View example code{finding.language ? ` (${finding.language})` : ""}</summary><pre><code>{finding.code}</code></pre></details>}{finding.verification && <p><b>How to verify:</b> {finding.verification}</p>}</article>) : <div className="clientReportEmpty"><b>No automated findings were recorded.</b><p>Review the score context and audit scope below; a clean automated scan is not a guarantee that every issue was detected.</p></div>}{(report.findings?.length || 0) > findings.length && <p className="clientReportMoreFindings">Showing the {findings.length} highest-priority findings of {report.findings.length}. The downloadable report contains the full audit record.</p>}</section>
+      {pageIssues.length > 0 && <section className="card"><div className="clientReportSectionHeading"><div><p className="eyebrow">CRAWL COVERAGE</p><h2>Pages reviewed</h2><p>Pages fetched by the website crawler and any findings associated with them.</p></div><span>{pageIssues.length} page{pageIssues.length === 1 ? "" : "s"}</span></div><div className="tableWrap"><table><thead><tr><th>Page</th><th>HTTP status</th><th>Words</th><th>Findings</th></tr></thead><tbody>{pageIssues.map((page,i)=><tr key={`${page.url}-${i}`}><td><a href={page.url} target="_blank" rel="noreferrer">{page.title || page.url}</a><small>{page.url}</small></td><td>{page.statusCode ?? "—"}</td><td>{page.wordCount ?? "—"}</td><td>{page.findings.length ? page.findings.map((f)=>f.title).join(" · ") : "No page-specific findings recorded"}</td></tr>)}</tbody></table></div></section>}
+      <section className="clientReportLimitations"><b>Scope and limitations</b><p>{report.limitations}</p><p>This report reflects the pages and checks available when the audit ran. Re-test after making changes; consider manual review for accessibility and real-user performance.</p></section><footer className="clientReportFooter">{copyrightNotice()}</footer>
+    </main>
+  );
 }
 function ClientPageSpeedReport({ data }) {
   if (!data || !Object.values(data).some(Boolean)) return null;
@@ -684,7 +744,7 @@ function AccessibilityAuditPanel({ onViewHistory }) {
 
   function downloadAccessibilityPdf() {
     if (!result) return;
-    const findings = (result.findings || []).map((finding) => {
+    const findings = prioritizedFindings(result.findings || []).map((finding) => {
       const criterion = finding.wcagCriterion;
       const lines = [
         `Severity: ${pretty(finding.severity)} | WCAG: ${criterion ? `${criterion.id} ${criterion.principle}, Level ${criterion.level}` : finding.wcag || "Unmapped"}`,
@@ -714,7 +774,9 @@ function AccessibilityAuditPanel({ onViewHistory }) {
       scoreValue: result.score,
       scoreLabel: "Accessibility",
       sections: [
-        { heading: "Summary", lines: [`Status: ${result.status || "completed"}`, `Accessibility score: ${result.score == null ? "Not available" : `${result.score}/100`}`, `Checks passed: ${result.passedChecks ?? 0}`, `Checks tested: ${result.testedChecks ?? 0}`, `Issues found: ${result.failedChecks ?? result.findings?.length ?? 0}`, `Device profile: ${pretty(result.strategy || strategy)}`, result.reason ? `Audit note: ${result.reason}` : "", result.headlessNotice ? `Rendered checks: ${result.headlessNotice}` : ""].filter(Boolean) },
+        { heading: "Executive summary", lines: [`Status: ${pretty(result.status || "completed")}`, accessibilityScoreExplanation(result.score, result.passedChecks, result.testedChecks), `Findings to review: ${result.failedChecks ?? result.findings?.length ?? 0} | Device profile: ${pretty(result.strategy || strategy)}`, result.reason ? `Audit note: ${result.reason}` : "", result.headlessNotice ? `Rendered checks: ${result.headlessNotice}` : ""] },
+        { heading: "Recommended starting points", lines: prioritizedFindings(result.findings || [], 5).map((finding, index) => `${index + 1}. ${pretty(finding.severity)} - ${finding.title || finding.id}: ${finding.codeSuggestion?.note || finding.description || "Review the affected elements and apply an appropriate fix."}`).concat(result.findings?.length ? [] : ["No automated findings were recorded. Continue with manual keyboard and assistive-technology review."]) },
+        { heading: "How to use this report", lines: ["Start with critical and high severity findings. Use each affected selector to locate the relevant component, then adapt the suggested code to the page.", "Re-run the scan after publishing changes. Also test keyboard navigation and screen-reader behavior; automated checks cannot confirm every WCAG requirement."] },
         ...(result.limitations ? [{ heading: "Scope and limitations", lines: [result.limitations] }] : []),
         { heading: "Accessibility findings", lines: findings.length ? [] : ["No automated findings were recorded."] },
         ...findings,
@@ -725,14 +787,14 @@ function AccessibilityAuditPanel({ onViewHistory }) {
 
   function downloadAccessibilityReport(format) {
     if (!result) return;
-    const report = { reportVersion: 1, generatedAt: new Date().toISOString(), copyright: copyrightMetadata(), audit: result };
+    const report = { reportVersion: 1, generatedAt: new Date().toISOString(), copyright: copyrightMetadata(), reportGuide: accessibilityReportGuide(result.score, result.passedChecks, result.testedChecks), suggestedStartingPoints: prioritizedFindings(result.findings || [], 8).map(({ title, id, severity, description, codeSuggestion, wcagCriterion, helpUrl }) => ({ title: title || id, severity, description, suggestedFix: codeSuggestion?.note, exampleCode: codeSuggestion?.code, wcagCriterion, helpUrl })), audit: result };
     const filenameHost = domainOf(result.finalUrl || result.requestedUrl || pageUrl) || "page";
     const filenameDate = new Date(result.createdAt || Date.now()).toISOString().slice(0, 10);
     let contents;
     let mime;
     let extension;
     if (format === "markdown") {
-      const findings = (result.findings || []).map((finding) => [
+      const findings = prioritizedFindings(result.findings || []).map((finding) => [
         `### ${finding.title || finding.id || "Accessibility finding"}`,
         `- Severity: ${pretty(finding.severity)}`,
         `- WCAG: ${finding.wcagCriterion ? `${finding.wcagCriterion.id} ${finding.wcagCriterion.principle}, Level ${finding.wcagCriterion.level}` : finding.wcag || "Unmapped"}`,
@@ -743,7 +805,8 @@ function AccessibilityAuditPanel({ onViewHistory }) {
         finding.helpUrl ? `Guidance: ${finding.helpUrl}` : "",
       ].filter(Boolean).join("\n")).join("\n\n");
       const checks = (result.checks || []).map((check) => `- ${resultLabel(check.status)}: ${check.title || check.id}${check.wcagCriterion ? ` (WCAG ${check.wcagCriterion.id}, Level ${check.wcagCriterion.level})` : ""}`).join("\n");
-      contents = `# Page Accessibility Audit\n\n- Page: ${result.finalUrl || result.requestedUrl || pageUrl}\n- Completed: ${new Date(result.createdAt || Date.now()).toLocaleString()}\n- Engine: ${result.engine || "Automated accessibility checks"}\n- Score: ${result.score == null ? "Not available" : `${result.score}/100`}\n- Checks passed: ${result.passedChecks ?? 0}/${result.testedChecks ?? 0}\n- Issues found: ${result.failedChecks ?? result.findings?.length ?? 0}\n- Device profile: ${pretty(result.strategy || strategy)}\n\n## Scope and limitations\n\n${result.limitations || "Automated checks do not establish full WCAG conformance."}\n\n## Findings\n\n${findings || "No automated findings were recorded."}\n\n## Automated checks\n\n${checks || "No individual checks were recorded."}\n`;
+      const startingPoints = prioritizedFindings(result.findings || [], 5).map((finding, index) => `${index + 1}. **${finding.title || finding.id}** (${pretty(finding.severity)}): ${finding.codeSuggestion?.note || finding.description || "Review the affected elements and apply an appropriate fix."}`).join("\n") || "No automated findings were recorded. Continue with manual keyboard and screen-reader review.";
+      contents = `# Page Accessibility Audit\n\n**Page:** ${result.finalUrl || result.requestedUrl || pageUrl}  \n**Completed:** ${new Date(result.createdAt || Date.now()).toLocaleString()}  \n**Engine:** ${result.engine || "Automated accessibility checks"}  \n**Device profile:** ${pretty(result.strategy || strategy)}\n\n## Executive summary\n\n${accessibilityScoreExplanation(result.score, result.passedChecks, result.testedChecks)}\n\n## What to do first\n\n${startingPoints}\n\n## Findings and suggested fixes\n\n${findings || "No automated findings were recorded."}\n\n## Automated checks\n\n${checks || "No individual checks were recorded."}\n\n## How to use this report\n\n1. Start with critical and high severity findings.\n2. Use the affected selector to locate the component; adapt the example code to your page.\n3. Re-run the scan, then manually test keyboard navigation and screen-reader behavior.\n\n## Scope and limitations\n\n${result.limitations || "Automated checks detect only a subset of accessibility issues and do not establish full WCAG conformance."}\n`;
       mime = "text/markdown;charset=utf-8";
       extension = "md";
     } else {
@@ -891,7 +954,7 @@ function AccessibilityHistoryPanel() {
 
   function downloadSelectedAccessibilityPdf() {
     if (!selected) return;
-    const findings = (selected.findings || []).map((finding) => ({
+    const findings = prioritizedFindings(selected.findings || []).map((finding) => ({
       heading: finding.title || finding.id || "Accessibility finding",
       lines: [
         `Severity: ${pretty(finding.severity)} | WCAG: ${finding.wcagCriterion ? `${finding.wcagCriterion.id} ${finding.wcagCriterion.principle}, Level ${finding.wcagCriterion.level}` : finding.wcag || "Unmapped"}`,
@@ -912,7 +975,9 @@ function AccessibilityHistoryPanel() {
       scoreValue: selected.score,
       scoreLabel: "Accessibility",
       sections: [
-        { heading: "Summary", lines: [`Status: ${selected.status || "completed"}`, `Accessibility score: ${selected.score == null ? "Not available" : `${selected.score}/100`}`, `Checks passed: ${selected.passedChecks ?? 0}`, `Checks tested: ${selected.testedChecks ?? 0}`, `Issues found: ${selected.failedChecks ?? selected.findings?.length ?? 0}`, `Device profile: ${pretty(selected.strategy)}`] },
+        { heading: "Executive summary", lines: [`Status: ${pretty(selected.status || "completed")}`, accessibilityScoreExplanation(selected.score, selected.passedChecks, selected.testedChecks), `Findings to review: ${selected.failedChecks ?? selected.findings?.length ?? 0} | Device profile: ${pretty(selected.strategy)}`] },
+        { heading: "Recommended starting points", lines: prioritizedFindings(selected.findings || [], 5).map((finding, index) => `${index + 1}. ${pretty(finding.severity)} - ${finding.title || finding.id}: ${finding.codeSuggestion?.note || finding.description || "Review the affected elements and apply an appropriate fix."}`).concat(selected.findings?.length ? [] : ["No automated findings were recorded. Continue with manual keyboard and assistive-technology review."]) },
+        { heading: "How to use this report", lines: ["Start with critical and high severity findings. Use affected selectors to locate the relevant component, then adapt the suggested code to your page.", "Re-run after publishing changes and manually test keyboard navigation and screen-reader behavior."] },
         ...(selected.limitations ? [{ heading: "Scope and limitations", lines: [selected.limitations] }] : []),
         { heading: "Accessibility findings", lines: findings.length ? [] : ["No automated findings were recorded."] },
         ...findings,
@@ -922,12 +987,12 @@ function AccessibilityHistoryPanel() {
 
   function downloadSelectedAccessibilityReport(format) {
     if (!selected) return;
-    const report = { reportVersion: 1, generatedAt: new Date().toISOString(), copyright: copyrightMetadata(), audit: selected };
+    const report = { reportVersion: 1, generatedAt: new Date().toISOString(), copyright: copyrightMetadata(), reportGuide: accessibilityReportGuide(selected.score, selected.passedChecks, selected.testedChecks), suggestedStartingPoints: prioritizedFindings(selected.findings || [], 8).map(({ title, id, severity, description, codeSuggestion, wcagCriterion, helpUrl }) => ({ title: title || id, severity, description, suggestedFix: codeSuggestion?.note, exampleCode: codeSuggestion?.code, wcagCriterion, helpUrl })), audit: selected };
     let contents;
     let mime;
     let extension;
     if (format === "markdown") {
-      const findings = (selected.findings || []).map((finding) => [
+      const findings = prioritizedFindings(selected.findings || []).map((finding) => [
         `### ${finding.title || finding.id || "Accessibility finding"}`,
         `- Severity: ${pretty(finding.severity)}`,
         `- WCAG: ${finding.wcagCriterion ? `${finding.wcagCriterion.id} ${finding.wcagCriterion.principle}, Level ${finding.wcagCriterion.level}` : finding.wcag || "Unmapped"}`,
@@ -938,7 +1003,8 @@ function AccessibilityHistoryPanel() {
         finding.helpUrl ? `Guidance: ${finding.helpUrl}` : "",
       ].filter(Boolean).join("\n")).join("\n\n");
       const checks = (selected.checks || []).map((check) => `- ${resultLabel(check.status)}: ${check.title || check.id}${check.wcagCriterion ? ` (WCAG ${check.wcagCriterion.id}, Level ${check.wcagCriterion.level})` : ""}`).join("\n");
-      contents = `# Page Accessibility Audit\n\n- Page: ${selected.finalUrl || selected.requestedUrl}\n- Completed: ${new Date(selected.createdAt || Date.now()).toLocaleString()}\n- Engine: ${selected.engine || "Automated accessibility checks"}\n- Score: ${selected.score == null ? "Not available" : `${selected.score}/100`}\n- Checks passed: ${selected.passedChecks ?? 0}/${selected.testedChecks ?? 0}\n- Issues found: ${selected.failedChecks ?? selected.findings?.length ?? 0}\n- Device profile: ${pretty(selected.strategy)}\n\n## Scope and limitations\n\n${selected.limitations || "Automated checks do not establish full WCAG conformance."}\n\n## Findings\n\n${findings || "No automated findings were recorded."}\n\n## Automated checks\n\n${checks || "No individual checks were recorded."}\n`;
+      const startingPoints = prioritizedFindings(selected.findings || [], 5).map((finding, index) => `${index + 1}. **${finding.title || finding.id}** (${pretty(finding.severity)}): ${finding.codeSuggestion?.note || finding.description || "Review the affected elements and apply an appropriate fix."}`).join("\n") || "No automated findings were recorded. Continue with manual keyboard and screen-reader review.";
+      contents = `# Page Accessibility Audit\n\n**Page:** ${selected.finalUrl || selected.requestedUrl}  \n**Completed:** ${new Date(selected.createdAt || Date.now()).toLocaleString()}  \n**Engine:** ${selected.engine || "Automated accessibility checks"}  \n**Device profile:** ${pretty(selected.strategy)}\n\n## Executive summary\n\n${accessibilityScoreExplanation(selected.score, selected.passedChecks, selected.testedChecks)}\n\n## What to do first\n\n${startingPoints}\n\n## Findings and suggested fixes\n\n${findings || "No automated findings were recorded."}\n\n## Automated checks\n\n${checks || "No individual checks were recorded."}\n\n## How to use this report\n\n1. Start with critical and high severity findings.\n2. Use affected selectors to locate the component and adapt example code to your page.\n3. Re-run the scan, then manually test keyboard navigation and screen-reader behavior.\n\n## Scope and limitations\n\n${selected.limitations || "Automated checks detect only a subset of accessibility issues and do not establish full WCAG conformance."}\n`;
       mime = "text/markdown;charset=utf-8";
       extension = "md";
     } else {
@@ -1096,6 +1162,8 @@ export default function Home() {
       reportVersion: 1,
       generatedAt: new Date().toISOString(),
       copyright: copyrightMetadata(),
+      reportGuide: aiReportGuide(),
+      suggestedStartingPoints: prioritizedFindings(issues, 8).map(({ title, severity, category, description, recommendation, implementationSteps, verification }) => ({ title, severity, category, description, recommendation, implementationSteps, verification })),
       audit,
       issues,
       pages,
@@ -1104,10 +1172,11 @@ export default function Home() {
     if (format === "markdown") {
       const checks = audit.summary?.aiVisibility?.checks || [];
       const technical = audit.summary?.technicalSeo;
-      const categories = Object.entries(audit.categoryScores || {}).map(([name, score]) => `| ${pretty(name)} | ${fmt(score)} |`).join("\n");
-      const checkRows = checks.map((check) => `| ${check.tested ? (check.passed ? "Pass" : "Needs attention") : "Not tested"} | ${check.name} | ${check.evidence ? JSON.stringify(check.evidence) : "—"} |`).join("\n");
-      const issueRows = issues.map((item) => `### ${item.title}\n- Severity: ${item.severity || "—"}\n- Status: ${item.status || "open"}\n- Category: ${pretty(item.category)}\n- Finding: ${item.description || "—"}\n- Recommended fix: ${item.recommendation || "—"}\n- Evidence: \`${JSON.stringify(item.evidence || {})}\``).join("\n\n");
-      contents = `# Website AI Visibility & SEO Audit\n\n- Website: ${audit.websiteUrl}\n- Completed: ${new Date(audit.completedAt || audit.startedAt).toLocaleString()}\n- AI visibility score: ${fmt(audit.summary?.aiVisibilityScore)}\n- AI check coverage: ${audit.summary?.aiVisibility?.testedChecks ?? 0}/${audit.summary?.aiVisibility?.totalChecks ?? 0} tested (${audit.summary?.aiVisibility?.coveragePercent ?? 0}%)\n- Overall score: ${fmt(audit.overallScore)}\n- Pages fetched: ${pages.length}\n\n## Category scores\n\n| Category | Score |\n|---|---:|\n${categories || "| No category scores | — |"}\n\n## Technical SEO\n\n- Links checked: ${technical?.links?.linksChecked ?? "Not tested"}\n- Broken links: ${technical?.links?.brokenLinks?.length ?? "Not tested"}\n- Redirect loops/chains: ${technical?.links?.redirectChains?.length ?? "Not tested"}\n- Sitemap orphan pages: ${technical?.sitemap?.orphanPages?.length ?? "Not tested"}\n- Hreflang issues: ${technical?.international?.findings?.length ?? "Not tested"}\n- Mixed content resources: ${technical?.security?.mixedContent?.length ?? "Not tested"}\n- Near-duplicate groups: ${technical?.duplicateContent?.groups?.length ?? "Not tested"}\n\n## AI visibility checks\n\n| Result | Check | Evidence |\n|---|---|---|\n${checkRows || "| — | No checks returned | — |"}\n\n## Findings\n\n${issueRows || "No findings were recorded."}\n\n## Crawl coverage\n\n- Attempted: ${audit.summary?.crawl?.coverage?.attempted ?? "—"}\n- Fetched: ${audit.summary?.crawl?.coverage?.pagesFetched ?? pages.length}\n- Crawl limit reached: ${audit.summary?.crawl?.coverage?.capReached == null ? "—" : audit.summary.crawl.coverage.capReached ? "Yes" : "No"}\n\n> Scores are heuristic readiness signals; they do not measure actual citations or guarantee visibility in AI products. Technical SEO findings are bounded to the crawl and probe limits recorded in the JSON report.\n`;
+      const categories = Object.entries(audit.categoryScores || {}).map(([name, score]) => `| ${pretty(name).replace(/\b\w/g, (letter) => letter.toUpperCase())} | ${fmt(score)} |`).join("\n");
+      const checkRows = checks.map((check) => `| ${check.tested ? (check.passed ? "Pass" : "Needs attention") : "Not tested"} | ${check.name || check.id} | ${[check.description, check.recommendation, ...formatPdfEvidence(check.evidence)].filter(Boolean).join(" ").replaceAll("|", "\\|")} |`).join("\n");
+      const priorityRows = prioritizedFindings(issues, 5).map((item, index) => `${index + 1}. **${item.title}** (${pretty(item.severity)}): ${item.recommendation || item.description || "Review this finding and the affected pages."}${item.verification ? `\n   - Verify: ${item.verification}` : ""}`).join("\n") || "No findings were recorded. Review crawl coverage and re-run the audit after major site changes.";
+      const issueRows = prioritizedFindings(issues).map((item) => `### ${item.title}\n\n- Priority: ${pretty(item.severity)}\n- Status: ${pretty(item.status || "open")}\n- Area: ${pretty(item.category)}\n\n${item.description || "The audit identified an item to review."}\n\n**Suggested change:** ${item.recommendation || "Review the evidence and update the affected page or template."}${item.implementationSteps?.length ? `\n\n**Steps:**\n${item.implementationSteps.map((step) => `- ${step}`).join("\n")}` : ""}${item.verification ? `\n\n**How to verify:** ${item.verification}` : ""}\n\n**Evidence:** ${formatPdfEvidence(item.evidence).join("; ") || "See the JSON export for the complete evidence object."}`).join("\n\n");
+      contents = `# Website AI Visibility & SEO Audit\n\n**Website:** ${audit.websiteUrl}  \n**Completed:** ${new Date(audit.completedAt || audit.startedAt).toLocaleString()}  \n**Pages fetched:** ${audit.summary?.crawl?.coverage?.pagesFetched ?? pages.length}\n\n## Executive summary\n\n${aiScoreExplanation(audit.summary?.aiVisibilityScore)} The overall score (${fmt(audit.overallScore)}) combines tested categories; checks that could not be tested are excluded rather than counted as passes.\n\n**AI check coverage:** ${audit.summary?.aiVisibility?.testedChecks ?? 0} of ${audit.summary?.aiVisibility?.totalChecks ?? 0} checks tested (${audit.summary?.aiVisibility?.coveragePercent ?? 0}%). Coverage is useful context: a score based on fewer tested checks has less evidence behind it.\n\n## What to do first\n\n${priorityRows}\n\n## Category scores\n\nEach score summarizes the signals tested in that area. “Not Tested” means the audit did not have enough evidence to score it.\n\n| Category | Score |\n|---|---:|\n${categories || "| No category scores | — |"}\n\n## Page speed and user experience\n\n${pageSpeedMarkdown(audit.summary?.pagespeed)}\n\n## Technical SEO overview\n\n- Links checked: ${technical?.links?.linksChecked ?? "Not tested"}\n- Broken links: ${technical?.links?.brokenLinks?.length ?? "Not tested"}\n- Redirect loops/chains: ${technical?.links?.redirectChains?.length ?? "Not tested"}\n- Sitemap pages not found through internal links: ${technical?.sitemap?.orphanPages?.length ?? "Not tested"}\n- International language-tag issues: ${technical?.international?.findings?.length ?? "Not tested"}\n- Insecure resources on secure pages: ${technical?.security?.mixedContent?.length ?? "Not tested"}\n- Similar-content groups: ${technical?.duplicateContent?.groups?.length ?? "Not tested"}\n\n## AI visibility checks\n\n| Result | Check | What was found / what to review |\n|---|---|---|\n${checkRows || "| — | No checks returned | — |"}\n\n## Findings and implementation notes\n\n${issueRows || "No findings were recorded."}\n\n## Crawl coverage\n\n- Pages attempted: ${audit.summary?.crawl?.coverage?.attempted ?? "Not available"}\n- Pages fetched: ${audit.summary?.crawl?.coverage?.pagesFetched ?? pages.length}\n- Crawl limit reached: ${audit.summary?.crawl?.coverage?.capReached == null ? "Not available" : audit.summary.crawl.coverage.capReached ? "Yes" : "No"}\n\n## How to use this report\n\n1. Start with critical and high-priority findings, then address medium and low items.\n2. Update the affected page or shared template and review code examples before publishing.\n3. Re-run the audit and compare the evidence. Test accessibility manually and remember PageSpeed lab scores vary by test conditions.\n\n**Important:** AI visibility and overall scores are heuristic readiness signals. They do not measure actual citations, rankings, or recommendations from AI products. Results reflect only the pages and checks recorded in this audit.\n`;
       mime = "text/markdown;charset=utf-8"; extension = "md";
     } else {
       contents = JSON.stringify(report, null, 2); mime = "application/json;charset=utf-8"; extension = "json";
@@ -1135,6 +1204,8 @@ export default function Home() {
         `Severity: ${pretty(item.severity)} | Status: ${pretty(item.status || "open")} | Category: ${pretty(item.category)}`,
         item.description ? `Finding: ${item.description}` : "",
         item.recommendation ? `Recommended fix: ${item.recommendation}` : "",
+        ...(item.implementationSteps || []).map((step, index) => `Step ${index + 1}: ${step}`),
+        item.verification ? `How to verify: ${item.verification}` : "",
         ...formatPdfEvidence(item.evidence),
       ].filter(Boolean),
     }));
@@ -1148,7 +1219,8 @@ export default function Home() {
       scoreValue: audit.summary?.aiVisibilityScore,
       scoreLabel: "AI visibility",
       sections: [
-        { heading: "Summary", lines: [`AI visibility score: ${fmt(audit.summary?.aiVisibilityScore)}`, `AI check coverage: ${audit.summary?.aiVisibility?.testedChecks ?? 0}/${audit.summary?.aiVisibility?.totalChecks ?? 0} (${audit.summary?.aiVisibility?.coveragePercent ?? 0}%)`, `Overall score: ${fmt(audit.overallScore)}`, `Pages crawled: ${pages.length}`, `Recommendations: ${issues.length}`] },
+        { heading: "Executive summary", lines: [aiScoreExplanation(audit.summary?.aiVisibilityScore), `Overall score: ${fmt(audit.overallScore)}. This combines tested categories; checks that could not be tested are excluded rather than counted as passes.`, `AI check coverage: ${audit.summary?.aiVisibility?.testedChecks ?? 0}/${audit.summary?.aiVisibility?.totalChecks ?? 0} checks (${audit.summary?.aiVisibility?.coveragePercent ?? 0}%). Coverage is context for how much evidence supports the score.`, `Pages crawled: ${pages.length} | Findings to review: ${issues.length}`] },
+        { heading: "Recommended starting points", lines: prioritizedFindings(issues, 5).map((item, index) => `${index + 1}. ${pretty(item.severity)} - ${item.title}: ${item.recommendation || item.description || "Review the finding and affected pages."}`) .concat(issues.length ? [] : ["No findings were recorded. Review coverage and re-run after significant site changes."]) },
         { heading: "Category scores", lines: categoryScores.length ? categoryScores : ["No category scores were recorded."] },
         ...formatPageSpeedPdfSections(audit.summary?.pagespeed),
         { heading: "Technical SEO", lines: [
