@@ -664,13 +664,6 @@ function AIGeneratorPanel({ audit, pages }) {
   </section>;
 }
 
-function RenderingDiffPanel({ data }) {
-  return <section className="card renderingDiffPanel">
-    <div className="rowBetween"><div><p className="eyebrow">SERVER HTML VS BROWSER PAGE</p><h2>JavaScript rendering comparison</h2><p className="muted">Compares extracted text and internal links before and after browser rendering on the homepage.</p></div><span className={`status ${data?.status === "tested" ? data.heavilyClientRendered ? "warn" : "good" : "warn"}`}>{data?.status === "tested" ? data.heavilyClientRendered ? "Review recommended" : "Similar coverage" : "Not tested"}</span></div>
-    {data?.status === "tested" ? <><div className="grid"><Metric label="Words in raw HTML" value={data.rawHtml?.wordCount ?? 0}/><Metric label="Words after rendering" value={data.renderedDom?.wordCount ?? 0} detail={`${data.differences?.wordCount > 0 ? "+" : ""}${data.differences?.wordCount ?? 0} words revealed by JavaScript`}/><Metric label="Internal links · raw / rendered" value={`${data.rawHtml?.internalLinkCount ?? 0} / ${data.renderedDom?.internalLinkCount ?? 0}`} detail={`${data.differences?.internalLinks > 0 ? "+" : ""}${data.differences?.internalLinks ?? 0} after rendering`}/></div><p className="generatorNote">{data.note}</p></> : <p className="renderingUnavailable">{data?.reason || "Run a new audit to compare source HTML with a rendered browser page."} A valid remote Playwright WebSocket endpoint is needed for this optional check.</p>}
-  </section>;
-}
-
 const resultLabel = (status) => ({ passed: "Pass", failed: "Fail", manual_review: "Review", not_tested: "Not tested", not_applicable: "Not applicable" }[status] || "Not tested");
 
 function VisualReference({ reference, title }) {
@@ -1588,7 +1581,6 @@ export default function Home() {
                 <p>{ai?.note}</p>
               </section>
               <AIGeneratorPanel audit={audit} pages={pages} />
-              <RenderingDiffPanel data={audit.summary?.renderingDiff} />
               <PageSpeedPanel data={audit.summary?.pagespeed} />
               <TechnicalSeoPanel data={audit.summary?.technicalSeo} />
               <section className="card" id="ai-priority-plan">
