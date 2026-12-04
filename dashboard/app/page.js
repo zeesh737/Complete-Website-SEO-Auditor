@@ -1416,12 +1416,15 @@ export default function Home() {
   return (
     <main>
       <header className="hero">
-        <div>
-          <p className="eyebrow">WEBSITE DISCOVERY & ACCESSIBILITY WORKSPACE</p>
-          <h1>Website SEO, AI Visibility & Accessibility Auditor</h1>
-          <p className="muted">
-            Understand how your website is found, experienced and served.
-          </p>
+        <div className="heroTitleGroup">
+          <img className="heroBrandMark" src="/zeeshan-mark.svg" alt="" aria-hidden="true" />
+          <div>
+            <p className="eyebrow">WEBSITE DISCOVERY & ACCESSIBILITY WORKSPACE</p>
+            <h1>Website SEO, AI Visibility & Accessibility Auditor</h1>
+            <p className="muted">
+              Understand how your website is found, experienced and served.
+            </p>
+          </div>
         </div>
         {!showHome && <button className="heroHomeButton" onClick={() => setShowHome(true)}>← Overview</button>}
       </header>

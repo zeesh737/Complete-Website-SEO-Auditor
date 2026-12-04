@@ -342,3 +342,7 @@ body>.siteFooter{flex:0 0 auto;margin-top:auto}
 .renderingCheckExplanation.unavailable{border-color:#e4e8e5;background:#f7f9f7;color:#59665d}
 .renderingCheckNote{margin:7px 0 0;color:#748078;font-size:10px;line-height:1.5}
 @media(max-width:640px){.renderingCheckPanel .sectionHeading{flex-direction:column}.renderingCheckMetrics{grid-template-columns:1fr}.renderingCheckMetrics article{grid-template-columns:1fr auto;align-items:center}}
+.heroTitleGroup{display:flex;align-items:center;gap:15px;min-width:0}
+.heroBrandMark{display:block;width:52px;height:52px;flex:0 0 52px;border-radius:16px;box-shadow:0 5px 14px rgba(18,55,37,.12)}
+.heroTitleGroup>div{min-width:0}
+@media(max-width:600px){.heroTitleGroup{gap:11px}.heroBrandMark{width:42px;height:42px;flex-basis:42px;border-radius:13px}.hero h1{font-size:22px}}
