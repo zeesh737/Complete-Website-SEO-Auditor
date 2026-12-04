@@ -224,3 +224,74 @@ body>.siteFooter{flex:0 0 auto;margin-top:auto}
 .clientPageSpeedCheckGroups li span{display:grid;gap:3px}.clientPageSpeedCheckGroups li small{color:#728076;font-size:9px;font-weight:400;line-height:1.45}
 @media(max-width:800px){.clientPageSpeedDevices{grid-template-columns:1fr}.clientPageSpeedDate{max-width:none}}
 @media(max-width:480px){.clientPageSpeedDevice{padding:12px}.clientPageSpeedCheckGroups{grid-template-columns:1fr}.clientPageSpeedDeviceHeader{flex-direction:column}.clientPageSpeedDate{text-align:left}}
+
+/* Client-facing share page: clear hierarchy, readable scores, and progressive detail. */
+.clientReportPage{display:grid;gap:16px;max-width:1180px;padding:32px 24px 48px;color:#17251d}
+.clientReportHeader{margin:0;padding:22px 24px;border:0;border-radius:16px;background:linear-gradient(115deg,#102d25,#1d6047);box-shadow:0 12px 30px rgba(19,55,40,.12)}
+.clientReportHeader .eyebrow{color:#b9e5c8}
+.clientReportHeader h1{color:#fff;letter-spacing:-.6px}
+.clientReportHeader a{border-color:rgba(255,255,255,.32);background:rgba(255,255,255,.1);color:#fff;transition:background .18s ease,transform .18s ease}
+.clientReportHeader a:hover{background:rgba(255,255,255,.18);transform:translateY(-1px)}
+.clientReportIntro,.clientPageSpeed,.clientReportPage>section.card{padding:22px;border-color:#e1e9e3;border-radius:14px;box-shadow:0 5px 18px rgba(20,45,32,.035)}
+.clientReportIntro>.muted{margin:0;font-size:12px}
+.clientReportMetrics{grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px}
+.clientReportMetrics>div{min-height:78px;align-content:center;padding:14px 16px;background:#f7faf7}
+.clientReportMetrics b{font-size:22px;letter-spacing:-.4px}
+.clientPageSpeed{display:grid;gap:20px}
+.clientPageSpeedIntro{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;padding-bottom:16px;border-bottom:1px solid #e6ece7}
+.clientPageSpeedIntro .eyebrow{margin:0 0 5px;color:#246546;font-size:10px;font-weight:800;letter-spacing:1.1px}
+.clientPageSpeedIntro h2{margin:0 0 6px;font-size:22px;letter-spacing:-.5px}
+.clientPageSpeedIntro p:not(.eyebrow){max-width:760px;margin:0;color:#68766e;font-size:13px;line-height:1.6}
+.clientReportSource{flex:none;padding:7px 10px;border:1px solid #dce9df;border-radius:999px;background:#f5faf6;color:#436b53;font-size:10px;font-weight:700}
+.clientPageSpeedDevices{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.clientPageSpeedDevice{display:grid;gap:14px;min-width:0;padding:18px;border-color:#e1e9e3;border-radius:12px;background:linear-gradient(180deg,#fff,#fcfdfc)}
+.clientPageSpeedDeviceHeader{align-items:flex-start;padding-bottom:12px;border-bottom:1px solid #edf1ee}
+.clientPageSpeedDeviceHeader h3{margin:1px 0 0;color:#1c3226;font-size:17px;letter-spacing:-.2px}
+.clientDeviceEyebrow{margin:0;color:#7a8980;font-size:9px;font-weight:800;letter-spacing:.9px}
+.clientPageSpeedDate{max-width:170px;padding:5px 8px;border-radius:999px;background:#f2f6f3;color:#647469;font-size:9px;text-align:right}
+.clientPageSpeedUrl{display:grid;gap:3px;margin:0;color:#69786f;font-size:10px;overflow-wrap:anywhere}
+.clientPageSpeedUrl a{font-size:11px;font-weight:650}
+.clientPageSpeedUrl span{color:#87938b;font-size:9px}
+.clientPageSpeedScoreLayout{display:grid;grid-template-columns:126px minmax(0,1fr);gap:14px;align-items:center}
+.clientSpeedGauge{--score:0%;display:grid;width:118px;aspect-ratio:1;place-items:center;border-radius:50%;background:conic-gradient(var(--gauge-color,#19845d) var(--score),#e9efeb 0);}
+.clientSpeedGauge.good{--gauge-color:#178458}.clientSpeedGauge.warn{--gauge-color:#c28321}.clientSpeedGauge.bad{--gauge-color:#c34d43}.clientSpeedGauge.neutral{--gauge-color:#9aa69e}
+.clientSpeedGauge>div{display:grid;width:94px;aspect-ratio:1;place-content:center;gap:1px;border-radius:50%;background:#fff;text-align:center}
+.clientSpeedGauge b{color:#183d2a;font-size:30px;line-height:1.1}
+.clientSpeedGauge span{color:#68766e;font-size:9px;font-weight:650}
+.clientPageSpeedScores{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.clientPageSpeedScore{display:grid;gap:4px;min-width:0;padding:9px 10px;border-radius:8px}
+.clientPageSpeedScore>div{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.clientPageSpeedScore span{font-size:10px;font-weight:700}
+.clientPageSpeedScore b{font-size:13px}
+.clientPageSpeedScore small{font-size:9px;line-height:1.35}
+.clientPageSpeedMetrics{display:grid;gap:10px;margin:0;padding-top:13px;border-top:1px solid #edf1ee}
+.clientSpeedSectionHeading h4{margin:0;color:#263b2d;font-size:12px}
+.clientSpeedSectionHeading p{margin:3px 0 0;color:#849087;font-size:9px}
+.clientMetricGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.clientMetricGrid article{display:grid;align-content:start;gap:4px;min-width:0;padding:10px;border:1px solid #e9efeb;border-radius:8px;background:#fafcfa}
+.clientMetricGrid article>small{color:#6d7b72;font-size:9px;font-weight:650;line-height:1.35}
+.clientMetricGrid article>b{color:#213c2b;font-size:16px;letter-spacing:-.2px}
+.clientMetricGrid article>p{margin:0;color:#7a877f;font-size:9px;line-height:1.4}
+.clientPageSpeedDetails{padding:0;border:1px solid #e5ece7;border-radius:9px;background:#fbfcfb}
+.clientPageSpeedDetails>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px;color:#334b3a;font-size:11px;font-weight:700;cursor:pointer;list-style:none}
+.clientPageSpeedDetails>summary::-webkit-details-marker{display:none}
+.clientPageSpeedDetails>summary:after{content:"＋";color:#5d7866;font-size:14px}
+.clientPageSpeedDetails[open]>summary:after{content:"−"}
+.clientPageSpeedDetails>summary span{margin-left:auto;padding:3px 7px;border-radius:999px;background:#edf4ef;color:#577261;font-size:9px}
+.clientPageSpeedDetails[open]>:not(summary){margin-right:12px;margin-left:12px}
+.clientPageSpeedDetails[open]>.clientPageSpeedDetailList{margin-top:0;margin-bottom:12px}
+.clientPageSpeedDetailList{display:grid;gap:8px}
+.clientPageSpeedDetailList>article{padding:10px;border:1px solid #e8eee9;border-radius:8px;background:#fff}
+.clientPageSpeedDetailList>article p,.clientPageSpeedDetails>p{color:#65736a;font-size:10px;line-height:1.5}
+.clientPotentialSavings{color:#286346!important}
+.clientPageSpeedHint{color:#7a877f;font-size:10px;line-height:1.5}
+.clientPageSpeedCheckGroups{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.clientPageSpeedCheckGroups ul{padding-left:0;list-style:none}
+.clientPageSpeedCheckGroups li{align-items:flex-start;padding:8px}
+.clientPageSpeedCheckGroups li b{white-space:nowrap}
+.clientPageSpeedDetails dl{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px;margin:0 12px 14px;font-size:10px}
+.clientPageSpeedDetails dt{color:#76847b}.clientPageSpeedDetails dd{margin:0;color:#293d30;overflow-wrap:anywhere}
+.clientReportLimitations{margin:0;padding:12px 14px;border-radius:9px}
+.clientReportFooter{padding-top:14px;border-top:1px solid #dfe8e1;color:#738078;font-size:10px}
+@media(max-width:850px){.clientPageSpeedDevices{grid-template-columns:1fr}.clientPageSpeedDevice{padding:16px}.clientPageSpeedDate{max-width:none}}
+@media(max-width:520px){.clientReportPage{gap:12px;padding:18px 12px 28px}.clientReportHeader{padding:18px}.clientReportIntro,.clientPageSpeed,.clientReportPage>section.card{padding:15px}.clientPageSpeedIntro{flex-direction:column}.clientPageSpeedScoreLayout{grid-template-columns:98px minmax(0,1fr);gap:10px}.clientSpeedGauge{width:92px}.clientSpeedGauge>div{width:74px}.clientSpeedGauge b{font-size:24px}.clientPageSpeedScores{gap:5px}.clientPageSpeedScore{padding:7px}.clientMetricGrid{grid-template-columns:1fr 1fr}.clientPageSpeedCheckGroups{grid-template-columns:1fr}.clientPageSpeedDetails dl{grid-template-columns:1fr;gap:3px}.clientPageSpeedDetails dd{margin-bottom:7px}}
