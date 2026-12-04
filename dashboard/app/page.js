@@ -14,23 +14,115 @@ const cats = [
 const fmt = (v) => (v == null ? "Not Tested" : `${v}/100`);
 const pretty = (v) => String(v ?? "—").replaceAll("_", " ");
 const domainOf = (value) => { try { return new URL(value).hostname.toLowerCase(); } catch { return ""; } };
-function downloadPdfReport({ title, subtitle, sections, filename }) {
+const copyrightHolder = "Zeeshan Khan";
+const copyrightNotice = () => `Copyright (c) ${new Date().getFullYear()} ${copyrightHolder}. All rights reserved.`;
+const copyrightMetadata = () => ({ holder: copyrightHolder, year: new Date().getFullYear(), notice: copyrightNotice() });
+function formatPdfEvidence(value) {
+  if (!value || typeof value !== "object") return value == null ? [] : [`Evidence: ${String(value)}`];
+  const entries = Array.isArray(value) ? [["items", value]] : Object.entries(value);
+  return entries.map(([key, item]) => {
+    const label = pretty(key).replace(/\b\w/g, (letter) => letter.toUpperCase());
+    if (Array.isArray(item)) {
+      const examples = item.length <= 5 ? item.slice(0, 3).map((entry) => typeof entry === "object" ? entry.url || entry.title || JSON.stringify(entry) : String(entry)) : [];
+      return `${label}: ${item.length} item${item.length === 1 ? "" : "s"}${examples.length ? `; examples: ${examples.join("; ")}` : ""}`;
+    }
+    if (item && typeof item === "object") {
+      const details = Object.entries(item).slice(0, 6).map(([childKey, childValue]) => `${pretty(childKey)}: ${Array.isArray(childValue) ? `${childValue.length} items` : String(childValue)}`);
+      return `${label}: ${details.join("; ")}`;
+    }
+    return `${label}: ${String(item)}`;
+  });
+}
+function downloadPdfReport({ title, subtitle, sections, filename, clientDetails = [], scoreValue, scoreLabel = "Score" }) {
   const pdf = new jsPDF({ unit: "pt", format: "a4" });
   const margin = 46;
-  const width = pdf.internal.pageSize.getWidth() - margin * 2;
-  let y = 54;
+  const pageWidth = pdf.internal.pageSize.getWidth();
+  const pageHeight = pdf.internal.pageSize.getHeight();
+  const width = pageWidth - margin * 2;
+  const right = pageWidth - margin;
+  let y = 0;
   const safe = (value) => String(value ?? "—")
     .replace(/[–—]/g, "-").replace(/[“”]/g, '"').replace(/[’‘]/g, "'")
     .replace(/→/g, "->").replace(/•/g, "-").replace(/\u00a0/g, " ")
     .replace(/[^\x20-\x7E\n]/g, "");
+  const textLines = (value, size, maxWidth) => {
+    pdf.setFontSize(size);
+    return pdf.splitTextToSize(safe(value), maxWidth);
+  };
+  const drawHeader = (firstPage = false) => {
+    if (firstPage) {
+      pdf.setFillColor(24, 62, 45);
+      pdf.rect(0, 0, pageWidth, 142, "F");
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(8);
+      pdf.setTextColor(176, 215, 190);
+      pdf.text("WEBSITE DISCOVERY & ACCESSIBILITY", margin, 27);
+      pdf.setFontSize(22);
+      pdf.setTextColor(255, 255, 255);
+      const titleLines = textLines(title, 22, scoreValue == null ? width : width - 90);
+      pdf.text(titleLines, margin, 57);
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(9);
+      pdf.setTextColor(220, 235, 224);
+      const subtitleLines = textLines(subtitle, 9, scoreValue == null ? width : width - 90).slice(0, 2);
+      pdf.text(subtitleLines, margin, 68 + titleLines.length * 24);
+      if (scoreValue != null) {
+        const cx = right - 34, cy = 61;
+        pdf.setFillColor(255, 255, 255);
+        pdf.circle(cx, cy, 28, "F");
+        pdf.setFont("helvetica", "bold");
+        pdf.setFontSize(16);
+        pdf.setTextColor(24, 62, 45);
+        pdf.text(String(scoreValue), cx, cy + 5, { align: "center" });
+        pdf.setFont("helvetica", "bold");
+        pdf.setFontSize(6.5);
+        pdf.setTextColor(220, 235, 224);
+        pdf.text(safe(scoreLabel).toUpperCase(), cx, 106, { align: "center" });
+      }
+      y = 157;
+      if (clientDetails.length) {
+        const rowHeight = 40;
+        const rows = Math.ceil(clientDetails.length / 2);
+        const cardHeight = rows * rowHeight + 18;
+        pdf.setFillColor(244, 248, 245);
+        pdf.setDrawColor(222, 233, 224);
+        pdf.roundedRect(margin, y, width, cardHeight, 9, 9, "FD");
+        clientDetails.forEach(([label, value], index) => {
+          const col = index % 2;
+          const row = Math.floor(index / 2);
+          const x = margin + 14 + col * (width / 2);
+          const top = y + 17 + row * rowHeight;
+          pdf.setFont("helvetica", "bold");
+          pdf.setFontSize(7);
+          pdf.setTextColor(93, 116, 101);
+          pdf.text(safe(label).toUpperCase(), x, top);
+          pdf.setFont("helvetica", "normal");
+          pdf.setFontSize(9);
+          pdf.setTextColor(31, 55, 41);
+          const valueLines = textLines(value, 9, width / 2 - 34).slice(0, 2);
+          pdf.text(valueLines, x, top + 13);
+        });
+        y += cardHeight + 10;
+      }
+    } else {
+      y = 48;
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(8);
+      pdf.setTextColor(57, 114, 90);
+      pdf.text(safe(title).toUpperCase(), margin, 27);
+      pdf.setDrawColor(222, 233, 224);
+      pdf.line(margin, 36, right, 36);
+    }
+  };
+  drawHeader(true);
   const newPageIfNeeded = (height) => {
-    if (y + height > pdf.internal.pageSize.getHeight() - 48) {
+    if (y + height > pageHeight - 48) {
       pdf.addPage();
-      y = 52;
+      drawHeader(false);
     }
   };
   const paragraph = (value, options = {}) => {
-    const { size = 9, indent = 0, color = [52, 64, 84], gap = 3, font = "normal" } = options;
+    const { size = 9, indent = 0, color = [52, 64, 84], gap = 4, font = "normal" } = options;
     pdf.setFont("helvetica", font);
     pdf.setFontSize(size);
     pdf.setTextColor(...color);
@@ -38,25 +130,21 @@ function downloadPdfReport({ title, subtitle, sections, filename }) {
     const lineHeight = size * 1.42;
     while (lines.length) {
       newPageIfNeeded(lineHeight + gap);
-      const available = Math.max(1, Math.floor((pdf.internal.pageSize.getHeight() - 48 - y) / lineHeight));
+      const available = Math.max(1, Math.floor((pageHeight - 48 - y) / lineHeight));
       const chunk = lines.splice(0, available);
       pdf.text(chunk, margin + indent, y);
       y += chunk.length * lineHeight + (lines.length ? 0 : gap);
     }
   };
 
-  pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(19);
-  pdf.setTextColor(23, 59, 114);
-  const titleLines = pdf.splitTextToSize(safe(title), width);
-  pdf.text(titleLines, margin, y);
-  y += titleLines.length * 24 + 4;
-  paragraph(subtitle, { size: 9, color: [102, 112, 133], gap: 14 });
-
   for (const section of sections) {
-    newPageIfNeeded(30);
-    y += 5;
-    paragraph(section.heading, { size: 12, color: [37, 87, 166], font: "bold", gap: 7 });
+    newPageIfNeeded(35);
+    y += 7;
+    pdf.setFillColor(238, 245, 239);
+    pdf.roundedRect(margin, y - 11, width, 22, 5, 5, "F");
+    pdf.setFillColor(47, 130, 91);
+    pdf.roundedRect(margin, y - 11, 3, 22, 1, 1, "F");
+    paragraph(section.heading, { size: 10, indent: 10, color: [31, 74, 49], font: "bold", gap: 7 });
     for (const line of section.lines || []) paragraph(line, { indent: 8, gap: 4 });
   }
 
@@ -64,10 +152,12 @@ function downloadPdfReport({ title, subtitle, sections, filename }) {
   for (let page = 1; page <= pages; page += 1) {
     pdf.setPage(page);
     pdf.setFont("helvetica", "normal");
+    pdf.setDrawColor(222, 233, 224);
+    pdf.line(margin, pageHeight - 36, right, pageHeight - 36);
     pdf.setFontSize(8);
-    pdf.setTextColor(130, 144, 164);
-    pdf.text("Website audit report", margin, pdf.internal.pageSize.getHeight() - 22);
-    pdf.text(`${page} / ${pages}`, pdf.internal.pageSize.getWidth() - margin, pdf.internal.pageSize.getHeight() - 22, { align: "right" });
+    pdf.setTextColor(111, 132, 117);
+    pdf.text(copyrightNotice(), margin, pageHeight - 22);
+    pdf.text(`${page} / ${pages}`, right, pageHeight - 22, { align: "right" });
   }
   pdf.save(filename);
 }
@@ -106,6 +196,55 @@ function Metric({ label, value, detail }) {
       {detail && <small className="muted">{detail}</small>}
     </div>
   );
+}
+function compactReport(report) {
+  const accessibility = report.type === "accessibility";
+  const issues = accessibility ? (report.findings || []) : (report.issues || []);
+  return {
+    version: 1,
+    type: report.type,
+    websiteUrl: report.websiteUrl || report.finalUrl || report.requestedUrl,
+    completedAt: report.completedAt || report.createdAt || report.startedAt || new Date().toISOString(),
+    scores: accessibility ? { accessibility: report.score } : { overall: report.overallScore, aiVisibility: report.aiVisibilityScore ?? report.summary?.aiVisibilityScore },
+    categories: report.categoryScores || {},
+    pages: (report.pages || []).slice(0, 100).map((page) => ({ url: page.url, title: page.title, statusCode: page.statusCode || page.fetchStatus, wordCount: page.wordCount })),
+    findings: issues.slice(0, 100).map((item) => ({
+      title: item.title || item.id || "Audit finding", severity: item.severity || "medium",
+      description: item.description || "", recommendation: item.recommendation || item.codeSuggestion?.note || "",
+      status: item.status || "open", urls: item.affectedUrls || [],
+      code: item.codeSuggestion?.code, language: item.codeSuggestion?.language,
+      wcag: item.wcagCriterion ? `WCAG ${item.wcagCriterion.id} · Level ${item.wcagCriterion.level}` : item.wcag,
+    })),
+    limitations: report.limitations || "Automated audit findings are indicators for review and do not establish complete conformance or guarantee search or AI visibility.",
+  };
+}
+function makeShareUrl(report) {
+  const bytes = new TextEncoder().encode(JSON.stringify(compactReport(report)));
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  const token = btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+  return `${window.location.origin}${window.location.pathname}#client-report=${token}`;
+}
+function ShareReportButton({ report }) {
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState("");
+  async function copyLink() {
+    setError("");
+    try {
+      const link = makeShareUrl(report);
+      if (link.length > 180000) throw new Error("This report is too large to share as a link. Download the report instead.");
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2500);
+    } catch (err) { setError(err.message || "Could not copy the report link."); }
+  }
+  return <span className="shareReportControl"><button type="button" className="secondaryButton" title="Anyone with the link can view its included audit data." aria-label="Copy client report link. Anyone with the link can view its included audit data." onClick={copyLink}>{copied ? "Link copied" : "Copy client report link"}</button><small>Anyone with the link can view its included audit data.</small>{error && <span role="alert">{error}</span>}</span>;
+}
+function ClientReportView({ report }) {
+  const accessibility = report.type === "accessibility";
+  const scoreRows = accessibility ? [["Accessibility", report.scores?.accessibility]] : [["AI visibility", report.scores?.aiVisibility], ["Overall", report.scores?.overall]];
+  const pageIssues = (report.pages || []).map((page) => ({ ...page, findings: (report.findings || []).filter((finding) => (finding.urls || []).some((url) => url === page.url)) }));
+  return <main className="clientReportPage"><header className="clientReportHeader"><p className="eyebrow">SHARED CLIENT REPORT</p><h1>{accessibility ? "Page accessibility report" : "AI visibility & SEO report"}</h1><a href={window.location.pathname}>Open audit tool</a></header><section className="card clientReportIntro"><p className="muted">{report.websiteUrl} · Audited {new Date(report.completedAt).toLocaleString()}</p><div className="clientReportMetrics">{scoreRows.map(([label,value])=><div key={label}><small>{label}</small><b>{value == null ? "Not tested" : `${value}/100`}</b></div>)}<div><small>Findings</small><b>{report.findings?.length || 0}</b></div>{!accessibility && <div><small>Pages crawled</small><b>{report.pages?.length || 0}</b></div>}</div></section><section className="card"><h2>Recommended next steps</h2>{report.findings?.length ? report.findings.slice(0,8).map((finding,i)=><article className="recommendation clientReportFinding" key={`${finding.title}-${i}`}><div className="rowBetween"><h3>{i+1}. {finding.title}</h3><span className={`severity ${finding.severity}`}>{pretty(finding.severity)}</span></div><p>{finding.description}</p>{finding.recommendation && <p><b>Suggested fix:</b> {finding.recommendation}</p>}{finding.wcag && <small>{finding.wcag}</small>}{finding.code && <pre><code>{finding.code}</code></pre>}</article>) : <p>No automated findings were recorded in this audit.</p>}</section>{pageIssues.length>0 && <section className="card"><h2>Pages reviewed</h2><div className="tableWrap"><table><thead><tr><th>Page</th><th>HTTP</th><th>Words</th><th>Findings</th></tr></thead><tbody>{pageIssues.map((page,i)=><tr key={`${page.url}-${i}`}><td><a href={page.url} target="_blank" rel="noreferrer">{page.title || page.url}</a><small>{page.url}</small></td><td>{page.statusCode ?? "—"}</td><td>{page.wordCount ?? "—"}</td><td>{page.findings.length ? page.findings.map((f)=>f.title).join(" · ") : "No page-specific findings recorded"}</td></tr>)}</tbody></table></div></section>}<p className="clientReportLimitations">{report.limitations}</p></main>;
 }
 function Status({ value }) {
   const v = String(value || "unknown");
@@ -476,6 +615,9 @@ function AccessibilityAuditPanel({ onViewHistory }) {
       title: "Page Accessibility Audit",
       subtitle: `${result.finalUrl || result.requestedUrl || pageUrl} | ${new Date(result.createdAt || Date.now()).toLocaleString()} | ${result.engine || "Automated accessibility checks"}`,
       filename: `${host}-accessibility-audit-${date}.pdf`,
+      clientDetails: [["Client", visitorName || "Website owner"], ["Website", result.finalUrl || result.requestedUrl || pageUrl], ["Domain", host], ["Audit reference", result.id || result._id || "Not available"], ["Audit date", new Date(result.createdAt || Date.now()).toLocaleString()], ["Audit engine", result.engine || "Automated accessibility checks"], ["Device profile", pretty(result.strategy || strategy)], ["Audit status", pretty(result.status || "completed")]],
+      scoreValue: result.score,
+      scoreLabel: "Accessibility",
       sections: [
         { heading: "Summary", lines: [`Status: ${result.status || "completed"}`, `Accessibility score: ${result.score == null ? "Not available" : `${result.score}/100`}`, `Checks passed: ${result.passedChecks ?? 0}`, `Checks tested: ${result.testedChecks ?? 0}`, `Issues found: ${result.failedChecks ?? result.findings?.length ?? 0}`, `Device profile: ${pretty(result.strategy || strategy)}`, result.reason ? `Audit note: ${result.reason}` : "", result.headlessNotice ? `Rendered checks: ${result.headlessNotice}` : ""].filter(Boolean) },
         ...(result.limitations ? [{ heading: "Scope and limitations", lines: [result.limitations] }] : []),
@@ -488,7 +630,7 @@ function AccessibilityAuditPanel({ onViewHistory }) {
 
   function downloadAccessibilityReport(format) {
     if (!result) return;
-    const report = { reportVersion: 1, generatedAt: new Date().toISOString(), audit: result };
+    const report = { reportVersion: 1, generatedAt: new Date().toISOString(), copyright: copyrightMetadata(), audit: result };
     const filenameHost = domainOf(result.finalUrl || result.requestedUrl || pageUrl) || "page";
     const filenameDate = new Date(result.createdAt || Date.now()).toISOString().slice(0, 10);
     let contents;
@@ -514,6 +656,7 @@ function AccessibilityAuditPanel({ onViewHistory }) {
       mime = "application/json;charset=utf-8";
       extension = "json";
     }
+    if (format === "markdown") contents += `\n\n---\n\n${copyrightNotice()}\n`;
     const objectUrl = URL.createObjectURL(new Blob([contents], { type: mime }));
     const link = document.createElement("a");
     link.href = objectUrl;
@@ -559,7 +702,7 @@ function AccessibilityAuditPanel({ onViewHistory }) {
       {result && <>
         <section className="card accessibilitySummary">
           <div className="sectionHeading"><div><p className="eyebrow">AUTOMATED RESULTS</p><h2>{result.status === "tested" ? "Accessibility results" : "Limited document scan"}</h2><p className="muted">{result.finalUrl || result.requestedUrl} · {result.engine}</p></div>
-            <div className="accessibilityResultTools"><div className="accessibilityReportActions"><button type="button" className="secondaryButton" onClick={downloadAccessibilityPdf}>Export PDF</button><button type="button" className="secondaryButton" onClick={() => downloadAccessibilityReport("markdown")}>Download report</button><button type="button" className="secondaryButton" onClick={() => downloadAccessibilityReport("json")}>Export JSON</button><button type="button" className="secondaryButton" onClick={onViewHistory}>View history</button></div>{result.score != null && <div className={`psiGauge ${scoreTone(result.score)}`} style={{"--score": `${result.score}%`}}><span>{result.score}</span></div>}</div>
+          <div className="accessibilityResultTools"><div className="accessibilityReportActions"><button type="button" className="secondaryButton" onClick={downloadAccessibilityPdf}>Export PDF</button><button type="button" className="secondaryButton" onClick={() => downloadAccessibilityReport("markdown")}>Download report</button><button type="button" className="secondaryButton" onClick={() => downloadAccessibilityReport("json")}>Export JSON</button><ShareReportButton report={{...result,type:"accessibility"}}/><button type="button" className="secondaryButton" onClick={onViewHistory}>View history</button></div>{result.score != null && <div className={`psiGauge ${scoreTone(result.score)}`} style={{"--score": `${result.score}%`}}><span>{result.score}</span></div>}</div>
           </div>
           <div className="grid">
             <Metric label="Checks passed" value={result.passedChecks ?? 0} detail={`${result.testedChecks ?? 0} checks tested`} />
@@ -593,9 +736,34 @@ function AccessibilityAuditPanel({ onViewHistory }) {
   );
 }
 
+function AccessibilityComparePanel({ audits }) {
+  const [olderId, setOlderId] = useState("");
+  const [newerId, setNewerId] = useState("");
+  const [comparison, setComparison] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const olderMeta = audits.find((audit) => audit.id === olderId);
+  const laterOptions = audits.filter((audit) => audit.id !== olderId && (!olderMeta || audit.requestedUrl === olderMeta.requestedUrl));
+  async function compare() {
+    if (!olderId || !newerId) return;
+    setBusy(true); setError(""); setComparison(null);
+    try {
+      const [older,newer] = await Promise.all([call(`/api/accessibility/history/${olderId}`),call(`/api/accessibility/history/${newerId}`)]);
+      if (older.requestedUrl !== newer.requestedUrl) throw new Error("Choose two audits for the same page URL.");
+      const key = (finding) => String(finding.id || finding.title || "").toLowerCase();
+      const oldKeys = new Set((older.findings || []).map(key)), newKeys = new Set((newer.findings || []).map(key));
+      setComparison({older,newer,added:(newer.findings || []).filter((item)=>!oldKeys.has(key(item))),notDetected:(older.findings || []).filter((item)=>!newKeys.has(key(item)))});
+    } catch (err) { setError(err.message || "Could not compare these accessibility audits."); }
+    finally { setBusy(false); }
+  }
+  if (audits.length < 2) return null;
+  return <section className="card accessibilityCompare"><div><p className="eyebrow">CHECK YOUR PROGRESS</p><h3>Compare page audits</h3><p className="muted">Choose two scans of the same page to see score movement and findings that changed.</p></div><div className="compareControls"><label>Earlier scan<select value={olderId} onChange={(e)=>{setOlderId(e.target.value);setNewerId("");setComparison(null);}}><option value="">Choose a scan</option>{audits.map((item)=><option key={item.id} value={item.id}>{item.requestedUrl} · {new Date(item.createdAt).toLocaleString()}</option>)}</select></label><label>Later scan<select value={newerId} onChange={(e)=>{setNewerId(e.target.value);setComparison(null);}}><option value="">Choose a later scan</option>{laterOptions.map((item)=><option key={item.id} value={item.id}>{item.requestedUrl} · {new Date(item.createdAt).toLocaleString()}</option>)}</select></label><button type="button" onClick={compare} disabled={busy||!olderId||!newerId}>{busy?"Comparing…":"Compare scans"}</button></div>{error&&<p className="error" role="alert">{error}</p>}{comparison&&<div className="comparisonPanel"><h3>What changed</h3><p className="muted">{comparison.older.requestedUrl} · {new Date(comparison.older.createdAt).toLocaleDateString()} → {new Date(comparison.newer.createdAt).toLocaleDateString()}</p><div className="comparisonStats"><div><small>Accessibility score</small><b>{fmt(comparison.older.score)} → {fmt(comparison.newer.score)} <span className="delta">{comparison.older.score != null&&comparison.newer.score!=null?`${comparison.newer.score-comparison.older.score>0?"+":""}${comparison.newer.score-comparison.older.score}`:"—"}</span></b></div><div><small>Issues added</small><b>{comparison.added.length}</b></div><div><small>No longer detected</small><b>{comparison.notDetected.length}</b></div></div><div className="comparisonIssues"><div><b>New findings</b>{comparison.added.length?<ul>{comparison.added.map((item,i)=><li key={`${item.id}-${i}`}>{item.title}</li>)}</ul>:<p className="muted">No new findings.</p>}</div><div><b>Not detected in later scan</b>{comparison.notDetected.length?<ul>{comparison.notDetected.map((item,i)=><li key={`${item.id}-${i}`}>{item.title}</li>)}</ul>:<p className="muted">All earlier findings were detected again or remain open for review.</p>}</div></div><p className="generatorNote">“Not detected” means this automated scan did not report the finding; manually confirm fixes and recheck key user flows.</p></div>}</section>;
+}
+
 function AccessibilityHistoryPanel() {
   const [audits, setAudits] = useState([]);
   const [selected, setSelected] = useState(null);
+  const [visitorName, setVisitorName] = useState("");
   const [busy, setBusy] = useState(true);
   const [selectedBusy, setSelectedBusy] = useState(false);
   const [error, setError] = useState('');
@@ -612,7 +780,7 @@ function AccessibilityHistoryPanel() {
     }
   }
 
-  useEffect(() => { loadHistory(); }, []);
+  useEffect(() => { loadHistory(); try { setVisitorName(window.localStorage.getItem(visitorNameStorageKey) || ""); } catch { /* local storage may be disabled */ } }, []);
 
   async function openAudit(id) {
     setSelectedBusy(true);
@@ -645,6 +813,9 @@ function AccessibilityHistoryPanel() {
       title: "Page Accessibility Audit",
       subtitle: `${selected.finalUrl || selected.requestedUrl} | ${new Date(selected.createdAt || Date.now()).toLocaleString()} | ${selected.engine || "Automated accessibility checks"}`,
       filename: `${host}-accessibility-audit-${date}.pdf`,
+      clientDetails: [["Client", visitorName || "Website owner"], ["Website", selected.finalUrl || selected.requestedUrl], ["Domain", host], ["Audit reference", selected.id || selected._id || "Not available"], ["Audit date", new Date(selected.createdAt || Date.now()).toLocaleString()], ["Audit engine", selected.engine || "Automated accessibility checks"], ["Device profile", pretty(selected.strategy)], ["Audit status", pretty(selected.status || "completed")]],
+      scoreValue: selected.score,
+      scoreLabel: "Accessibility",
       sections: [
         { heading: "Summary", lines: [`Status: ${selected.status || "completed"}`, `Accessibility score: ${selected.score == null ? "Not available" : `${selected.score}/100`}`, `Checks passed: ${selected.passedChecks ?? 0}`, `Checks tested: ${selected.testedChecks ?? 0}`, `Issues found: ${selected.failedChecks ?? selected.findings?.length ?? 0}`, `Device profile: ${pretty(selected.strategy)}`] },
         ...(selected.limitations ? [{ heading: "Scope and limitations", lines: [selected.limitations] }] : []),
@@ -656,7 +827,7 @@ function AccessibilityHistoryPanel() {
 
   function downloadSelectedAccessibilityReport(format) {
     if (!selected) return;
-    const report = { reportVersion: 1, generatedAt: new Date().toISOString(), audit: selected };
+    const report = { reportVersion: 1, generatedAt: new Date().toISOString(), copyright: copyrightMetadata(), audit: selected };
     let contents;
     let mime;
     let extension;
@@ -680,6 +851,7 @@ function AccessibilityHistoryPanel() {
       mime = "application/json;charset=utf-8";
       extension = "json";
     }
+    if (format === "markdown") contents += `\n\n---\n\n${copyrightNotice()}\n`;
     const host = domainOf(selected.finalUrl || selected.requestedUrl) || "page";
     const date = new Date(selected.createdAt || Date.now()).toISOString().slice(0, 10);
     const objectUrl = URL.createObjectURL(new Blob([contents], { type: mime }));
@@ -700,6 +872,7 @@ function AccessibilityHistoryPanel() {
           <button type="button" className="secondaryButton" onClick={loadHistory} disabled={busy}>{busy ? 'Refreshing…' : 'Refresh history'}</button>
         </div>
         {error && <p className="error" role="alert">{error}</p>}
+        {!busy && <AccessibilityComparePanel audits={audits}/>}
         {busy ? <p className="muted" role="status">Loading saved accessibility audits…</p> : audits.length === 0 ? <div className="emptyState"><b>No accessibility audits saved yet.</b><p>Run a page accessibility audit and it will appear here automatically.</p></div> : (
           <div className="tableWrap accessibilityHistoryTable">
             <table>
@@ -717,7 +890,7 @@ function AccessibilityHistoryPanel() {
         )}
       </section>
       {selected && <section className="card accessibilityHistoryReport">
-        <div className="rowBetween accessibilityHistoryReportHeader"><div><p className="eyebrow">SAVED REPORT</p><h2>Accessibility findings</h2><p className="muted">{selected.requestedUrl} · {new Date(selected.createdAt).toLocaleString()}</p></div><div className="accessibilityHistoryActions"><button type="button" className="secondaryButton" onClick={downloadSelectedAccessibilityPdf}>Export PDF</button><button type="button" className="secondaryButton" onClick={() => downloadSelectedAccessibilityReport("markdown")}>Download report</button><button type="button" className="secondaryButton" onClick={() => downloadSelectedAccessibilityReport("json")}>Export JSON</button><button type="button" className="secondaryButton" onClick={() => setSelected(null)}>Close report</button></div></div>
+        <div className="rowBetween accessibilityHistoryReportHeader"><div><p className="eyebrow">SAVED REPORT</p><h2>Accessibility findings</h2><p className="muted">{selected.requestedUrl} · {new Date(selected.createdAt).toLocaleString()}</p></div><div className="accessibilityHistoryActions"><button type="button" className="secondaryButton" onClick={downloadSelectedAccessibilityPdf}>Export PDF</button><button type="button" className="secondaryButton" onClick={() => downloadSelectedAccessibilityReport("markdown")}>Download report</button><button type="button" className="secondaryButton" onClick={() => downloadSelectedAccessibilityReport("json")}>Export JSON</button><ShareReportButton report={{...selected,type:"accessibility"}}/><button type="button" className="secondaryButton" onClick={() => setSelected(null)}>Close report</button></div></div>
         <div className="grid">
           <Metric label="Accessibility score" value={selected.score == null ? 'Not scored' : `${selected.score}/100`} detail={selected.engine} />
           <Metric label="Checks passed" value={selected.passedChecks ?? 0} detail={`${selected.testedChecks ?? 0} checks tested`} />
@@ -767,6 +940,7 @@ export default function Home() {
   const [issueQuery, setIssueQuery] = useState("");
   const [issueStatus, setIssueStatus] = useState("all");
   const [issueSeverity, setIssueSeverity] = useState("all");
+  const [sharedReport, setSharedReport] = useState(null);
   const pollTimerRef = useRef(null);
   const pollFailuresRef = useRef(0);
   async function historyLoad() {
@@ -825,6 +999,7 @@ export default function Home() {
     const report = {
       reportVersion: 1,
       generatedAt: new Date().toISOString(),
+      copyright: copyrightMetadata(),
       audit,
       issues,
       pages,
@@ -841,6 +1016,7 @@ export default function Home() {
     } else {
       contents = JSON.stringify(report, null, 2); mime = "application/json;charset=utf-8"; extension = "json";
     }
+    if (format === "markdown") contents += `\n\n---\n\n${copyrightNotice()}\n`;
     const filenameHost = domainOf(audit.websiteUrl).replace(/[^a-z0-9.-]/g, "-") || "website";
     const filenameDate = new Date(audit.completedAt || audit.startedAt).toISOString().slice(0, 10);
     const objectUrl = URL.createObjectURL(new Blob([contents], { type: mime }));
@@ -855,7 +1031,7 @@ export default function Home() {
     const categoryScores = Object.entries(audit.categoryScores || {}).map(([name, score]) => `${pretty(name)}: ${fmt(score)}`);
     const checkSections = checks.map((check) => ({
       heading: `${check.name || check.id || "AI visibility check"} - ${check.tested ? (check.passed ? "Pass" : "Needs attention") : "Not tested"}`,
-      lines: [check.description, check.recommendation, check.evidence ? `Evidence: ${JSON.stringify(check.evidence)}` : ""].filter(Boolean),
+      lines: [check.description, check.recommendation, ...formatPdfEvidence(check.evidence)].filter(Boolean),
     }));
     const issueSections = issues.map((item) => ({
       heading: item.title || "Audit finding",
@@ -863,7 +1039,7 @@ export default function Home() {
         `Severity: ${pretty(item.severity)} | Status: ${pretty(item.status || "open")} | Category: ${pretty(item.category)}`,
         item.description ? `Finding: ${item.description}` : "",
         item.recommendation ? `Recommended fix: ${item.recommendation}` : "",
-        item.evidence ? `Evidence: ${JSON.stringify(item.evidence)}` : "",
+        ...formatPdfEvidence(item.evidence),
       ].filter(Boolean),
     }));
     const host = domainOf(audit.websiteUrl) || "website";
@@ -872,6 +1048,9 @@ export default function Home() {
       title: "AI Visibility & SEO Audit",
       subtitle: `${audit.websiteUrl} | ${new Date(audit.completedAt || audit.startedAt || Date.now()).toLocaleString()} | Status: ${pretty(audit.status)}`,
       filename: `${host}-ai-visibility-audit-${date}.pdf`,
+      clientDetails: [["Client", visitorName || "Website owner"], ["Website", audit.websiteUrl], ["Domain", host], ["Audit reference", audit.id || audit._id || "Not available"], ["Audit date", new Date(audit.completedAt || audit.startedAt || Date.now()).toLocaleString()], ["Audit status", pretty(audit.status)], ["Pages fetched", audit.summary?.crawl?.coverage?.pagesFetched ?? pages.length], ["Pages attempted", audit.summary?.crawl?.coverage?.attempted ?? "Not available"]],
+      scoreValue: audit.summary?.aiVisibilityScore,
+      scoreLabel: "AI visibility",
       sections: [
         { heading: "Summary", lines: [`AI visibility score: ${fmt(audit.summary?.aiVisibilityScore)}`, `AI check coverage: ${audit.summary?.aiVisibility?.testedChecks ?? 0}/${audit.summary?.aiVisibility?.totalChecks ?? 0} (${audit.summary?.aiVisibility?.coveragePercent ?? 0}%)`, `Overall score: ${fmt(audit.overallScore)}`, `Pages crawled: ${pages.length}`, `Recommendations: ${issues.length}`] },
         { heading: "Category scores", lines: categoryScores.length ? categoryScores : ["No category scores were recorded."] },
@@ -911,6 +1090,8 @@ export default function Home() {
       setComparison({ older, newer, olderIssues, newerIssues,
         added: newerIssues.filter((i) => !oldKeys.has(key(i))),
         resolved: olderIssues.filter((i) => !newKeys.has(key(i))),
+        verifiedFixed: olderIssues.filter((i) => i.status === "fixed" && !newKeys.has(key(i))),
+        stillDetectedFixed: olderIssues.filter((i) => i.status === "fixed" && newKeys.has(key(i))),
       });
     } catch (e) { setError(e.message); setComparison(null); }
     finally { setCompareBusy(false); }
@@ -971,6 +1152,17 @@ export default function Home() {
     try { setVisitorName(window.localStorage.getItem(visitorNameStorageKey) || ""); } catch { /* local storage may be disabled */ }
   }, []);
   useEffect(() => {
+    const match = window.location.hash.match(/^#client-report=([A-Za-z0-9_-]+)$/);
+    if (!match) return;
+    try {
+      const token = match[1].replaceAll("-", "+").replaceAll("_", "/");
+      const binary = atob(token.padEnd(Math.ceil(token.length / 4) * 4, "="));
+      const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+      const report = JSON.parse(new TextDecoder().decode(bytes));
+      if (report.version === 1 && ["ai", "accessibility"].includes(report.type)) setSharedReport(report);
+    } catch { window.history.replaceState(null, "", window.location.pathname + window.location.search); }
+  }, []);
+  useEffect(() => {
     if (!trendSite && history.length) setTrendSite(domainOf(history.find((a) => a.status === "completed")?.websiteUrl));
   }, [history, trendSite]);
   useEffect(() => {
@@ -992,12 +1184,22 @@ export default function Home() {
     const matchesText = !issueQuery || `${i.title} ${i.description} ${i.category}`.toLowerCase().includes(issueQuery.toLowerCase());
     return matchesCategory && matchesText && (issueSeverity === "all" || i.severity === issueSeverity) && (issueStatus === "all" || (i.status || "open") === issueStatus);
   });
+  const priorityIssues = issues.filter((issue) => (issue.status || "open") === "open").slice().sort((a, b) => {
+    const severity = { critical: 4, high: 3, medium: 2, low: 1 };
+    return (severity[b.severity] || 0) - (severity[a.severity] || 0) || (b.scoreImpact || 0) - (a.scoreImpact || 0);
+  }).slice(0, 3);
+  const pageIssueRows = pages.map((page) => {
+    const normalizedPage = (() => { try { const u = new URL(page.url); u.hash = ""; return u.href.replace(/\/$/, ""); } catch { return page.url; } })();
+    const matching = issues.filter((issue) => (issue.affectedUrls || []).some((url) => { try { const u = new URL(url); u.hash = ""; return u.href.replace(/\/$/, "") === normalizedPage; } catch { return url === page.url; } }));
+    return { page, issues: matching };
+  });
   const historySites = [...new Map(history.map((a) => [domainOf(a.websiteUrl), a.websiteUrl])).entries()].filter(([host]) => host);
   const historyFiltered = history.filter((a) => (historySite === "all" || domainOf(a.websiteUrl) === historySite) && (historyStatus === "all" || a.status === historyStatus) && (!historyQuery || a.websiteUrl.toLowerCase().includes(historyQuery.toLowerCase())));
   const trendAudits = history.filter((a) => a.status === "completed" && domainOf(a.websiteUrl) === trendSite).slice().reverse().slice(-12);
   const completedHistory = history.filter((a) => a.status === "completed");
   const compareOlder = history.find((a) => a.id === compareIds.older);
   const compareOptions = completedHistory.filter((a) => a.id !== compareIds.older && (!compareOlder || domainOf(a.websiteUrl) === domainOf(compareOlder.websiteUrl)));
+  if (sharedReport) return <ClientReportView report={sharedReport}/>;
   return (
     <main>
       <header className="hero">
@@ -1129,11 +1331,13 @@ export default function Home() {
                   detail="Prioritized improvement actions"
                 />
               </div>
-              {audit.status === "completed" && <section className="auditComplete"><span className="completeMark">✓</span><div><b>Audit complete</b><p>{audit.websiteUrl} · {new Date(audit.completedAt || audit.startedAt).toLocaleString()}</p></div><div className="auditActions"><button className="secondaryButton" onClick={downloadAiAuditPdf}>Export PDF</button><button className="secondaryButton" onClick={() => downloadAuditReport("markdown")}>Download report</button><button className="secondaryButton" onClick={() => downloadAuditReport("json")}>Export JSON</button><button className="secondaryButton" onClick={() => setAiSection("history")}>View history</button></div></section>}
+              {audit.status === "completed" && <section className="auditComplete"><span className="completeMark">✓</span><div><b>Audit complete</b><p>{audit.websiteUrl} · {new Date(audit.completedAt || audit.startedAt).toLocaleString()}</p></div><div className="auditActions"><button className="secondaryButton" onClick={downloadAiAuditPdf}>Export PDF</button><button className="secondaryButton" onClick={() => downloadAuditReport("markdown")}>Download report</button><button className="secondaryButton" onClick={() => downloadAuditReport("json")}>Export JSON</button><ShareReportButton report={{...audit,type:"ai",aiVisibilityScore:audit.summary?.aiVisibilityScore,issues,pages}}/><button className="secondaryButton" onClick={() => setAiSection("history")}>View history</button></div></section>}
               {issues.length > 0 && <section className="card issueToolbar">
                 <div className="sectionHeading"><div><p className="eyebrow">FINDINGS WORKSPACE</p><h2>Track audit findings</h2><p className="muted">Search findings, filter by severity or status, and update each item as you work.</p></div><div className="issueStatusCounts">{["open","fixed","ignored"].map((s) => <span key={s} className={`issueCount ${s}`}><b>{issueCounts[s]}</b> {pretty(s)}</span>)}</div></div>
                 <div className="issueFilters"><input type="search" value={issueQuery} onChange={(e) => setIssueQuery(e.target.value)} placeholder="Search findings or categories" aria-label="Search findings"/><select value={issueSeverity} onChange={(e) => setIssueSeverity(e.target.value)} aria-label="Filter findings by severity"><option value="all">All severities</option>{["critical","high","medium","low"].map((s) => <option key={s} value={s}>{pretty(s)}</option>)}</select><select value={issueStatus} onChange={(e) => setIssueStatus(e.target.value)} aria-label="Filter findings by status"><option value="all">All statuses</option>{["open","fixed","ignored"].map((s) => <option key={s} value={s}>{pretty(s)}</option>)}</select><button className="secondaryButton" onClick={() => {setIssueQuery("");setIssueSeverity("all");setIssueStatus("all");}}>Clear filters</button></div>
               </section>}
+              {audit.status === "completed" && issues.length > 0 && <section className="card startHerePanel"><div><p className="eyebrow">A SIMPLE PLACE TO START</p><h2>Your highest-priority fixes</h2><p className="muted">Start with serious issues that affect important pages, then re-run the audit to check what changed.</p></div>{priorityIssues.length ? <ol>{priorityIssues.map((issue,index)=><li key={issue._id || issue.title}><span className={`severity ${issue.severity}`}>{pretty(issue.severity)}</span><div><b>{issue.title}</b><small>{pretty(issue.category)} · {pretty(issue.effort)} effort{issue.scoreImpact ? ` · up to ${issue.scoreImpact} heuristic points` : ""}</small></div></li>)}</ol> : <p className="emptyState">No open fixes right now. Check the filters for fixed or ignored findings.</p>}<button type="button" className="secondaryButton" onClick={()=>document.getElementById("ai-priority-plan")?.scrollIntoView({behavior:"smooth",block:"start"})}>Review fix details</button></section>}
+              {audit.status === "completed" && pages.length > 0 && <section className="card pageIssueSection"><details><summary>Page-by-page audit findings <span className="countBadge">{pages.length} pages</span></summary><p className="muted">Findings are matched to pages when the audit identified affected URLs. Site-wide findings may not be listed against an individual page.</p><div className="tableWrap"><table><thead><tr><th>Page</th><th>HTTP</th><th>Content</th><th>Issues</th><th>Next step</th></tr></thead><tbody>{pageIssueRows.map(({page,issues:pageFindings},index)=><tr key={page._id || page.url || index}><td><a href={page.url} target="_blank" rel="noreferrer">{page.title || page.url}</a><small>{page.url}</small></td><td>{page.statusCode ?? page.fetchStatus ?? "—"}</td><td>{page.wordCount == null ? "—" : `${page.wordCount} words`}</td><td>{pageFindings.length ? <>{pageFindings.length} issue{pageFindings.length===1?"":"s"}<small>{pageFindings.map((item)=>item.title).join(" · ")}</small></> : <span className="status good">No linked findings</span>}</td><td>{pageFindings[0]?.recommendation || (pageFindings.length ? "Review findings" : "No page-specific fix listed")}</td></tr>)}</tbody></table></div></details></section>}
               {["queued", "running"].includes(audit.status) && (
                 <section className="card liveProgress" aria-live="polite">
                   <div className="rowBetween">
@@ -1206,7 +1410,7 @@ export default function Home() {
               <RenderingDiffPanel data={audit.summary?.renderingDiff} />
               <PageSpeedPanel data={audit.summary?.pagespeed} />
               <TechnicalSeoPanel data={audit.summary?.technicalSeo} />
-              <section className="card">
+              <section className="card" id="ai-priority-plan">
                 <h2>Priority AI visibility improvement plan</h2>
                 {visibleIssues("ai").length === 0 ? (
                   <p>
@@ -1355,9 +1559,11 @@ export default function Home() {
           </div>
           {comparison && <section className="comparisonPanel">
             <div className="rowBetween"><div><h3>Change summary</h3><p className="muted">{comparison.older.websiteUrl} · {new Date(comparison.older.startedAt).toLocaleDateString()} → {new Date(comparison.newer.startedAt).toLocaleDateString()}</p></div><button className="secondaryButton" onClick={() => setComparison(null)}>Clear comparison</button></div>
-            <div className="comparisonStats"><div><small>Overall score</small><b>{fmt(comparison.older.overallScore)} → {fmt(comparison.newer.overallScore)} <span className="delta">{comparison.older.overallScore != null && comparison.newer.overallScore != null ? `${comparison.newer.overallScore - comparison.older.overallScore > 0 ? "+" : ""}${comparison.newer.overallScore - comparison.older.overallScore}` : "—"}</span></b></div><div><small>AI visibility</small><b>{fmt(comparison.older.aiVisibilityScore)} → {fmt(comparison.newer.aiVisibilityScore)} <span className="delta">{comparison.older.aiVisibilityScore != null && comparison.newer.aiVisibilityScore != null ? `${comparison.newer.aiVisibilityScore - comparison.older.aiVisibilityScore > 0 ? "+" : ""}${comparison.newer.aiVisibilityScore - comparison.older.aiVisibilityScore}` : "—"}</span></b></div><div><small>Issues added</small><b>{comparison.added.length}</b></div><div><small>Issues resolved</small><b>{comparison.resolved.length}</b></div></div>
+            <div className="comparisonStats"><div><small>Overall score</small><b>{fmt(comparison.older.overallScore)} → {fmt(comparison.newer.overallScore)} <span className="delta">{comparison.older.overallScore != null && comparison.newer.overallScore != null ? `${comparison.newer.overallScore - comparison.older.overallScore > 0 ? "+" : ""}${comparison.newer.overallScore - comparison.older.overallScore}` : "—"}</span></b></div><div><small>AI visibility</small><b>{fmt(comparison.older.aiVisibilityScore)} → {fmt(comparison.newer.aiVisibilityScore)} <span className="delta">{comparison.older.aiVisibilityScore != null && comparison.newer.aiVisibilityScore != null ? `${comparison.newer.aiVisibilityScore - comparison.older.aiVisibilityScore > 0 ? "+" : ""}${comparison.newer.aiVisibilityScore - comparison.older.aiVisibilityScore}` : "—"}</span></b></div><div><small>Pages crawled</small><b>{comparison.older.summary?.crawl?.coverage?.pagesFetched ?? "—"} → {comparison.newer.summary?.crawl?.coverage?.pagesFetched ?? "—"}</b></div><div><small>Issues added</small><b>{comparison.added.length}</b></div><div><small>No longer detected</small><b>{comparison.resolved.length}</b></div></div>
             <div className="tableWrap"><table><thead><tr><th>Score category</th><th>Earlier</th><th>Later</th><th>Change</th></tr></thead><tbody>{[...new Set([...Object.keys(comparison.older.categoryScores || {}), ...Object.keys(comparison.newer.categoryScores || {})])].map((c) => { const before = comparison.older.categoryScores?.[c], after = comparison.newer.categoryScores?.[c]; return <tr key={c}><td>{pretty(c)}</td><td>{fmt(before)}</td><td>{fmt(after)}</td><td>{before != null && after != null ? `${after - before > 0 ? "+" : ""}${after - before}` : "—"}</td></tr>; })}</tbody></table></div>
-            <div className="comparisonIssues"><div><b>New issues ({comparison.added.length})</b>{comparison.added.length ? <ul>{comparison.added.map((i) => <li key={i._id}>{i.title} <span className={`severity ${i.severity}`}>{i.severity}</span></li>)}</ul> : <p className="muted">No new issues found.</p>}</div><div><b>Resolved since earlier audit ({comparison.resolved.length})</b>{comparison.resolved.length ? <ul>{comparison.resolved.map((i) => <li key={i._id}>{i.title}</li>)}</ul> : <p className="muted">No previously found issues disappeared.</p>}</div></div>
+            <div className="comparisonIssues"><div><b>New issues ({comparison.added.length})</b>{comparison.added.length ? <ul>{comparison.added.map((i) => <li key={i._id}>{i.title} <span className={`severity ${i.severity}`}>{i.severity}</span></li>)}</ul> : <p className="muted">No new issues found.</p>}</div><div><b>No longer detected ({comparison.resolved.length})</b>{comparison.resolved.length ? <ul>{comparison.resolved.map((i) => <li key={i._id}>{i.title}</li>)}</ul> : <p className="muted">No earlier issues were absent from the later scan.</p>}</div></div>
+            {(comparison.verifiedFixed.length > 0 || comparison.stillDetectedFixed.length > 0) && <div className="verificationSummary"><b>Follow-up on items marked fixed in the earlier audit</b><p>{comparison.verifiedFixed.length} were not detected in this scan · {comparison.stillDetectedFixed.length} are still detected and may need another review.</p><small>“Not detected” is scan evidence, not proof of a complete fix. Confirm important changes manually.</small></div>}
+            <p className="generatorNote">Scan results can vary with crawl coverage and website changes. “No longer detected” means the later audit did not report that finding.</p>
           </section>}
           {history.length === 0 ? (
             <div className="historyEmpty"><h3>Your audit history will appear here</h3><p>Run an audit to start tracking your website’s scores and findings over time.</p><button onClick={() => setAiSection("audit")}>Run an audit</button></div>
