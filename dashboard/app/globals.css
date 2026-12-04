@@ -319,3 +319,5 @@ body>.siteFooter{flex:0 0 auto;margin-top:auto}
 .clientReportLimitations b{display:block;margin-bottom:5px;color:#42584a}.clientReportLimitations p{margin:3px 0;color:#65746a;font-size:10px;line-height:1.55}
 @media(max-width:760px){.clientReportGuide{grid-template-columns:1fr}.clientReportSectionHeading{align-items:flex-start}}
 @media(max-width:520px){.clientReportGuide{padding:15px!important}.clientReportGuide li{grid-template-columns:24px minmax(0,1fr);padding:8px}.clientReportSectionHeading{flex-direction:column}.clientReportSectionHeading>span{align-self:flex-start}}
+@media(max-width:980px){.siteFooterInner{align-items:flex-start;flex-direction:column;gap:20px;padding:26px 0}.siteFooterLinks{width:100%}.siteFooterLinks a{flex:1;min-width:0}}
+.siteFooterIcon svg{display:block;width:17px;height:17px}
