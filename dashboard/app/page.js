@@ -33,6 +33,42 @@ function formatPdfEvidence(value) {
     return `${label}: ${String(item)}`;
   });
 }
+function formatPageSpeedPdfSections(pageSpeed) {
+  if (!pageSpeed || !Object.values(pageSpeed).some(Boolean)) return [{ heading: "PageSpeed Insights", lines: ["No PageSpeed results were saved for this audit."] }];
+  const labels = { performance: "Performance", accessibility: "Accessibility", "best-practices": "Best Practices", seo: "SEO" };
+  const sections = [{ heading: "PageSpeed Insights", lines: ["Google Lighthouse provides simulated lab tests for mobile and desktop. Scores range from 0 to 100; real visitor results can vary by device and network."] }];
+  for (const device of ["mobile", "desktop"]) {
+    const result = pageSpeed[device];
+    const deviceLabel = device === "mobile" ? "Mobile" : "Desktop";
+    if (!result || result.status !== "tested") {
+      sections.push({ heading: `${deviceLabel} PageSpeed`, lines: [result?.reason || "No result was saved for this profile."] });
+      continue;
+    }
+    const scoreLines = Object.entries(labels).map(([key, label]) => `${label}: ${result.scores?.[key] == null ? "Not scored" : `${result.scores[key]}/100`}`);
+    const metaLines = [
+      `Page tested: ${result.finalUrl || result.requestedUrl || "Not available"}`,
+      `Tested: ${result.fetchTime ? new Date(result.fetchTime).toLocaleString() : "Date unavailable"}`,
+      `Lighthouse version: ${result.lighthouseVersion || "Not available"}`,
+      ...scoreLines,
+    ];
+    sections.push({ heading: `${deviceLabel} PageSpeed results`, lines: metaLines });
+    const metrics = Object.entries(result.metrics || {}).map(([id, metric]) => {
+      const title = metric.title || pretty(id).replace(/\b\w/g, (letter) => letter.toUpperCase());
+      const score = metric.score == null ? "Diagnostic" : `Score ${metric.score}/100`;
+      return `${title}: ${metric.displayValue || "Not available"} (${score})${metric.description ? ` - ${metric.description}` : ""}`;
+    });
+    sections.push({ heading: `${deviceLabel} performance measurements`, lines: metrics.length ? metrics : ["No performance measurements were returned."] });
+    const opportunities = (result.opportunities || []).map((item) => {
+      const savings = [item.savingsMs ? `${(item.savingsMs / 1000).toFixed(2)} seconds` : "", item.savingsBytes ? `${(item.savingsBytes / 1024).toFixed(1)} KB` : ""].filter(Boolean).join("; ");
+      const resources = (item.items || []).slice(0, 3).map((entry) => `${entry.url || entry.label || "Resource"}${entry.wastedBytes ? ` (${(entry.wastedBytes / 1024).toFixed(1)} KB potential savings)` : ""}`);
+      return [`${item.title || pretty(item.id)}${item.displayValue ? ` - ${item.displayValue}` : ""}`, item.description, savings ? `Estimated potential savings: ${savings}` : "", ...resources].filter(Boolean).join("\n");
+    });
+    sections.push({ heading: `${deviceLabel} opportunities to improve`, lines: opportunities.length ? opportunities : ["No improvement opportunities were returned."] });
+    const diagnostics = (result.diagnostics || []).map((item) => `${item.title || pretty(item.id)}${item.displayValue ? ` - ${item.displayValue}` : ""}${item.score == null ? "" : ` (Score ${item.score}/100)`}${item.description ? `\n${item.description}` : ""}`);
+    sections.push({ heading: `${deviceLabel} diagnostics`, lines: diagnostics.length ? diagnostics : ["No diagnostics were returned."] });
+  }
+  return sections;
+}
 function downloadPdfReport({ title, subtitle, sections, filename, clientDetails = [], scoreValue, scoreLabel = "Score" }) {
   const pdf = new jsPDF({ unit: "pt", format: "a4" });
   const margin = 46;
@@ -255,12 +291,8 @@ function compactReport(report) {
     limitations: report.limitations || "Automated audit findings are indicators for review and do not establish complete conformance or guarantee search or AI visibility.",
   };
 }
-function makeShareUrl(report) {
-  const bytes = new TextEncoder().encode(JSON.stringify(compactReport(report)));
-  let binary = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  const token = btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
-  return `${window.location.origin}${window.location.pathname}#client-report=${token}`;
+function makeShareUrl(token) {
+  return `${window.location.origin}${window.location.pathname}#client-report=s_${token}`;
 }
 function decodeShareToken(token) {
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
@@ -285,8 +317,8 @@ function ShareReportButton({ report }) {
   async function copyLink() {
     setError("");
     try {
-      const link = makeShareUrl(report);
-      if (link.length > 180000) throw new Error("This report is too large to share as a link. Download the report instead.");
+      const shared = await call("/api/public-reports", { method: "POST", body: JSON.stringify({ report: compactReport(report) }) });
+      const link = makeShareUrl(shared.token);
       await navigator.clipboard.writeText(link);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2500);
@@ -1004,6 +1036,7 @@ export default function Home() {
   const [issueStatus, setIssueStatus] = useState("all");
   const [issueSeverity, setIssueSeverity] = useState("all");
   const [sharedReport, setSharedReport] = useState(null);
+  const [sharedReportError, setSharedReportError] = useState("");
   const pollTimerRef = useRef(null);
   const pollFailuresRef = useRef(0);
   async function historyLoad() {
@@ -1117,6 +1150,7 @@ export default function Home() {
       sections: [
         { heading: "Summary", lines: [`AI visibility score: ${fmt(audit.summary?.aiVisibilityScore)}`, `AI check coverage: ${audit.summary?.aiVisibility?.testedChecks ?? 0}/${audit.summary?.aiVisibility?.totalChecks ?? 0} (${audit.summary?.aiVisibility?.coveragePercent ?? 0}%)`, `Overall score: ${fmt(audit.overallScore)}`, `Pages crawled: ${pages.length}`, `Recommendations: ${issues.length}`] },
         { heading: "Category scores", lines: categoryScores.length ? categoryScores : ["No category scores were recorded."] },
+        ...formatPageSpeedPdfSections(audit.summary?.pagespeed),
         { heading: "Technical SEO", lines: [
           `Links checked: ${technical?.links?.linksChecked ?? "Not tested"}`,
           `Broken links: ${technical?.links?.brokenLinks?.length ?? "Not tested"}`,
@@ -1217,10 +1251,20 @@ export default function Home() {
   useEffect(() => {
     const match = window.location.hash.match(/^#client-report=([A-Za-z0-9_-]+)$/);
     if (!match) return;
-    try {
-      const report = decodeShareToken(match[1]);
-      if (report.version === 1 && ["ai", "accessibility"].includes(report.type)) setSharedReport(report);
-    } catch { window.history.replaceState(null, "", window.location.pathname + window.location.search); }
+    let active = true;
+    const token = match[1];
+    if (token.startsWith("s_")) {
+      call(`/api/public-reports/${encodeURIComponent(token.slice(2))}`).then((result) => {
+        if (active && result.report?.version === 1 && ["ai", "accessibility"].includes(result.report.type)) setSharedReport(result.report);
+        else if (active) setSharedReportError("This shared audit report could not be opened.");
+      }).catch((error) => { if (active) setSharedReportError(error.message || "This shared audit report could not be opened."); });
+    } else {
+      try {
+        const report = decodeShareToken(token);
+        if (report.version === 1 && ["ai", "accessibility"].includes(report.type)) setSharedReport(report);
+      } catch { if (active) setSharedReportError("This shared audit report link is invalid."); }
+    }
+    return () => { active = false; };
   }, []);
   useEffect(() => {
     if (!trendSite && history.length) setTrendSite(domainOf(history.find((a) => a.status === "completed")?.websiteUrl));
@@ -1260,6 +1304,7 @@ export default function Home() {
   const compareOlder = history.find((a) => a.id === compareIds.older);
   const compareOptions = completedHistory.filter((a) => a.id !== compareIds.older && (!compareOlder || domainOf(a.websiteUrl) === domainOf(compareOlder.websiteUrl)));
   if (sharedReport) return <ClientReportView report={sharedReport}/>;
+  if (sharedReportError) return <main className="clientReportPage"><section className="card"><p className="eyebrow">SHARED CLIENT REPORT</p><h1>Report unavailable</h1><p className="muted">{sharedReportError}</p><a href={window.location.pathname}>Open audit tool</a></section></main>;
   return (
     <main>
       <header className="hero">

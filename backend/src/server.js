@@ -1,12 +1,20 @@
 import express from 'express';import cors from 'cors';import {z} from 'zod';import {connectDB} from './db.js';import {cfg} from './config.js';import { enqueueAudit, removeQueuedAuditJob } from './queue.js';
-import {Audit,Page,Issue,AccessibilityAudit} from './models.js';import {validateURL} from './services/security.js';
+import {Audit,Page,Issue,AccessibilityAudit,PublicReport} from './models.js';import {validateURL} from './services/security.js';
 import { auditPageAccessibility } from './services/accessibility.js';
 import { allDiagnostics } from './services/diagnostics.js';
 import os from 'node:os';
 import { timingSafeEqual } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { startAuditWorker } from './workers/auditWorkerRuntime.js';
-const app=express();app.use(cors({origin:cfg.origin}));app.use(express.json({limit:'32kb'}));
+const app=express();app.use(cors({origin:cfg.origin}));app.use(express.json({limit:'2mb'}));
 app.get('/api/health',(req,res)=>res.set({ 'Cache-Control':'no-store', 'X-Robots-Tag':'noindex, nofollow' }).json({status:'ok'}));
+app.get('/api/public-reports/:token', async (req, res) => {
+ const token = String(req.params.token || '');
+ if (!/^[A-Za-z0-9_-]{32}$/.test(token)) return res.status(404).set({ 'Cache-Control':'no-store', 'X-Robots-Tag':'noindex, nofollow, noarchive', 'Referrer-Policy':'no-referrer' }).json({ error: 'Shared report not found or expired.' });
+ const shared = await PublicReport.findOne({ token, expiresAt: { $gt: new Date() } }).select('report').lean();
+ if (!shared) return res.status(404).set({ 'Cache-Control':'no-store', 'X-Robots-Tag':'noindex, nofollow, noarchive', 'Referrer-Policy':'no-referrer' }).json({ error: 'Shared report not found or expired.' });
+ return res.set({ 'Cache-Control':'no-store', 'X-Robots-Tag':'noindex, nofollow, noarchive', 'Referrer-Policy':'no-referrer' }).json({ report: shared.report });
+});
 app.get('/api/private-health/:token',async(req,res)=>{
  const expected=cfg.privateHealthToken||'';
  const supplied=String(req.params.token||'');
@@ -22,6 +30,16 @@ app.get('/api/private-health/:token',async(req,res)=>{
  }
 });
 app.use('/api',(req,res,next)=>req.path==='/health'||req.header('x-api-token')===cfg.token?next():res.status(401).json({error:'Unauthorized'}));
+app.post('/api/public-reports', async (req, res) => {
+ const parsed = z.object({ report: z.record(z.unknown()) }).safeParse(req.body);
+ if (!parsed.success || parsed.data.report.version !== 1 || !['ai', 'accessibility'].includes(parsed.data.report.type)) return res.status(400).json({ error: 'A valid completed audit report is required.' });
+ const reportSize = Buffer.byteLength(JSON.stringify(parsed.data.report));
+ if (reportSize > 1_800_000) return res.status(413).json({ error: 'This report exceeds the secure sharing size limit. Export the PDF or JSON report instead.' });
+ const token = randomBytes(24).toString('base64url');
+ const expiresAt = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000);
+ const shared = await PublicReport.create({ token, report: parsed.data.report, expiresAt });
+ res.status(201).set({ 'Cache-Control':'no-store', 'X-Robots-Tag':'noindex, nofollow, noarchive' }).json({ token: shared.token, expiresAt: shared.expiresAt });
+});
 const requestOwner = (req) => {
  const value = String(req.header('x-audit-owner') || '');
  return /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value) ? value : null;
