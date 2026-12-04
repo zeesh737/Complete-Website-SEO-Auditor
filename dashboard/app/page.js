@@ -15,8 +15,10 @@ const fmt = (v) => (v == null ? "Not Tested" : `${v}/100`);
 const pretty = (v) => String(v ?? "—").replaceAll("_", " ");
 const domainOf = (value) => { try { return new URL(value).hostname.toLowerCase(); } catch { return ""; } };
 const copyrightHolder = "Zeeshan Khan";
+const portfolioUrl = "https://zeesh-portfolio.vercel.app/";
 const copyrightNotice = () => `Copyright (c) ${new Date().getFullYear()} ${copyrightHolder}. All rights reserved.`;
-const copyrightMetadata = () => ({ holder: copyrightHolder, year: new Date().getFullYear(), notice: copyrightNotice() });
+const exportFooterMarkdown = () => `---\n\n${copyrightNotice()}  \nPortfolio: ${portfolioUrl}`;
+const copyrightMetadata = () => ({ holder: copyrightHolder, year: new Date().getFullYear(), notice: copyrightNotice(), portfolioUrl });
 const severityWeight = { critical: 4, high: 3, medium: 2, low: 1 };
 function prioritizedFindings(findings = [], limit = Infinity) {
   return findings.slice().sort((a, b) => (severityWeight[b.severity] || 0) - (severityWeight[a.severity] || 0)).slice(0, limit);
@@ -234,6 +236,8 @@ function downloadPdfReport({ title, subtitle, sections, filename, clientDetails 
     pdf.setFontSize(8);
     pdf.setTextColor(111, 132, 117);
     pdf.text(copyrightNotice(), margin, pageHeight - 22);
+    pdf.text("zeesh-portfolio.vercel.app", right - 178, pageHeight - 22);
+    pdf.link(right - 178, pageHeight - 30, 144, 11, { url: portfolioUrl });
     pdf.text(`${page} / ${pages}`, right, pageHeight - 22, { align: "right" });
   }
   pdf.save(filename);
@@ -388,7 +392,7 @@ function ClientReportView({ report }) {
       {!accessibility && <ClientPageSpeedReport data={report.pageSpeed} />}
       <section className="card clientReportActions"><div className="clientReportSectionHeading"><div><p className="eyebrow">ACTION PLAN</p><h2>Recommended next steps</h2><p>Findings are ordered by severity. Start at the top, then verify your changes.</p></div><span>{report.findings?.length || 0} finding{report.findings?.length === 1 ? "" : "s"}</span></div>{findings.length ? findings.map((finding,i)=><article className="recommendation clientReportFinding" key={`${finding.title}-${i}`}><div className="rowBetween"><h3>{i+1}. {finding.title}</h3><span className={`severity ${finding.severity}`}>{pretty(finding.severity)}</span></div><p>{finding.description || "The audit identified an item to review."}</p><p className="clientReportSeverityMeaning">{severityMeaning(finding.severity)}</p><div className="clientReportFindingMeta"><span>Status: {pretty(finding.status || "open")}</span>{finding.effort && <span>Effort: {pretty(finding.effort)}</span>}{finding.impact && <span>Expected impact: {pretty(finding.impact)}</span>}{finding.wcag && <span>{finding.wcag}</span>}</div>{finding.recommendation && <p><b>Suggested change:</b> {finding.recommendation}</p>}{finding.implementationSteps?.length > 0 && <div><b>Steps to take</b><ol>{finding.implementationSteps.map((step,index)=><li key={index}>{step}</li>)}</ol></div>}{finding.code && <details className="clientReportCode"><summary>View example code{finding.language ? ` (${finding.language})` : ""}</summary><pre><code>{finding.code}</code></pre></details>}{finding.verification && <p><b>How to verify:</b> {finding.verification}</p>}</article>) : <div className="clientReportEmpty"><b>No automated findings were recorded.</b><p>Review the score context and audit scope below; a clean automated scan is not a guarantee that every issue was detected.</p></div>}{(report.findings?.length || 0) > findings.length && <p className="clientReportMoreFindings">Showing the {findings.length} highest-priority findings of {report.findings.length}. The downloadable report contains the full audit record.</p>}</section>
       {pageIssues.length > 0 && <section className="card"><div className="clientReportSectionHeading"><div><p className="eyebrow">CRAWL COVERAGE</p><h2>Pages reviewed</h2><p>Pages fetched by the website crawler and any findings associated with them.</p></div><span>{pageIssues.length} page{pageIssues.length === 1 ? "" : "s"}</span></div><div className="tableWrap"><table><thead><tr><th>Page</th><th>HTTP status</th><th>Words</th><th>Findings</th></tr></thead><tbody>{pageIssues.map((page,i)=><tr key={`${page.url}-${i}`}><td><a href={page.url} target="_blank" rel="noreferrer">{page.title || page.url}</a><small>{page.url}</small></td><td>{page.statusCode ?? "—"}</td><td>{page.wordCount ?? "—"}</td><td>{page.findings.length ? page.findings.map((f)=>f.title).join(" · ") : "No page-specific findings recorded"}</td></tr>)}</tbody></table></div></section>}
-      <section className="clientReportLimitations"><b>Scope and limitations</b><p>{report.limitations}</p><p>This report reflects the pages and checks available when the audit ran. Re-test after making changes; consider manual review for accessibility and real-user performance.</p></section><footer className="clientReportFooter">{copyrightNotice()}</footer>
+      <section className="clientReportLimitations"><b>Scope and limitations</b><p>{report.limitations}</p><p>This report reflects the pages and checks available when the audit ran. Re-test after making changes; consider manual review for accessibility and real-user performance.</p></section><footer className="clientReportFooter"><span>{copyrightNotice()}</span><a href={portfolioUrl} target="_blank" rel="noopener noreferrer">Portfolio · zeesh-portfolio.vercel.app ↗</a></footer>
     </main>
   );
 }
@@ -814,7 +818,7 @@ function AccessibilityAuditPanel({ onViewHistory }) {
       mime = "application/json;charset=utf-8";
       extension = "json";
     }
-    if (format === "markdown") contents += `\n\n---\n\n${copyrightNotice()}\n`;
+    if (format === "markdown") contents += `\n\n${exportFooterMarkdown()}\n`;
     const objectUrl = URL.createObjectURL(new Blob([contents], { type: mime }));
     const link = document.createElement("a");
     link.href = objectUrl;
@@ -1012,7 +1016,7 @@ function AccessibilityHistoryPanel() {
       mime = "application/json;charset=utf-8";
       extension = "json";
     }
-    if (format === "markdown") contents += `\n\n---\n\n${copyrightNotice()}\n`;
+    if (format === "markdown") contents += `\n\n${exportFooterMarkdown()}\n`;
     const host = domainOf(selected.finalUrl || selected.requestedUrl) || "page";
     const date = new Date(selected.createdAt || Date.now()).toISOString().slice(0, 10);
     const objectUrl = URL.createObjectURL(new Blob([contents], { type: mime }));
@@ -1181,7 +1185,7 @@ export default function Home() {
     } else {
       contents = JSON.stringify(report, null, 2); mime = "application/json;charset=utf-8"; extension = "json";
     }
-    if (format === "markdown") contents += `\n\n---\n\n${copyrightNotice()}\n`;
+    if (format === "markdown") contents += `\n\n${exportFooterMarkdown()}\n`;
     const filenameHost = domainOf(audit.websiteUrl).replace(/[^a-z0-9.-]/g, "-") || "website";
     const filenameDate = new Date(audit.completedAt || audit.startedAt).toISOString().slice(0, 10);
     const objectUrl = URL.createObjectURL(new Blob([contents], { type: mime }));
