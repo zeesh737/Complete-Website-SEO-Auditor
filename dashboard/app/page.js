@@ -247,12 +247,25 @@ function downloadPdfReport({ title, subtitle, sections, filename, clientDetails 
     paragraph(section.heading, { size: 10, indent: 10, color: [31, 74, 49], font: "bold", gap: 7 });
     for (const line of section.lines || []) paragraph(line, { indent: 8, gap: 4 });
     if (section.linkUrl && section.linkText) {
-      newPageIfNeeded(24);
+      newPageIfNeeded(38);
+      const buttonX = margin + 8;
+      const buttonY = y - 5;
+      const buttonWidth = 252;
+      const buttonHeight = 29;
+      const label = safe(section.linkText).toUpperCase();
+      pdf.setFillColor(235, 244, 255);
+      pdf.setDrawColor(98, 151, 227);
+      pdf.setLineWidth(1);
+      pdf.roundedRect(buttonX, buttonY, buttonWidth, buttonHeight, 5, 5, "FD");
       pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(10);
-      pdf.setTextColor(26, 103, 74);
-      pdf.textWithLink(safe(section.linkText), margin + 8, y, { url: section.linkUrl });
-      y += 18;
+      pdf.setFontSize(9);
+      pdf.setTextColor(20, 91, 180);
+      const labelX = buttonX + 12;
+      const labelY = buttonY + 18;
+      pdf.textWithLink(label, labelX, labelY, { url: section.linkUrl });
+      pdf.setDrawColor(20, 91, 180);
+      pdf.line(labelX, labelY + 2, labelX + pdf.getTextWidth(label), labelY + 2);
+      y += buttonHeight + 8;
     }
     if (section.imageData) {
       try {
@@ -926,7 +939,7 @@ function AccessibilityAuditPanel({ onViewHistory }) {
         { heading: "Accessibility findings", lines: findings.length ? [] : ["No automated findings were recorded."] },
         ...findings,
         ...(checks.length ? [{ heading: "Automated checks", lines: [] }, ...checks] : []),
-        { heading: "Complete online report", lines: [clientReportUrl ? "Open the complete interactive accessibility report:" : "A client report link could not be created. Use Copy client report link on the audit page."], linkUrl: clientReportUrl || null, linkText: clientReportUrl ? "Check out the complete client report" : null },
+        { heading: "Complete online report", lines: [clientReportUrl ? "Open the complete interactive accessibility report:" : "A client report link could not be created. Use Copy client report link on the audit page."], linkUrl: clientReportUrl || null, linkText: clientReportUrl ? "Open the complete report online" : null },
       ],
     });
   }
@@ -967,7 +980,7 @@ function AccessibilityAuditPanel({ onViewHistory }) {
       extension = "json";
     }
     if (format === "markdown") {
-      contents += clientReportUrl ? `\n\n## Complete online report\n\n[Check out the complete client report](${clientReportUrl})\n` : "\n\n## Complete online report\n\nA client report link could not be created during export. Use Copy client report link on the audit page.\n";
+      contents += clientReportUrl ? `\n\n## Complete online report\n\n**[Open the complete report online](${clientReportUrl})**\n` : "\n\n## Complete online report\n\nA client report link could not be created during export. Use Copy client report link on the audit page.\n";
       contents += `\n${exportFooterMarkdown()}\n`;
     }
     const objectUrl = URL.createObjectURL(new Blob([contents], { type: mime }));
@@ -1393,7 +1406,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
       contents = JSON.stringify(report, null, 2); mime = "application/json;charset=utf-8"; extension = "json";
     }
     if (format === "markdown") {
-      contents += clientReportUrl ? `\n\n## Complete online report\n\n[Check out the complete client report](${clientReportUrl})\n` : "\n\n## Complete online report\n\nA client report link could not be created during export. Use Copy client report link on the audit page.\n";
+      contents += clientReportUrl ? `\n\n## Complete online report\n\n**[Open the complete report online](${clientReportUrl})**\n` : "\n\n## Complete online report\n\nA client report link could not be created during export. Use Copy client report link on the audit page.\n";
       contents += `\n${exportFooterMarkdown()}\n`;
     }
     const filenameHost = domainOf(audit.websiteUrl).replace(/[^a-z0-9.-]/g, "-") || "website";
@@ -1456,7 +1469,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
           `Crawl limit reached: ${audit.summary?.crawl?.coverage?.capReached == null ? "Not available" : audit.summary.crawl.coverage.capReached ? "Yes" : "No"}`,
           "Scores are evidence-based heuristics. They do not predict AI citations or search rankings. The JSON export contains full per-page and technical evidence.",
         ] },
-        { heading: "Complete online report", lines: [clientReportUrl ? "Open the complete interactive client report:" : "A client report link could not be created. Use Copy client report link on the audit page."], linkUrl: clientReportUrl || null, linkText: clientReportUrl ? "Check out the complete client report" : null },
+        { heading: "Complete online report", lines: [clientReportUrl ? "Open the complete interactive client report:" : "A client report link could not be created. Use Copy client report link on the audit page."], linkUrl: clientReportUrl || null, linkText: clientReportUrl ? "Open the complete report online" : null },
       ],
     });
   }
