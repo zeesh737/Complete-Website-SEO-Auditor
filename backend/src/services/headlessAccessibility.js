@@ -4,6 +4,55 @@ import { wcagCriterionByCode } from './wcag.js';
 
 const focusableSelector = 'a[href],area[href],button,input:not([type="hidden"]),select,textarea,[tabindex]:not([tabindex="-1"])';
 
+export async function capturePagePreview(url, strategy = 'mobile') {
+  if (!cfg.accessibilityBrowserWsEndpoint) return null;
+  let browser;
+  let context;
+  try {
+    const safeUrl = (await validateURL(url)).url;
+    const { chromium } = await import('playwright-core');
+    browser = await chromium.connect(cfg.accessibilityBrowserWsEndpoint, { timeout: 20000 });
+    const mobile = strategy !== 'desktop';
+    context = await browser.newContext({
+      viewport: mobile ? { width: 390, height: 844 } : { width: 1365, height: 768 },
+      deviceScaleFactor: 1,
+      isMobile: mobile,
+      serviceWorkers: 'block',
+    });
+    let requestCount = 0;
+    await context.route('**/*', async (route) => {
+      const requestUrl = route.request().url();
+      requestCount += 1;
+      if (requestCount > 160) return route.abort();
+      if (/^(data|blob|about):/i.test(requestUrl)) return route.continue();
+      try {
+        const parsed = new URL(requestUrl);
+        if (!['http:', 'https:'].includes(parsed.protocol)) return route.abort();
+        await validateURL(requestUrl);
+        return route.continue();
+      } catch {
+        return route.abort();
+      }
+    });
+    if (typeof context.routeWebSocket === 'function') {
+      await context.routeWebSocket('**/*', (socket) => socket.close({ code: 1008, reason: 'WebSocket blocked by audit safety policy' }));
+    }
+    const page = await context.newPage();
+    page.setDefaultTimeout(10000);
+    const response = await page.goto(safeUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    if (!response || response.status() >= 500) return null;
+    await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => {});
+    let image = await page.screenshot({ type: 'jpeg', quality: 55, fullPage: false, animations: 'disabled', timeout: 8000 });
+    if (image.length > 1_400_000) image = await page.screenshot({ type: 'jpeg', quality: 35, fullPage: false, animations: 'disabled', timeout: 8000 });
+    return image.length <= 1_500_000 ? `data:image/jpeg;base64,${image.toString('base64')}` : null;
+  } catch {
+    return null;
+  } finally {
+    await context?.close().catch(() => {});
+    await browser?.close().catch(() => {});
+  }
+}
+
 function criterionFromTags(tags = []) {
   for (const tag of tags) {
     const match = String(tag).match(/^wcag(\d)(\d)(\d)$/i);
