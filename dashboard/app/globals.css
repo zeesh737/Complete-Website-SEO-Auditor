@@ -192,7 +192,7 @@ form{align-items:center;gap:9px}form input{min-width:240px}.secondaryButton,.dev
 /* Lighthouse-inspired PageSpeed report: compact, evidence-led and readable at every width. */
 .lighthouseReport{padding:0!important;border-color:#d9dee5!important;border-radius:10px!important;box-shadow:0 1px 3px #1018280a!important;overflow:hidden;color:#202124}
 .psiBrand{height:52px;display:flex;align-items:center;gap:8px;padding:0 22px;border-bottom:1px solid #e5e7eb;color:#5f6368;font-size:16px;font-weight:550;letter-spacing:-.2px}
-.psiBrandMark{color:#4285f4;font-size:20px;line-height:1;text-shadow:2px 1px #34a853,-1px -1px #fbbc04}
+.psiBrandMark{display:block;width:22px;height:22px;object-fit:contain;flex:0 0 22px}
 .psiBrand>a{margin-left:auto;color:#1a73e8;text-decoration:none;font-size:12px;font-weight:600}
 .psiReportHead{width:min(100%,1360px);max-width:1360px;margin:0 auto;padding:24px 24px 14px;display:flex;align-items:flex-end;justify-content:space-between;gap:18px}
 .psiReportHead .eyebrow{margin:0 0 7px;color:#5f6368;font-size:10px;letter-spacing:1.15px}
@@ -206,7 +206,7 @@ form{align-items:center;gap:9px}form input{min-width:240px}.secondaryButton,.dev
 .psiSectionTitle{display:flex;align-items:center;gap:12px;margin:14px 0 12px;min-width:0}
 .psiSectionTitle h3{margin:0 0 4px;font-size:15px;font-weight:600;color:#3c4043;letter-spacing:0}
 .psiSectionTitle p{margin:0;color:#70757a;font-size:11px}
-.psiSectionIcon{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:#e8f0fe;color:#4285f4;flex:0 0 auto;font-size:16px}
+.psiSectionIcon{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:#e8f0fe;color:#4285f4;flex:0 0 auto;font-size:16px}.psiLabTitle .psiSectionIcon{width:24px;height:24px;flex:0 0 24px;border-radius:0;background:transparent}.psiSectionIcon img{display:block;width:24px;height:24px;object-fit:contain}
 .psiFieldCard,.psiLabReport{border:1px solid #dadce0;border-radius:7px;background:#fff}
 .psiFieldAssessment{min-height:75px;padding:14px;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;text-align:center;border-bottom:1px solid #e5e7eb}
 .psiFieldAssessment b{font-size:13px;font-weight:600;color:#3c4043}.psiFieldAssessment b span{font-weight:700}.psiFieldAssessment small{width:100%;color:#70757a;font-size:10px}
