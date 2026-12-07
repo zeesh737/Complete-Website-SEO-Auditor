@@ -362,12 +362,12 @@ export function evaluateAIVisibility({
   );
 
   const renderingTested = renderingDiff?.status === "tested";
-  addCheck(
+  if (renderingTested) addCheck(
     "Important page content is available in raw HTML",
-    !renderingDiff?.heavilyClientRendered,
-    renderingTested,
+    !renderingDiff.heavilyClientRendered,
+    true,
     2,
-    renderingDiff || { status: "not_tested" },
+    renderingDiff,
   );
   if (renderingTested && renderingDiff.heavilyClientRendered) {
     recommendations.push(issue(

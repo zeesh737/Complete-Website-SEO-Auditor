@@ -1,6 +1,8 @@
 import express from 'express';import cors from 'cors';import {z} from 'zod';import {connectDB} from './db.js';import {cfg} from './config.js';import { enqueueAudit, removeQueuedAuditJob } from './queue.js';
 import {Audit,Page,Issue,AccessibilityAudit,PublicReport} from './models.js';import {validateURL} from './services/security.js';
 import { auditPageAccessibility } from './services/accessibility.js';
+import { pageSpeedPreview } from './services/external.js';
+import { capturePagePreview } from './services/headlessAccessibility.js';
 import { allDiagnostics } from './services/diagnostics.js';
 import os from 'node:os';
 import { timingSafeEqual } from 'node:crypto';
@@ -30,6 +32,22 @@ app.get('/api/private-health/:token',async(req,res)=>{
  }
 });
 app.use('/api',(req,res,next)=>req.path==='/health'||req.header('x-api-token')===cfg.token?next():res.status(401).json({error:'Unauthorized'}));
+const pageSpeedPreviewCache = new Map();
+app.post('/api/pagespeed-preview', async (req, res) => {
+ try {
+  const url = String(req.body?.url || '');
+  const strategy = req.body?.strategy === 'desktop' ? 'desktop' : 'mobile';
+  const cacheKey = `${strategy}:${url}`;
+  const cached = pageSpeedPreviewCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) return res.json({ previewImage: cached.previewImage });
+  const renderedPreview = await capturePagePreview(url, strategy);
+  const result = renderedPreview ? { previewImage: renderedPreview } : await pageSpeedPreview(url, strategy);
+  if (result.previewImage) pageSpeedPreviewCache.set(cacheKey, { previewImage: result.previewImage, expiresAt: Date.now() + 6 * 60 * 60 * 1000 });
+  return res.set('Cache-Control', 'no-store').json(result);
+ } catch (error) {
+  return res.status(400).json({ error: error.response?.data?.error?.message || error.message || 'Could not create a page preview.' });
+ }
+});
 app.post('/api/public-reports', async (req, res) => {
  const parsed = z.object({ report: z.record(z.unknown()) }).safeParse(req.body);
  if (!parsed.success || parsed.data.report.version !== 1 || !['ai', 'accessibility'].includes(parsed.data.report.type)) return res.status(400).json({ error: 'A valid completed audit report is required.' });

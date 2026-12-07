@@ -1,5 +1,16 @@
 import axios from "axios";
 import { cfg } from "../config.js";
+import { validateURL } from "./security.js";
+
+export async function pageSpeedPreview(url, strategy = "mobile") {
+  if (!cfg.psi) return { previewImage: null };
+  const safeUrl = (await validateURL(url)).url;
+  const params = new URLSearchParams({ url: safeUrl, strategy: strategy === "desktop" ? "desktop" : "mobile", key: cfg.psi });
+  params.append("category", "performance");
+  const response = await axios.get("https://www.googleapis.com/pagespeedonline/v5/runPagespeed", { timeout: 90000, params });
+  const image = response.data?.lighthouseResult?.audits?.["final-screenshot"]?.details?.data;
+  return { previewImage: typeof image === "string" && image.startsWith("data:image/") && image.length <= 1_500_000 ? image : null };
+}
 
 export async function pageSpeed(url, strategy) {
   if (!cfg.psi) {
@@ -35,6 +46,22 @@ export async function pageSpeed(url, strategy) {
       return [key, category?.score == null ? null : Math.round(category.score * 100)];
     }));
     const audits = lighthouse.audits || {};
+    const summarizeExperience = (experience) => {
+      if (!experience?.metrics) return null;
+      return {
+        id: experience.id || null,
+        overallCategory: experience.overall_category || null,
+        metrics: Object.fromEntries(Object.entries(experience.metrics).map(([id, metric]) => [id, {
+          percentile: metric.percentile ?? null,
+          category: metric.category || null,
+          distributions: (metric.distributions || []).map((range) => ({
+            min: range.min ?? null,
+            max: range.max ?? null,
+            proportion: range.proportion ?? null,
+          })),
+        }])),
+      };
+    };
     const categoryDetails = Object.fromEntries(
       Object.entries(cats).map(([key, value]) => [
         key,
@@ -132,6 +159,15 @@ export async function pageSpeed(url, strategy) {
       lighthouseVersion: lighthouse.lighthouseVersion || null,
       userAgent: lighthouse.userAgent || null,
       scores: normalizedScores,
+      // Keep only a small Lighthouse-rendered page thumbnail; omit large data URIs
+      // so stored audits and API responses remain bounded.
+      previewImage: typeof audits["final-screenshot"]?.details?.data === "string" && audits["final-screenshot"].details.data.length <= 500_000
+        ? audits["final-screenshot"].details.data
+        : null,
+      fieldExperience: {
+        url: summarizeExperience(r.data.loadingExperience),
+        origin: summarizeExperience(r.data.originLoadingExperience),
+      },
       categories: categoryDetails,
       metrics,
       opportunities,
