@@ -11,4 +11,4 @@ export async function validateURL(raw){
  if(!ips.length||ips.some(x=>!publicIP(x.address)))throw Error('Hostname resolves to non-public IP')}
  u.hostname=host;u.hash='';return {url:u.toString(),host};
 }
-export const sameHost=(url,host)=>{try{return new URL(url).hostname.toLowerCase()===host}catch{return false}};
+export const sameHost=(url,host)=>{try{return new URL(url).hostname.toLowerCase().replace(/^www\./,'')===String(host||'').toLowerCase().replace(/^www\./,'')}catch{return false}};

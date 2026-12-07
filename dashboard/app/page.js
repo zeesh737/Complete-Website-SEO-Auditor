@@ -537,6 +537,7 @@ function PageSpeedPanel({ data }) {
               </div>;
             })}
           </div>
+          <p className="psiScoreLegend">Score colors: <b className="scoreLegendGood">Good 90–100</b> · <b className="scoreLegendWarn">Needs improvement 50–89</b> · <b className="scoreLegendBad">Poor 0–49</b>. Low scores are shown in red to make them easy to spot.</p>
           <div className="psiSubheading"><div><h3>Performance metrics</h3><p className="muted">Google Lighthouse measurements for this device profile.</p></div></div>
           <div className="psiMetricGrid">
             {Object.entries(result.metrics || {}).map(([id, metric]) => (
@@ -576,10 +577,29 @@ function PageSpeedPanel({ data }) {
   );
 }
 
-function TechnicalSeoPanel({ data }) {
+function TechnicalSeoPanel({ data, crawledPages = [] }) {
   const [selectedPreview, setSelectedPreview] = useState(0);
-  if (!data) return null;
-  const pages = data.social?.pages || [];
+  if (!data && !crawledPages.length) return null;
+  data ||= {};
+  const pages = data.social?.pages?.length ? data.social.pages : crawledPages
+    .filter((page) => page.fetchStatus === "success")
+    .map((page) => ({
+      url: page.url,
+      title: page.social?.ogTitle || page.title || "",
+      description: page.social?.ogDescription || page.metaDescription || "",
+      serpTitle: page.title || "",
+      serpDescription: page.metaDescription || "",
+      image: page.social?.ogImage || null,
+      siteName: page.social?.ogSiteName || domainOf(page.url),
+      ogTitle: page.social?.ogTitle || null,
+      ogDescription: page.social?.ogDescription || null,
+      twitterCard: page.social?.twitterCard || null,
+      twitterTitle: page.social?.twitterTitle || null,
+      twitterDescription: page.social?.twitterDescription || null,
+      twitterImage: page.social?.twitterImage || null,
+      imageCheck: { previewUrl: page.social?.ogImage || null },
+      twitterImageCheck: { previewUrl: page.social?.twitterImage || page.social?.ogImage || null },
+    }));
   const preview = pages[Math.min(selectedPreview, Math.max(0, pages.length - 1))];
   const details = [
     { title: `Broken links (${data.links?.brokenLinks?.length || 0})`, values: data.links?.brokenLinks || [], render: (item) => <>{item.external ? "External" : "Internal"} · {item.sourceUrl} → <a href={item.url} target="_blank" rel="noreferrer">{item.url}</a> · HTTP {item.httpStatus}</> },
@@ -659,13 +679,19 @@ function makeLlmsDraft(audit, pages) {
   const candidates = pages.filter((page) => page.fetchStatus === "success").slice().sort((a, b) => {
     const rank = (page) => /about|product|service|pricing|documentation|support|contact/i.test(page.url) ? 0 : 1;
     return rank(a) - rank(b);
-  }).slice(0, 30);
+  }).slice(0, 100);
   const links = candidates.map((page) => {
     let canonicalUrl = page.url;
     try { if (page.canonical) canonicalUrl = new URL(page.canonical, page.url).href; } catch {}
-    return `- [${page.headings?.h1?.[0] || page.title || page.url}](${canonicalUrl})${page.metaDescription ? `: ${page.metaDescription.replace(/\s+/g, " ").trim()}` : ""}`;
+    const title = page.headings?.h1?.[0] || page.title || page.url;
+    const description = page.metaDescription?.replace(/\s+/g, " ").trim() || "";
+    return `- [${title}](${canonicalUrl})${description ? ` — ${description}` : ""}`;
   });
-  return `# ${siteName}\n\n${home.metaDescription || `Key public pages for ${host || siteName}. Review this summary and the selected links before publishing.`}\n\n## Key pages\n\n${links.length ? links.join("\n") : `- [${siteName}](${siteUrl})`}`;
+  const coverage = audit?.summary?.crawl?.coverage;
+  const siteDescription = home.metaDescription || `Public pages found for ${host || siteName}.`;
+  const pageSection = links.length ? `## Pages\n\n${links.join("\n")}` : "## Crawl status\n\nNo public pages were fetched successfully, so a complete page list could not be generated. Re-run the audit after checking the crawl errors.";
+  const coverageLine = `Generated from ${candidates.length} successfully crawled page${candidates.length === 1 ? "" : "s"}${coverage?.attempted != null ? ` (${coverage.attempted} URL${coverage.attempted === 1 ? "" : "s"} attempted)` : ""}${coverage?.capReached ? "; the crawl limit was reached" : ""}.`;
+  return `# ${siteName}\n\n${siteDescription}\n\n${pageSection}\n\n## Coverage\n\n${coverageLine}`;
 }
 
 function AIGeneratorPanel({ audit, pages }) {
@@ -1622,7 +1648,7 @@ export default function Home() {
               </section>
               <AIGeneratorPanel audit={audit} pages={pages} />
               <PageSpeedPanel data={audit.summary?.pagespeed} />
-              <TechnicalSeoPanel data={audit.summary?.technicalSeo} />
+              <TechnicalSeoPanel data={audit.summary?.technicalSeo} crawledPages={pages} />
               <section className="card" id="ai-priority-plan">
                 <h2>Priority AI visibility improvement plan</h2>
                 {visibleIssues("ai").length === 0 ? (

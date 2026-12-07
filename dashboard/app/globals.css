@@ -34,7 +34,7 @@ input:focus,select:focus{outline:3px solid #bfdbfe;border-color:#3b82f6}
 .psiCategoryGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:26px}
 .psiCategory{display:flex;align-items:center;flex-direction:column;gap:8px;padding:19px 10px;border:1px solid #edf0f5;border-radius:15px;background:#fff}
 .psiCategory b{font-size:13px}.psiCategory small{font-size:11px;color:#667085}
-.psiGauge{--score:0%;width:88px;height:88px;border-radius:50%;display:grid;place-items:center;position:relative;background:conic-gradient(var(--gauge-color) var(--score),#edf0f5 0);margin-bottom:3px}
+.psiGauge{--score:0%;width:88px;height:88px;border-radius:50%;display:grid;place-items:center;position:relative;background:conic-gradient(var(--gauge-color,#12a66a) 0%,var(--gauge-color,#12a66a) var(--score),#edf0f5 var(--score),#edf0f5 100%);margin-bottom:3px}
 .psiGauge:before{content:"";position:absolute;inset:7px;background:#fff;border-radius:50%}
 .psiGauge span{position:relative;font-size:25px;font-weight:800;letter-spacing:-1px}
 .psiGauge.good{--gauge-color:#12a66a}.psiGauge.warn{--gauge-color:#e9a23b}.psiGauge.bad{--gauge-color:#e5484d}.psiGauge.neutral{--gauge-color:#98a2b3}
@@ -341,4 +341,6 @@ body>.siteFooter{flex:0 0 auto;margin-top:auto}
 .renderingCheckExplanation.review{border-color:#f0d7a7;background:#fff8eb;color:#75551d}
 .renderingCheckExplanation.unavailable{border-color:#e4e8e5;background:#f7f9f7;color:#59665d}
 .renderingCheckNote{margin:7px 0 0;color:#748078;font-size:10px;line-height:1.5}
+.psiScoreLegend{margin:10px 0 4px;color:#68766e;font-size:10px;line-height:1.5}
+.scoreLegendGood{color:#167149}.scoreLegendWarn{color:#9a6819}.scoreLegendBad{color:#bd3f3f}
 @media(max-width:640px){.renderingCheckPanel .sectionHeading{flex-direction:column}.renderingCheckMetrics{grid-template-columns:1fr}.renderingCheckMetrics article{grid-template-columns:1fr auto;align-items:center}}
