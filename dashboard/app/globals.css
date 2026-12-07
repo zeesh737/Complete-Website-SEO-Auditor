@@ -723,3 +723,52 @@ input:focus,select:focus,textarea:focus{outline:3px solid #6941e82a!important;bo
 .aiVisibilityChecks .evidenceCode{display:block;max-width:100%;max-height:190px;overflow:auto;margin:0;padding:10px 12px;border:1px solid #ddd9e8;border-left:3px solid #7658d7;border-radius:8px;background:#f5f3fa;color:#39364a;font-family:"DM Mono",ui-monospace,monospace;font-size:11px;font-weight:500;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal}
 .aiVisibilityChecks tbody tr:hover .evidenceCode{background:#f0edf8;border-color:#cfc7e4;border-left-color:#6941e8}
 @media(prefers-reduced-motion:reduce){.landingHero:after,.visualGlow,.orbit,.auditPreview,.auditPreview:after,.previewSweep,.previewTrack i,.siteFooterMonogram{animation:none!important;transition:none!important}}
+
+/* Shared report pages follow the editorial ink, violet and lime visual system. */
+.clientReportPage{max-width:1400px;padding:34px clamp(16px,3.5vw,52px) 54px;color:#171720}
+.clientReportHeader{position:relative;isolation:isolate;overflow:hidden;min-height:150px;margin-bottom:18px;padding:28px clamp(20px,3vw,38px);border:1px solid #282735;border-radius:16px;background:linear-gradient(115deg,#171720 0%,#211e2d 68%,#302451 100%);color:#fff}
+.clientReportHeader:after{position:absolute;inset:0;z-index:-1;pointer-events:none;content:"";background:repeating-linear-gradient(135deg,transparent 0 26px,#ffffff08 27px 28px,transparent 29px 54px)}
+.clientReportHeader>div{position:relative;z-index:1}
+.clientReportHeader .eyebrow{color:#dcff62;letter-spacing:.14em}
+.clientReportHeader h1{color:#fff;font-family:"Space Grotesk",sans-serif;letter-spacing:-.055em}
+.clientReportHeader p:not(.eyebrow){color:#d2cfda;font-size:12px}
+.clientReportHeader a{position:relative;z-index:1;border:1px solid #dcff62;border-radius:8px;background:#dcff62;color:#202218;font-weight:800}
+.clientReportHeader a:hover{background:#e8ff9d;color:#202218}
+.clientReportIntro{border-top:4px solid #6941e8}
+.clientReportIntro>.muted{color:#625f6e}
+.clientReportMetrics>div{border-color:#dedbe5;background:#faf9fc}
+.clientReportMetrics small{color:#6f6b7a}
+.clientReportMetrics b{color:#4f32bd}
+.clientPageSpeed,.clientAuditEvidence{border-color:#dedbe5;border-radius:13px;background:#fff}
+.clientPageSpeed h2,.clientAuditEvidence h2,.clientReportActions h2{font-family:"Space Grotesk",sans-serif}
+.clientCruxSummary{border-color:#dedbe5;background:#f7f5fa}
+.clientCruxMetrics span,.clientAuditSummaryGrid article{border-color:#e2deeb;background:#faf9fc}
+.clientCruxMetrics em{color:#008f59}.clientCruxMetrics em.warn{color:#c47a08}.clientCruxMetrics em.bad{color:#d92d20}
+.clientPageSpeedDetails{border-color:#dedbe5;border-radius:9px;background:#f7f6fa}
+.clientPageSpeedDetails>summary{color:#5436c4}
+.clientPageSpeedPreview,.clientFindingVisual{border-color:#dedbe5;border-radius:10px;background:#faf9fc}
+.clientEvidenceJson{border:1px solid #dedbe5;border-left:3px solid #7658d7;border-radius:8px;background:#f5f3fa;color:#39364a;font-family:"DM Mono",ui-monospace,monospace}
+.clientAuditEvidence th{background:#f0edf8;color:#514a62}
+.clientAuditEvidence td{border-color:#e8e4ee}
+.clientReportGuide{border-color:#dedbe5;background:#f2eff8}
+.clientReportGuide li{border-color:#e3dfeb;background:#fff}
+.clientReportGuide li:before{background:#dcff62;color:#252719}
+.clientReportGuide li b{color:#262334}
+.clientReportGuide li span{color:#666273}
+.clientReportActions,.clientAuditEvidence,.clientReportIntro{border-color:#dedbe5;background:#fff}
+.clientReportSectionHeading .eyebrow{color:#6941e8}
+.clientReportSectionHeading h2{font-family:"Space Grotesk",sans-serif}
+.clientReportSectionHeading>span{background:#f0edf8;color:#5940a6}
+.clientReportFinding{border-color:#dedbe5;border-left:3px solid #6941e8;border-radius:10px;background:#fff}
+.clientReportFindingMeta span{background:#f0edf8;color:#524c63}
+.clientReportCode{border-color:#dedbe5;background:#f7f6fa}
+.clientReportCode summary{color:#5436c4}
+.clientReportPage .clientReportCode pre,.clientReportFinding pre{border:1px solid #dedbe5;border-left:3px solid #7658d7;border-radius:8px;background:#f5f3fa;color:#39364a;font-family:"DM Mono",ui-monospace,monospace}
+.clientReportLimitations{border-color:#e0ddeb;background:#f3f1f8;color:#5f5b6c}
+.clientReportFooter{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:18px;padding:16px 18px;border:1px solid #282735;border-radius:12px;background:#171720;color:#d0cdd8}
+.clientReportFooter a{color:#dcff62;text-decoration:underline;text-underline-offset:3px}
+.shareReportControl button.isCopying:disabled{display:inline-flex;align-items:center;justify-content:center;gap:9px;opacity:1;cursor:progress;transform:none;border-color:#cfc7e4!important;background:#f0edf8!important;color:#5032c2!important;box-shadow:none!important}
+.copyReportSpinner{display:inline-block;width:15px;height:15px;flex:0 0 15px;border:2px solid #d8d0f0;border-top-color:#6941e8;border-radius:50%;animation:copyReportSpin .72s linear infinite}
+@keyframes copyReportSpin{to{transform:rotate(360deg)}}
+@media(max-width:640px){.clientReportHeader{align-items:flex-start;flex-direction:column}.clientReportHeader a{align-self:flex-start}.clientReportFooter{align-items:flex-start;flex-direction:column}}
+@media(prefers-reduced-motion:reduce){.copyReportSpinner{animation:none!important}}
