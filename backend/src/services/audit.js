@@ -1,6 +1,6 @@
 import { Audit, Page, Issue } from "../models.js";
 import { cfg } from "../config.js";
-import { validateURL } from "./security.js";
+import { validateURL, sameHost } from "./security.js";
 import { robots, sitemaps, botChecks } from "./discovery.js";
 import { crawl } from "./crawler.js";
 import { schemas, aiResources, contentEntity, issuesFor } from "./analysis.js";
@@ -28,7 +28,7 @@ export async function runAudit(id, input) {
   const a = await Audit.findById(id);
   if (!a) throw Error("Audit record not found");
 
-  const { url, host } = await validateURL(input);
+  let { url, host } = await validateURL(input);
   a.status = "running";
   a.websiteUrl = url;
   a.hostname = host;
@@ -48,6 +48,22 @@ export async function runAudit(id, input) {
   try {
     await progress(id, "robots", 6, "Checking robots.txt and crawler permissions");
     const rb = await robots(url);
+    if (rb.finalUrl) {
+      try {
+        const requestedRoot = new URL(url);
+        const resolvedRobots = new URL(rb.finalUrl);
+        if (sameHost(resolvedRobots.href, requestedRoot.hostname) && (requestedRoot.hostname !== resolvedRobots.hostname || requestedRoot.protocol !== resolvedRobots.protocol)) {
+          requestedRoot.protocol = resolvedRobots.protocol;
+          requestedRoot.host = resolvedRobots.host;
+          const canonicalRoot = await validateURL(requestedRoot.href);
+          url = canonicalRoot.url;
+          host = canonicalRoot.host;
+          a.websiteUrl = url;
+          a.hostname = host;
+          await a.save();
+        }
+      } catch {}
+    }
 
     await progress(id, "sitemaps", 12, "Discovering XML sitemaps and URLs");
     const sm = await sitemaps(url, rb.sitemaps);

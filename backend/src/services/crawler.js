@@ -1,6 +1,6 @@
 import * as cheerio from 'cheerio';
 import { cfg } from '../config.js';
-import { get } from './http.js';
+import { getFollowingRedirects } from './http.js';
 import { sameHost } from './security.js';
 import { createHash } from 'node:crypto';
 
@@ -138,7 +138,15 @@ const sleep = (ms) => ms > 0
   : Promise.resolve();
 
 export async function crawl(base, host, seed, robot, onProgress = async () => {}) {
-  const queue = [...new Set([base, ...seed])];
+  const normalizeCrawlUrl = (value) => {
+    try {
+      const parsed = new URL(value, base);
+      parsed.hash = '';
+      if (sameHost(parsed.href, host)) parsed.hostname = host;
+      return parsed.href;
+    } catch { return null; }
+  };
+  const queue = [...new Set([base, ...seed].map(normalizeCrawlUrl).filter(Boolean))];
   const queued = new Set(queue);
   const seen = new Set();
   const pages = [];
@@ -159,13 +167,18 @@ export async function crawl(base, host, seed, robot, onProgress = async () => {}
     }
 
     try {
-      const response = await get(url);
+      const response = await getFollowingRedirects(url);
+      const finalUrl = response.finalUrl || url;
+      if (!sameHost(finalUrl, host)) {
+        errors.push({ url, status: 'redirected_outside_site', finalUrl });
+        return [];
+      }
       const contentType = response.headers?.['content-type'] || '';
       if (response.status >= 200 && response.status < 300 &&
           (contentType.includes('text/html') || !contentType)) {
-        const page = extract(url, response);
+        const page = extract(finalUrl, response);
         pages.push(page);
-        return page.internalLinks.map(link => link.url);
+        return page.internalLinks.map(link => normalizeCrawlUrl(link.url)).filter(Boolean);
       }
 
       errors.push({ url, status: 'http_or_non_html', httpStatus: response.status });
