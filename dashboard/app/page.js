@@ -246,6 +246,14 @@ function downloadPdfReport({ title, subtitle, sections, filename, clientDetails 
     pdf.roundedRect(margin, y - 11, 3, 22, 1, 1, "F");
     paragraph(section.heading, { size: 10, indent: 10, color: [31, 74, 49], font: "bold", gap: 7 });
     for (const line of section.lines || []) paragraph(line, { indent: 8, gap: 4 });
+    if (section.linkUrl && section.linkText) {
+      newPageIfNeeded(24);
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(10);
+      pdf.setTextColor(26, 103, 74);
+      pdf.textWithLink(safe(section.linkText), margin + 8, y, { url: section.linkUrl });
+      y += 18;
+    }
     if (section.imageData) {
       try {
         const props = pdf.getImageProperties(section.imageData);
@@ -414,6 +422,17 @@ function compactReport(report) {
 function makeShareUrl(token) {
   return `${window.location.origin}${window.location.pathname}#client-report=s_${token}`;
 }
+async function createClientReportLink(report) {
+  const clientReport = compactReport(report);
+  const encodedSize = () => new Blob([JSON.stringify(clientReport)]).size;
+  if (encodedSize() > 7_500_000) {
+    for (const device of ["mobile", "desktop"]) if (clientReport.pageSpeed?.[device]) delete clientReport.pageSpeed[device].previewImage;
+    for (const finding of clientReport.findings || []) if (finding.visualReference?.data) finding.visualReference = { ...finding.visualReference, data: undefined, omittedForShareSize: true };
+  }
+  if (encodedSize() > 7_800_000) throw new Error("This report exceeds the secure sharing limit. Download the JSON report to retain every detail.");
+  const shared = await call("/api/public-reports", { method: "POST", body: JSON.stringify({ report: clientReport }) });
+  return makeShareUrl(shared.token);
+}
 function decodeShareToken(token) {
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
   const bytes = [];
@@ -437,15 +456,7 @@ function ShareReportButton({ report }) {
   async function copyLink() {
     setError("");
     try {
-      const clientReport = compactReport(report);
-      const encodedSize = () => new Blob([JSON.stringify(clientReport)]).size;
-      if (encodedSize() > 7_500_000) {
-        for (const device of ["mobile", "desktop"]) if (clientReport.pageSpeed?.[device]) delete clientReport.pageSpeed[device].previewImage;
-        for (const finding of clientReport.findings || []) if (finding.visualReference?.data) finding.visualReference = { ...finding.visualReference, data: undefined, omittedForShareSize: true };
-      }
-      if (encodedSize() > 7_800_000) throw new Error("This report exceeds the expanded secure sharing limit. Download the JSON report to retain every detail.");
-      const shared = await call("/api/public-reports", { method: "POST", body: JSON.stringify({ report: clientReport }) });
-      const link = makeShareUrl(shared.token);
+      const link = await createClientReportLink(report);
       await navigator.clipboard.writeText(link);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2500);
@@ -871,8 +882,12 @@ function AccessibilityAuditPanel({ onViewHistory }) {
     }
   }
 
-  function downloadAccessibilityPdf() {
+  async function downloadAccessibilityPdf() {
     if (!result) return;
+    setError("");
+    let clientReportUrl = "";
+    try { clientReportUrl = await createClientReportLink({ ...result, type: "accessibility" }); }
+    catch (error) { setError(`The PDF will download, but a client report link could not be created: ${error.message}`); }
     const findings = prioritizedFindings(result.findings || []).map((finding) => {
       const criterion = finding.wcagCriterion;
       const lines = [
@@ -911,13 +926,18 @@ function AccessibilityAuditPanel({ onViewHistory }) {
         { heading: "Accessibility findings", lines: findings.length ? [] : ["No automated findings were recorded."] },
         ...findings,
         ...(checks.length ? [{ heading: "Automated checks", lines: [] }, ...checks] : []),
+        { heading: "Complete online report", lines: [clientReportUrl ? "Open the complete interactive accessibility report:" : "A client report link could not be created. Use Copy client report link on the audit page."], linkUrl: clientReportUrl || null, linkText: clientReportUrl ? "Check out the complete client report" : null },
       ],
     });
   }
 
-  function downloadAccessibilityReport(format) {
+  async function downloadAccessibilityReport(format) {
     if (!result) return;
-    const report = { reportVersion: 1, generatedAt: new Date().toISOString(), copyright: copyrightMetadata(), reportGuide: accessibilityReportGuide(result.score, result.passedChecks, result.testedChecks), suggestedStartingPoints: prioritizedFindings(result.findings || [], 8).map(({ title, id, severity, description, codeSuggestion, wcagCriterion, helpUrl }) => ({ title: title || id, severity, description, suggestedFix: codeSuggestion?.note, exampleCode: codeSuggestion?.code, wcagCriterion, helpUrl })), audit: result };
+    setError("");
+    let clientReportUrl = "";
+    try { clientReportUrl = await createClientReportLink({ ...result, type: "accessibility" }); }
+    catch (error) { setError(`The file will download, but a client report link could not be created: ${error.message}`); }
+    const report = { reportVersion: 1, generatedAt: new Date().toISOString(), copyright: copyrightMetadata(), reportGuide: accessibilityReportGuide(result.score, result.passedChecks, result.testedChecks), suggestedStartingPoints: prioritizedFindings(result.findings || [], 8).map(({ title, id, severity, description, codeSuggestion, wcagCriterion, helpUrl }) => ({ title: title || id, severity, description, suggestedFix: codeSuggestion?.note, exampleCode: codeSuggestion?.code, wcagCriterion, helpUrl })), audit: result, clientReportUrl: clientReportUrl || undefined };
     const filenameHost = domainOf(result.finalUrl || result.requestedUrl || pageUrl) || "page";
     const filenameDate = new Date(result.createdAt || Date.now()).toISOString().slice(0, 10);
     let contents;
@@ -946,7 +966,10 @@ function AccessibilityAuditPanel({ onViewHistory }) {
       mime = "application/json;charset=utf-8";
       extension = "json";
     }
-    if (format === "markdown") contents += `\n\n${exportFooterMarkdown()}\n`;
+    if (format === "markdown") {
+      contents += clientReportUrl ? `\n\n## Complete online report\n\n[Check out the complete client report](${clientReportUrl})\n` : "\n\n## Complete online report\n\nA client report link could not be created during export. Use Copy client report link on the audit page.\n";
+      contents += `\n${exportFooterMarkdown()}\n`;
+    }
     const objectUrl = URL.createObjectURL(new Blob([contents], { type: mime }));
     const link = document.createElement("a");
     link.href = objectUrl;
@@ -1291,8 +1314,12 @@ export default function Home() {
       setIssues((current) => current.map((item) => item._id === updated._id ? updated : item));
     } catch (e) { setError(e.message); }
   }
-  function downloadAuditReport(format) {
+  async function downloadAuditReport(format) {
     if (!audit) return;
+    setError("");
+    let clientReportUrl = "";
+    try { clientReportUrl = await createClientReportLink({ ...audit, type: "ai", aiVisibilityScore: audit.summary?.aiVisibilityScore, issues, pages }); }
+    catch (error) { setError(`The file will download, but a client report link could not be created: ${error.message}`); }
     const report = {
       reportVersion: 1,
       generatedAt: new Date().toISOString(),
@@ -1302,6 +1329,7 @@ export default function Home() {
       audit: { ...audit, summary: { ...audit.summary, aiVisibility: withoutUnavailableRenderingCheck(audit.summary?.aiVisibility), renderingDiff: audit.summary?.renderingDiff?.status === "tested" ? audit.summary.renderingDiff : null } },
       issues,
       pages,
+      clientReportUrl: clientReportUrl || undefined,
     };
     let contents, mime, extension;
     if (format === "markdown") {
@@ -1364,7 +1392,10 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
     } else {
       contents = JSON.stringify(report, null, 2); mime = "application/json;charset=utf-8"; extension = "json";
     }
-    if (format === "markdown") contents += `\n\n${exportFooterMarkdown()}\n`;
+    if (format === "markdown") {
+      contents += clientReportUrl ? `\n\n## Complete online report\n\n[Check out the complete client report](${clientReportUrl})\n` : "\n\n## Complete online report\n\nA client report link could not be created during export. Use Copy client report link on the audit page.\n";
+      contents += `\n${exportFooterMarkdown()}\n`;
+    }
     const filenameHost = domainOf(audit.websiteUrl).replace(/[^a-z0-9.-]/g, "-") || "website";
     const filenameDate = new Date(audit.completedAt || audit.startedAt).toISOString().slice(0, 10);
     const objectUrl = URL.createObjectURL(new Blob([contents], { type: mime }));
@@ -1372,8 +1403,12 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
     link.href = objectUrl; link.download = `${filenameHost}-audit-${filenameDate}.${extension}`;
     document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(objectUrl);
   }
-  function downloadAiAuditPdf() {
+  async function downloadAiAuditPdf() {
     if (!audit) return;
+    setError("");
+    let clientReportUrl = "";
+    try { clientReportUrl = await createClientReportLink({ ...audit, type: "ai", aiVisibilityScore: audit.summary?.aiVisibilityScore, issues, pages }); }
+    catch (error) { setError(`The PDF will download, but a client report link could not be created: ${error.message}`); }
     const aiReport = withoutUnavailableRenderingCheck(audit.summary?.aiVisibility);
     const checks = aiReport.checks || [];
     const technical = audit.summary?.technicalSeo;
@@ -1421,6 +1456,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
           `Crawl limit reached: ${audit.summary?.crawl?.coverage?.capReached == null ? "Not available" : audit.summary.crawl.coverage.capReached ? "Yes" : "No"}`,
           "Scores are evidence-based heuristics. They do not predict AI citations or search rankings. The JSON export contains full per-page and technical evidence.",
         ] },
+        { heading: "Complete online report", lines: [clientReportUrl ? "Open the complete interactive client report:" : "A client report link could not be created. Use Copy client report link on the audit page."], linkUrl: clientReportUrl || null, linkText: clientReportUrl ? "Check out the complete client report" : null },
       ],
     });
   }
