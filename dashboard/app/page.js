@@ -1871,7 +1871,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
                   ))
                 )}
               </section>
-              <section className="card">
+              <section className="card aiVisibilityChecks">
                 <h2>AI visibility checks</h2>
                 <div className="tableWrap">
                   <table>
@@ -1898,7 +1898,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
                             />
                           </td>
                           <td>
-                            <pre>{JSON.stringify(c.evidence)}</pre>
+                            <pre className="evidenceCode">{JSON.stringify(c.evidence)}</pre>
                           </td>
                         </tr>
                       ))}
