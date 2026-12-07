@@ -151,11 +151,13 @@ function downloadPdfReport({ title, subtitle, sections, filename, clientDetails 
   };
   const drawHeader = (firstPage = false) => {
     if (firstPage) {
-      pdf.setFillColor(24, 62, 45);
+      pdf.setFillColor(23, 23, 32);
       pdf.rect(0, 0, pageWidth, 142, "F");
+      pdf.setFillColor(220, 255, 98);
+      pdf.rect(0, 0, 7, 142, "F");
       pdf.setFont("helvetica", "bold");
       pdf.setFontSize(8);
-      pdf.setTextColor(176, 215, 190);
+      pdf.setTextColor(220, 255, 98);
       pdf.text("WEBSITE DISCOVERY & ACCESSIBILITY", margin, 27);
       pdf.setFontSize(22);
       pdf.setTextColor(255, 255, 255);
@@ -163,20 +165,24 @@ function downloadPdfReport({ title, subtitle, sections, filename, clientDetails 
       pdf.text(titleLines, margin, 57);
       pdf.setFont("helvetica", "normal");
       pdf.setFontSize(9);
-      pdf.setTextColor(220, 235, 224);
+      pdf.setTextColor(218, 215, 229);
       const subtitleLines = textLines(subtitle, 9, scoreValue == null ? width : width - 90).slice(0, 2);
       pdf.text(subtitleLines, margin, 68 + titleLines.length * 24);
       if (scoreValue != null) {
         const cx = right - 34, cy = 61;
-        pdf.setFillColor(255, 255, 255);
-        pdf.circle(cx, cy, 28, "F");
+        const score = Number(scoreValue);
+        const scoreColor = score >= 90 ? [0, 160, 92] : score >= 50 ? [224, 137, 20] : [220, 53, 69];
+        pdf.setFillColor(247, 245, 250);
+        pdf.setDrawColor(...scoreColor);
+        pdf.setLineWidth(1.5);
+        pdf.circle(cx, cy, 28, "FD");
         pdf.setFont("helvetica", "bold");
         pdf.setFontSize(16);
-        pdf.setTextColor(24, 62, 45);
+        pdf.setTextColor(...scoreColor);
         pdf.text(String(scoreValue), cx, cy + 5, { align: "center" });
         pdf.setFont("helvetica", "bold");
         pdf.setFontSize(6.5);
-        pdf.setTextColor(220, 235, 224);
+        pdf.setTextColor(218, 215, 229);
         pdf.text(safe(scoreLabel).toUpperCase(), cx, 106, { align: "center" });
       }
       y = 157;
@@ -184,8 +190,8 @@ function downloadPdfReport({ title, subtitle, sections, filename, clientDetails 
         const rowHeight = 40;
         const rows = Math.ceil(clientDetails.length / 2);
         const cardHeight = rows * rowHeight + 18;
-        pdf.setFillColor(244, 248, 245);
-        pdf.setDrawColor(222, 233, 224);
+        pdf.setFillColor(248, 247, 252);
+        pdf.setDrawColor(222, 219, 231);
         pdf.roundedRect(margin, y, width, cardHeight, 9, 9, "FD");
         clientDetails.forEach(([label, value], index) => {
           const col = index % 2;
@@ -194,11 +200,11 @@ function downloadPdfReport({ title, subtitle, sections, filename, clientDetails 
           const top = y + 17 + row * rowHeight;
           pdf.setFont("helvetica", "bold");
           pdf.setFontSize(7);
-          pdf.setTextColor(93, 116, 101);
+          pdf.setTextColor(105, 65, 232);
           pdf.text(safe(label).toUpperCase(), x, top);
           pdf.setFont("helvetica", "normal");
           pdf.setFontSize(9);
-          pdf.setTextColor(31, 55, 41);
+          pdf.setTextColor(35, 33, 47);
           const valueLines = textLines(value, 9, width / 2 - 34).slice(0, 2);
           pdf.text(valueLines, x, top + 13);
         });
@@ -208,7 +214,7 @@ function downloadPdfReport({ title, subtitle, sections, filename, clientDetails 
       y = 48;
       pdf.setFont("helvetica", "bold");
       pdf.setFontSize(8);
-      pdf.setTextColor(57, 114, 90);
+      pdf.setTextColor(105, 65, 232);
       pdf.text(safe(title).toUpperCase(), margin, 27);
       pdf.setDrawColor(222, 233, 224);
       pdf.line(margin, 36, right, 36);
@@ -240,11 +246,11 @@ function downloadPdfReport({ title, subtitle, sections, filename, clientDetails 
   for (const section of sections) {
     newPageIfNeeded(35);
     y += 7;
-    pdf.setFillColor(238, 245, 239);
+      pdf.setFillColor(240, 237, 248);
     pdf.roundedRect(margin, y - 11, width, 22, 5, 5, "F");
-    pdf.setFillColor(47, 130, 91);
+      pdf.setFillColor(105, 65, 232);
     pdf.roundedRect(margin, y - 11, 3, 22, 1, 1, "F");
-    paragraph(section.heading, { size: 10, indent: 10, color: [31, 74, 49], font: "bold", gap: 7 });
+    paragraph(section.heading, { size: 10, indent: 10, color: [37, 34, 51], font: "bold", gap: 7 });
     for (const line of section.lines || []) paragraph(line, { indent: 8, gap: 4 });
     if (section.linkUrl && section.linkText) {
       newPageIfNeeded(38);
@@ -253,17 +259,17 @@ function downloadPdfReport({ title, subtitle, sections, filename, clientDetails 
       const buttonWidth = 252;
       const buttonHeight = 29;
       const label = safe(section.linkText).toUpperCase();
-      pdf.setFillColor(235, 244, 255);
-      pdf.setDrawColor(98, 151, 227);
+      pdf.setFillColor(220, 255, 98);
+      pdf.setDrawColor(186, 216, 79);
       pdf.setLineWidth(1);
       pdf.roundedRect(buttonX, buttonY, buttonWidth, buttonHeight, 5, 5, "FD");
       pdf.setFont("helvetica", "bold");
       pdf.setFontSize(9);
-      pdf.setTextColor(20, 91, 180);
+      pdf.setTextColor(31, 34, 24);
       const labelX = buttonX + 12;
       const labelY = buttonY + 18;
       pdf.textWithLink(label, labelX, labelY, { url: section.linkUrl });
-      pdf.setDrawColor(20, 91, 180);
+      pdf.setDrawColor(105, 65, 232);
       pdf.line(labelX, labelY + 2, labelX + pdf.getTextWidth(label), labelY + 2);
       y += buttonHeight + 8;
     }
@@ -288,10 +294,10 @@ function downloadPdfReport({ title, subtitle, sections, filename, clientDetails 
   for (let page = 1; page <= pages; page += 1) {
     pdf.setPage(page);
     pdf.setFont("helvetica", "normal");
-    pdf.setDrawColor(222, 233, 224);
+    pdf.setDrawColor(222, 219, 231);
     pdf.line(margin, pageHeight - 36, right, pageHeight - 36);
     pdf.setFontSize(8);
-    pdf.setTextColor(111, 132, 117);
+    pdf.setTextColor(111, 107, 125);
     pdf.text(copyrightNotice(), margin, pageHeight - 22);
     pdf.text(`${page} / ${pages}`, right, pageHeight - 22, { align: "right" });
     pdf.setFontSize(7);
@@ -465,8 +471,12 @@ function decodeShareToken(token) {
 }
 function ShareReportButton({ report }) {
   const [copied, setCopied] = useState(false);
+  const [copying, setCopying] = useState(false);
   const [error, setError] = useState("");
   async function copyLink() {
+    if (copying) return;
+    setCopying(true);
+    setCopied(false);
     setError("");
     try {
       const link = await createClientReportLink(report);
@@ -474,8 +484,9 @@ function ShareReportButton({ report }) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2500);
     } catch (err) { setError(err.message || "Could not copy the report link."); }
+    finally { setCopying(false); }
   }
-  return <span className="shareReportControl"><button type="button" className="secondaryButton" title="Anyone with the link can view its included audit data." aria-label="Copy client report link. Anyone with the link can view its included audit data." onClick={copyLink}>{copied ? "Link copied" : "Copy client report link"}</button><small>Anyone with the link can view its included audit data.</small>{error && <span role="alert">{error}</span>}</span>;
+  return <span className="shareReportControl"><button type="button" className={`secondaryButton${copying ? " isCopying" : ""}`} disabled={copying} aria-busy={copying} aria-live="polite" title="Anyone with the link can view its included audit data." aria-label={copying ? "Preparing and copying client report link" : "Copy client report link. Anyone with the link can view its included audit data."} onClick={copyLink}>{copying && <span className="copyReportSpinner" aria-hidden="true"/>}{copying ? "Copying report…" : copied ? "Link copied" : "Copy client report link"}</button><small>Anyone with the link can view its included audit data.</small>{error && <span role="alert">{error}</span>}</span>;
 }
 function ClientReportView({ report }) {
   const accessibility = report.type === "accessibility";
