@@ -82,7 +82,7 @@ function pageSpeedQuickSummary(pageSpeed) {
     if (!result || result.status !== "tested") return `${heading}\n\n${result?.reason || "No result was saved for this device."}`;
     const scores = Object.entries({ performance: "Performance", accessibility: "Accessibility", "best-practices": "Best Practices", seo: "SEO" }).map(([key, label]) => `${label}: ${result.scores?.[key] == null ? "Not scored" : `${result.scores[key]}/100`}`).join(" · ");
     const metrics = Object.values(result.metrics || {}).map((metric) => `${metric.title || "Metric"}: ${metric.displayValue || "Not available"}`).join(" · ") || "No lab metrics returned.";
-    const opportunities = (result.opportunities || []).slice(0, 5).map((item) => `- ${item.title || pretty(item.id)}${item.displayValue ? ` (${item.displayValue})` : ""}${item.description ? ` — ${item.description}` : ""}`).join("\n") || "- No improvement opportunities were returned.";
+    const opportunities = (result.opportunities || []).slice(0, 3).map((item) => `- ${item.title || pretty(item.id)}${item.displayValue ? ` (${item.displayValue})` : ""}${item.description ? ` — ${item.description}` : ""}`).join("\n") || "- No improvement opportunities were returned.";
     const field = result.fieldExperience?.url || result.fieldExperience?.origin;
     const fieldSummary = field ? `Core Web Vitals: ${pretty(field.overallCategory || "not available")}; rolling 28-day real-user data.` : "No eligible real-user Chrome UX Report data was available.";
     return `${heading}\n\n- Scores: ${scores}\n- Lab measurements: ${metrics}\n- Real-user data: ${fieldSummary}\n\n**Main opportunities**\n\n${opportunities}`;
@@ -105,50 +105,25 @@ function formatPdfEvidence(value) {
   });
 }
 function formatPageSpeedPdfSections(pageSpeed) {
-  if (!pageSpeed || !Object.values(pageSpeed).some(Boolean)) return [{ heading: "PageSpeed Insights", lines: ["No PageSpeed results were saved for this audit."] }];
+  if (!pageSpeed || !Object.values(pageSpeed).some(Boolean)) return [{ heading: "PageSpeed highlights", lines: ["PageSpeed results were not saved for this audit."] }];
   const labels = { performance: "Performance", accessibility: "Accessibility", "best-practices": "Best Practices", seo: "SEO" };
-  const sections = [{ heading: "PageSpeed Insights", lines: ["Google Lighthouse provides simulated lab tests for mobile and desktop. Scores range from 0 to 100; real visitor results can vary by device and network."] }];
+  const sections = [{ heading: "PageSpeed highlights", lines: ["Lighthouse scores are simulated lab results and may vary between runs. Field data, when available, reflects real Chrome users over a rolling 28-day period."] }];
   for (const device of ["mobile", "desktop"]) {
     const result = pageSpeed[device];
     const deviceLabel = device === "mobile" ? "Mobile" : "Desktop";
     if (!result || result.status !== "tested") {
-      sections.push({ heading: `${deviceLabel} PageSpeed`, lines: [result?.reason || "No result was saved for this profile."] });
+      sections.push({ heading: `${deviceLabel} results`, lines: [result?.reason || "No result was saved for this device profile."] });
       continue;
     }
-    const scoreLines = Object.entries(labels).map(([key, label]) => {
-      const score = result.scores?.[key];
-      const grade = score == null ? "Not scored" : score >= 90 ? "Good" : score >= 50 ? "Needs improvement" : "Poor";
-      return `${label}: ${score == null ? "Not scored" : `${score}/100`} (${grade})`;
-    });
-    const metaLines = [
-      `Page tested: ${result.finalUrl || result.requestedUrl || "Not available"}`,
-      `Tested: ${result.fetchTime ? new Date(result.fetchTime).toLocaleString() : "Date unavailable"}`,
-      `Lighthouse version: ${result.lighthouseVersion || "Not available"}`,
-      ...scoreLines,
-    ];
-    sections.push({ heading: `${deviceLabel} PageSpeed results`, lines: metaLines });
-    const experience = result.fieldExperience?.url || result.fieldExperience?.origin;
-    const experienceLines = experience
-      ? [`Data scope: ${result.fieldExperience?.url ? "This URL" : "Origin (URL-level sample not available)"}`, `Core Web Vitals assessment: ${pretty(experience.overallCategory || "not available")}`, ...Object.entries(experience.metrics || {}).map(([id, metric]) => `${pretty(id)}: ${formatCruxValue(id, metric.percentile)} (${pretty(metric.category || "unknown")})`)]
-      : ["No Chrome user-experience (CrUX) field data was available for this URL or origin. This is separate from the simulated Lighthouse lab results below."];
-    sections.push({ heading: `${deviceLabel} real-user experience (CrUX)`, lines: experienceLines });
-    const metrics = Object.entries(result.metrics || {}).map(([id, metric]) => {
-      const title = metric.title || pretty(id).replace(/\b\w/g, (letter) => letter.toUpperCase());
-      const score = metric.score == null ? "Diagnostic" : `Score ${metric.score}/100`;
-      return `${title}: ${metric.displayValue || "Not available"} (${score})${metric.description ? ` - ${metric.description}` : ""}`;
-    });
-    sections.push({ heading: `${deviceLabel} performance measurements`, lines: metrics.length ? metrics : ["No performance measurements were returned."] });
-    const opportunities = (result.opportunities || []).map((item) => {
-      const savings = [item.savingsMs ? `${(item.savingsMs / 1000).toFixed(2)} seconds` : "", item.savingsBytes ? `${(item.savingsBytes / 1024).toFixed(1)} KB` : ""].filter(Boolean).join("; ");
-      const resources = (item.items || []).map((entry) => `${entry.url || entry.label || "Resource"}${entry.wastedBytes ? ` (${(entry.wastedBytes / 1024).toFixed(1)} KB potential savings)` : ""}`);
-      return [`${item.title || pretty(item.id)}${item.displayValue ? ` - ${item.displayValue}` : ""}`, item.description, savings ? `Estimated potential savings: ${savings}` : "", ...resources].filter(Boolean).join("\n");
-    });
-    sections.push({ heading: `${deviceLabel} opportunities to improve`, lines: opportunities.length ? opportunities : ["No improvement opportunities were returned."] });
-    const diagnostics = (result.diagnostics || []).map((item) => `${item.title || pretty(item.id)}${item.displayValue ? ` - ${item.displayValue}` : ""}${item.score == null ? "" : ` (Score ${item.score}/100)`}${item.description ? `\n${item.description}` : ""}`);
-    sections.push({ heading: `${deviceLabel} diagnostics`, lines: diagnostics.length ? diagnostics : ["No diagnostics were returned."] });
-    const auditChecks = Object.entries(result.categories || {}).flatMap(([key, category]) => (category.auditRefs || []).map((ref) => `${category.title || pretty(key)} · ${ref.score == null ? "Informational" : `Score ${Math.round(ref.score <= 1 ? ref.score * 100 : ref.score)}/100`}: ${ref.title || pretty(ref.id)}${ref.displayValue ? ` · ${ref.displayValue}` : ""}${ref.description ? `\n${ref.description}` : ""}`));
-    sections.push({ heading: `${deviceLabel} Lighthouse category checks`, lines: auditChecks.length ? auditChecks : ["No individual category checks were returned."] });
-    if (result.previewImage) sections.push({ heading: `${deviceLabel} page preview`, lines: ["Page screenshot captured during the Lighthouse run."], imageData: result.previewImage });
+    const scoreLines = Object.entries(labels).map(([key, label]) => `${label}: ${result.scores?.[key] == null ? "Not scored" : `${result.scores[key]}/100`}`);
+    const metricLines = Object.values(result.metrics || {}).slice(0, 6).map((metric) => `${metric.title || "Metric"}: ${metric.displayValue || "Not available"}`);
+    const field = result.fieldExperience?.url || result.fieldExperience?.origin;
+    const fieldLines = field
+      ? [`Real-user Core Web Vitals: ${pretty(field.overallCategory || "not available")}`, ...Object.entries(field.metrics || {}).slice(0, 5).map(([id, metric]) => `${pretty(id)}: ${formatCruxValue(id, metric.percentile)} (${pretty(metric.category || "unknown")})`)]
+      : ["Real-user data: not available for this page or site in Chrome UX Report."];
+    const opportunities = (result.opportunities || []).slice(0, 3).map((item) => `${item.title || pretty(item.id)}${item.displayValue ? ` · ${item.displayValue}` : ""}${item.savingsMs ? ` · potential ${Math.round(item.savingsMs)} ms saving` : ""}${item.savingsBytes ? ` · potential ${(item.savingsBytes / 1024).toFixed(0)} KB saving` : ""}`);
+    sections.push({ heading: `${deviceLabel} results`, lines: ["Scores", ...scoreLines, "Key measurements", ...(metricLines.length ? metricLines : ["No lab measurements returned."]), "Real-user experience", ...fieldLines, "Main improvement opportunities", ...(opportunities.length ? opportunities : ["No improvement opportunities were returned."]) ] });
+    if (result.previewImage) sections.push({ heading: `${deviceLabel} page preview`, lines: ["Preview captured during the Lighthouse run."], imageData: result.previewImage, portrait: device === "mobile" });
   }
   return sections;
 }
@@ -274,11 +249,15 @@ function downloadPdfReport({ title, subtitle, sections, filename, clientDetails 
     if (section.imageData) {
       try {
         const props = pdf.getImageProperties(section.imageData);
-        const imageWidth = Math.min(width - 16, 320);
-        const imageHeight = Math.min(190, imageWidth * props.height / props.width);
+        const maxImageWidth = section.portrait ? 150 : Math.min(width - 16, 390);
+        const maxImageHeight = section.portrait ? 245 : 220;
+        const scale = Math.min(maxImageWidth / props.width, maxImageHeight / props.height);
+        const imageWidth = props.width * scale;
+        const imageHeight = props.height * scale;
         newPageIfNeeded(imageHeight + 12);
         const imageType = String(section.imageData).startsWith("data:image/png") ? "PNG" : "JPEG";
-        pdf.addImage(section.imageData, imageType, margin + 8, y, imageWidth, imageHeight, undefined, "FAST");
+        const imageX = margin + (width - imageWidth) / 2;
+        pdf.addImage(section.imageData, imageType, imageX, y, imageWidth, imageHeight, undefined, "FAST");
         y += imageHeight + 10;
       } catch { paragraph("The Lighthouse page preview could not be embedded in this PDF.", { indent: 8, color: [100, 110, 104] }); }
     }
@@ -1330,7 +1309,7 @@ export default function Home() {
       const checks = aiReport.checks || [];
       const technical = audit.summary?.technicalSeo;
       const categories = Object.entries(audit.categoryScores || {}).map(([name, score]) => `| ${pretty(name).replace(/\b\w/g, (letter) => letter.toUpperCase())} | ${fmt(score)} |`).join("\n");
-      const conciseFindings = prioritizedFindings(issues).map((item, index) => `${index + 1}. **${item.title}** (${pretty(item.severity)}) — ${item.recommendation || item.description || "Review this item."}`).join("\n") || "No findings were recorded.";
+      const conciseFindings = prioritizedFindings(issues, 8).map((item, index) => `${index + 1}. **${item.title}** (${pretty(item.severity)}) — ${item.recommendation || item.description || "Review this item."}`).join("\n") || "No findings were recorded.";
       const checkSummary = checks.map((check) => `- ${check.tested ? (check.passed ? "Passed" : "Needs attention") : "Not tested"}: ${check.name || check.id}`).join("\n") || "- No AI visibility checks were recorded.";
       const schemaSummary = Object.entries(audit.summary?.schemas?.types || {}).map(([type, value]) => `- ${type}: ${value.found ? `found on ${value.urls?.length || 0} page(s)` : "not found"}`).join("\n") || "- Structured data results were not available.";
       contents = `# Website AI Visibility & SEO Audit
@@ -1399,7 +1378,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
     const checks = aiReport.checks || [];
     const technical = audit.summary?.technicalSeo;
     const categoryScores = Object.entries(audit.categoryScores || {}).map(([name, score]) => `${pretty(name)}: ${fmt(score)}`);
-    const issueSections = issues.map((item) => ({
+    const issueSections = prioritizedFindings(issues, 5).map((item) => ({
       heading: item.title || "Audit finding",
       lines: [
         `Severity: ${pretty(item.severity)} | Status: ${pretty(item.status || "open")} | Category: ${pretty(item.category)}`,
@@ -1416,11 +1395,11 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
       title: "AI Visibility & SEO Audit",
       subtitle: `${audit.websiteUrl} | ${new Date(audit.completedAt || audit.startedAt || Date.now()).toLocaleString()} | Status: ${pretty(audit.status)}`,
       filename: `${host}-ai-visibility-audit-${date}.pdf`,
-      clientDetails: [["Client", visitorName || "Website owner"], ["Website", audit.websiteUrl], ["Domain", host], ["Audit reference", audit.id || audit._id || "Not available"], ["Audit date", new Date(audit.completedAt || audit.startedAt || Date.now()).toLocaleString()], ["Audit status", pretty(audit.status)], ["Pages fetched", audit.summary?.crawl?.coverage?.pagesFetched ?? pages.length], ["Pages attempted", audit.summary?.crawl?.coverage?.attempted ?? "Not available"]],
+      clientDetails: [["Client", visitorName || "Website owner"], ["Website", audit.websiteUrl], ["Audit date", new Date(audit.completedAt || audit.startedAt || Date.now()).toLocaleString()], ["Pages reviewed", audit.summary?.crawl?.coverage?.pagesFetched ?? pages.length]],
       scoreValue: audit.summary?.aiVisibilityScore,
       scoreLabel: "AI visibility",
       sections: [
-        { heading: "At a glance", lines: [aiScoreExplanation(audit.summary?.aiVisibilityScore), `Overall score: ${fmt(audit.overallScore)} across the categories tested.`, `AI visibility checks: ${aiReport.testedChecks ?? 0} of ${aiReport.totalChecks ?? 0} tested (${aiReport.coveragePercent ?? 0}% coverage).`, `Pages reviewed: ${audit.summary?.crawl?.coverage?.pagesFetched ?? pages.length} · Findings to review: ${issues.length}`] },
+        { heading: "At a glance", lines: [aiScoreExplanation(audit.summary?.aiVisibilityScore), `Overall score: ${fmt(audit.overallScore)} across the categories tested.`, `AI visibility checks: ${aiReport.testedChecks ?? 0} of ${aiReport.totalChecks ?? 0} tested (${aiReport.coveragePercent ?? 0}% coverage).`, `Pages reviewed: ${audit.summary?.crawl?.coverage?.pagesFetched ?? pages.length} · Findings to review: ${issues.length}${issues.length > 5 ? ` · Showing the 5 highest priority below; the JSON export contains all ${issues.length}` : ""}`] },
         { heading: "Recommended next steps", lines: prioritizedFindings(issues, 5).map((item, index) => `${index + 1}. ${pretty(item.severity)} priority — ${item.title}: ${item.recommendation || item.description || "Review the evidence and decide on a fix."}`).concat(issues.length ? [] : ["No findings were recorded. Re-run after meaningful site changes."]) },
         { heading: "Scores by area", lines: categoryScores.length ? categoryScores : ["No category scores were recorded."] },
         ...formatPageSpeedPdfSections(audit.summary?.pagespeed),
