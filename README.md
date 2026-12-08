@@ -1,10 +1,26 @@
 # Website SEO & AI Visibility Audit — Node.js + MongoDB
 
-A website auditing platform covering technical SEO, AI visibility, Lighthouse performance and audit history.
+A website auditing platform covering technical SEO, AI visibility, Lighthouse performance, page accessibility and audit history.
 
 Technical SEO reports also inspect a bounded sample of internal/external links and redirect hops, identify sitemap URLs without internal links, validate social-card metadata and image responses, review hreflang and pagination relationships, inspect selected response-security headers and mixed content, and flag likely duplicate text/canonical chains. The dashboard renders search and social metadata previews from the crawl. These checks are bounded and heuristic; skipped checks and limits are included in the report.
 
 The project is designed to run locally with Docker Compose. The dashboard is available at http://localhost:3000.
+
+## Pluggable audit lenses
+
+The SEO analyzer is the default lens and its existing checks remain available. Audit requests may also select the Accessibility lens; selected lenses analyze the same bounded crawl and are stored on the audit record. Existing records without a lens field are treated as SEO audits.
+
+The Accessibility Buddy includes an owner report with findings, evidence and code suggestions, plus a “Check for me” view for five access profiles and common tasks. It combines static document checks with optional rendered Playwright + axe checks. It does not claim full WCAG conformance. Every report states: “Automated check, not a guarantee. Some problems can only be found by people using the site.” A “What we could not test” list identifies limits such as unconfigured browser checks, manual screen-reader review and task completion.
+
+The user-mode endpoint does not save a name, identity, or profile choices to audit history. A hashed URL/task/profile key caches the result for 24 hours by default. An optional Claude API integration reviews up to four informative image alternatives; without a key, basic missing-alt checks still run. All API responses are validated with Zod. Audit submissions are limited to five per IP per hour using a hashed IP counter.
+
+Run the additive MongoDB migration after deploying the new version:
+
+```bash
+node backend/scripts/migrateLensFields.js
+```
+
+It backfills missing lens values to `seo` and creates TTL indexes for the cache and rate-limit collections. It does not delete existing audits or reports.
 
 ## Stack
 - Node.js 22 + Express API
@@ -25,14 +41,15 @@ The project is designed to run locally with Docker Compose. The dashboard is ava
 2. Set `INTERNAL_API_TOKEN` to a long random value.
 3. Set `PRIVATE_HEALTH_TOKEN` to a separate long random value. This protects the private diagnostics URL.
 4. Configure `PAGESPEED_API_KEY`, `SEARCH_API_URL` and `SEARCH_API_KEY` if required.
-5. For optional rendered accessibility checks, configure `ACCESSIBILITY_BROWSER_WS_ENDPOINT` with a trusted remote Playwright Chromium WebSocket endpoint. Keep this backend-only; without it the standard Lighthouse/document audit remains available and the dashboard explains that browser checks were skipped.
+5. Optional: configure `ACCESSIBILITY_BROWSER_WS_ENDPOINT` with a trusted remote Playwright Chromium WebSocket endpoint to enable rendered DOM, axe, viewport and keyboard checks. Keep it backend-only. Without it, static document checks still run and rendered-only checks appear under “What we could not test.”
+6. Optional: set `ANTHROPIC_API_KEY` to enable sampled image alt-text quality review. The key is used only on the backend.
 6. Start the application:
 
    ```bash
    docker compose up --build -d
    ```
 
-6. Open:
+7. Open:
    - Dashboard: http://localhost:3000
    - Basic API liveness: http://localhost:8001/api/health
    - Private diagnostics: `http://localhost:3000/api/private-health/<PRIVATE_HEALTH_TOKEN>`

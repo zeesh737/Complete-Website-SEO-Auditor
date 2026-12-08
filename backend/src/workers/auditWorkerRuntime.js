@@ -41,7 +41,7 @@ export async function startAuditWorker({
 
     try {
       console.log(`[worker] claimed audit ${job.auditId}; attempt ${job.attemptsMade}/${job.maxAttempts}`);
-      await runAudit(String(job.auditId), job.websiteUrl);
+      await runAudit(String(job.auditId), job.websiteUrl, { lenses: job.lenses || ['seo'] });
       await completeAuditJob(job._id, workerId);
       console.log(`[worker] completed audit ${job.auditId}`);
     } catch (error) {

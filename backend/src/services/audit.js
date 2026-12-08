@@ -9,6 +9,7 @@ import { score } from "./scoring.js";
 import { evaluateAIVisibility } from "./aiVisibility.js";
 import { analyzeTechnicalSeo, technicalSeoIssues } from "./seoIntelligence.js";
 import { compareRenderedPage } from "./renderDiff.js";
+import { runLenses } from "../lib/lenses/index.js";
 
 async function progress(auditId, stage, percent, message, extra = {}) {
   const value = {
@@ -24,14 +25,18 @@ async function progress(auditId, stage, percent, message, extra = {}) {
   );
 }
 
-export async function runAudit(id, input) {
+export async function runAudit(id, input, options = {}) {
   const a = await Audit.findById(id);
   if (!a) throw Error("Audit record not found");
+  const lenses = [...new Set(options.lenses?.length ? options.lenses : a.lenses?.length ? a.lenses : ['seo'])];
+  const userProfiles = Array.isArray(options.profiles) ? options.profiles : [];
+  const userTask = options.task || 'browse';
 
   let { url, host } = await validateURL(input);
   a.status = "running";
   a.websiteUrl = url;
   a.hostname = host;
+  a.lenses = lenses;
   a.error = null;
   a.startedAt = new Date();
   a.progress = {
@@ -95,9 +100,29 @@ export async function runAudit(id, input) {
           crawlErrors: stats.errors
         }
       );
-    });
+    }, { maxPages: cfg.maxPages, timeout: cfg.timeout });
 
     const p = cr.pages;
+    if (!lenses.includes('seo')) {
+      await progress(id, "accessibility", 70, "Reviewing accessibility barriers and evidence", { pagesFetched: p.length, pagesAttempted: cr.attemptedUrls, totalPages: cfg.maxPages });
+      const accessibility = await runLenses(lenses, { accessibility: { pages: p, profiles: userProfiles, task: userTask, includeRendered: true } });
+      await progress(id, "saving_results", 95, "Saving accessibility findings");
+      await Page.deleteMany({ auditId: id });
+      await Issue.deleteMany({ auditId: id });
+      if (p.length) await Page.insertMany(p.map((page) => {
+        const { _analysisText, allLinks, sourceHtml, ...storedPage } = page;
+        return { ...storedPage, auditId: id };
+      }));
+      a.summary = { crawl: { errors: cr.errors, attemptedUrls: cr.attemptedUrls, crawlCap: cr.crawlCap, concurrency: cr.concurrency, coverage: cr.coverage }, lenses: accessibility, accessibility: accessibility.accessibility };
+      a.status = p.length ? "completed" : "failed";
+      a.error = p.length ? null : "Crawler retrieved no HTML pages; inspect crawl errors and worker logs.";
+      a.completedAt = new Date();
+      a.overallScore = accessibility.accessibility?.score ?? null;
+      a.categoryScores = { accessibility: accessibility.accessibility?.score ?? null };
+      a.progress = { stage: a.status, percent: 100, message: a.status === "completed" ? "Accessibility review completed" : a.error, pagesFetched: p.length, pagesAttempted: cr.attemptedUrls, totalPages: cfg.maxPages, updatedAt: new Date() };
+      await a.save();
+      return a;
+    }
     await progress(id, "analysis", 68, "Analyzing content, metadata and structured data", {
       pagesFetched: p.length,
       pagesAttempted: cr.attemptedUrls,
@@ -188,6 +213,13 @@ export async function runAudit(id, input) {
 
     const scoring = score(checks, cfg.weights);
 
+    const lensResults = await runLenses(lenses, {
+      scoring,
+      issues,
+      summary: { aiVisibilityScore: aiVisibility.score },
+      accessibility: { pages: p, profiles: userProfiles, task: userTask, includeRendered: true },
+    });
+
     if (rb.status !== "tested") {
       issues.push({
         category: "technical",
@@ -222,7 +254,7 @@ export async function runAudit(id, input) {
     await Issue.deleteMany({ auditId: id });
     if (p.length) {
       await Page.insertMany(p.map((page) => {
-        const { _analysisText, allLinks, ...storedPage } = page;
+        const { _analysisText, allLinks, sourceHtml, ...storedPage } = page;
         return { ...storedPage, auditId: id };
       }));
     }
@@ -254,6 +286,8 @@ export async function runAudit(id, input) {
       contentEntity: ce,
       externalMentions: mentions,
       aiVisibility,
+      lenses: lensResults,
+      accessibility: lensResults.accessibility || null,
       issueCounts: Object.fromEntries(
         ["critical", "high", "medium", "low"].map((severity) => [
           severity,

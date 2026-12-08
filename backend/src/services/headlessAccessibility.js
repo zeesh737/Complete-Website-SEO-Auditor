@@ -4,6 +4,10 @@ import { wcagCriterionByCode } from './wcag.js';
 
 const focusableSelector = 'a[href],area[href],button,input:not([type="hidden"]),select,textarea,[tabindex]:not([tabindex="-1"])';
 
+export function repeatedFocusIndicatesTrap(visited, focusableCount) {
+  return focusableCount > 1 && [...visited.values()].some((count) => count >= 3);
+}
+
 export async function capturePagePreview(url, strategy = 'mobile') {
   if (!cfg.accessibilityBrowserWsEndpoint) return null;
   let browser;
@@ -149,6 +153,7 @@ async function inspectKeyboard(page) {
   const sequence = [];
   const visited = new Map();
   const focusCandidates = new Map();
+  let trapDetected = false;
   const maxSteps = Math.min(40, Math.max(8, baseline.length * 2));
 
   for (let step = 0; step < maxSteps; step += 1) {
@@ -180,10 +185,13 @@ async function inspectKeyboard(page) {
     if (active.index >= 0 && active.focusVisible && !active.outlineVisible && !active.boxShadowVisible && !active.borderChanged && !active.backgroundChanged) {
       focusCandidates.set(active.index, active);
     }
-    if (active.index >= 0 && visitCount >= 3 && baseline.length > 1) break;
+    if (active.index >= 0 && visitCount >= 3 && repeatedFocusIndicatesTrap(visited, baseline.length)) {
+      trapDetected = true;
+      break;
+    }
   }
 
-  return { sequence: sequence.slice(0, 40), focusCandidates: [...focusCandidates.values()], dialogOpen: dialogs > 0, focusableCount: baseline.length };
+  return { sequence: sequence.slice(0, 40), focusCandidates: [...focusCandidates.values()], dialogOpen: dialogs > 0, focusableCount: baseline.length, trapDetected };
 }
 
 export async function runHeadlessAccessibility(url, strategy = 'mobile') {
@@ -211,6 +219,7 @@ export async function runHeadlessAccessibility(url, strategy = 'mobile') {
       viewport: strategy === 'mobile' ? { width: 390, height: 844 } : { width: 1365, height: 900 },
       deviceScaleFactor: strategy === 'mobile' ? 1 : 1,
       isMobile: strategy === 'mobile',
+      userAgent: cfg.ua,
       serviceWorkers: 'block',
     });
     let requestCount = 0;
@@ -249,6 +258,14 @@ export async function runHeadlessAccessibility(url, strategy = 'mobile') {
     const checkMap = new Map(checks.map((check) => [check.id, check]));
     const findings = axeResults.violations.map(axeFinding);
     const keyboard = await inspectKeyboard(page);
+    const keyboardTrapCriterion = wcagCriterionByCode('2.1.2');
+    checkMap.set('keyboard-trap-review', { id: 'keyboard-trap-review', title: 'Keyboard can move through the page', status: keyboard.trapDetected ? 'failed' : 'passed', wcagCriterion: keyboardTrapCriterion, score: keyboard.trapDetected ? 0 : 100 });
+    if (keyboard.trapDetected) findings.push({
+      id: 'keyboard-trap-review', title: 'Keyboard focus appears trapped', severity: 'high', wcag: '2.1.2 No Keyboard Trap', wcagCriterion: keyboardTrapCriterion,
+      description: 'Repeated Tab presses returned to the same control before the scan could move through the other focusable controls. This can stop someone using only a keyboard from completing a page task.',
+      nodeCount: 1, nodes: [{ selector: keyboard.sequence.at(-1)?.id ? `#${keyboard.sequence.at(-1).id}` : 'body', html: null, explanation: 'The same focus target was observed repeatedly during keyboard navigation.' }],
+      codeSuggestion: { language: 'javascript', code: "dialog.addEventListener('keydown', (event) => {\n  if (event.key === 'Escape') closeDialog();\n  // Keep focus inside a modal only while it is open, then return it to the trigger.\n});", note: 'If this is a modal dialog, keep focus inside only while it is open, provide a working close action, and return focus to the opener when it closes. Otherwise, remove the focus trap.' },
+    });
     {
       const criterion = wcagCriterionByCode('2.4.7');
       const finding = {
@@ -271,7 +288,7 @@ export async function runHeadlessAccessibility(url, strategy = 'mobile') {
 
     const viewportResults = [];
     const originalViewport = page.viewportSize();
-    for (const width of [320, 768, 1280]) {
+    for (const width of [320, 640, 768, 1280]) {
       await page.setViewportSize({ width, height: Math.min(originalViewport?.height || 900, 900) });
       const dimensions = await page.evaluate(() => ({ width: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth }));
       viewportResults.push({ width, overflowPx: Math.max(0, dimensions.scrollWidth - dimensions.width) });
@@ -292,6 +309,25 @@ export async function runHeadlessAccessibility(url, strategy = 'mobile') {
       nodes: [{ selector: 'html', html: null, explanation: `Viewport width ${overflow.width}px; document width ${overflow.width + overflow.overflowPx}px.` }],
       codeSuggestion: { language: 'css', code: 'img, video, iframe { max-width: 100%; }\n.content { min-width: 0; overflow-wrap: anywhere; }', note: 'Find the specific wide element and make it reflow or provide an accessible two-dimensional alternative where allowed.' },
     });
+    const zoomOverflow = viewportResults.find((item) => item.width === 640 && item.overflowPx > 2);
+    const zoomCheck = { id: 'viewport-zoom-200', title: 'Layout at an approximately 200% zoom width', status: zoomOverflow ? 'failed' : 'passed', wcagCriterion: reflowCriterion, score: zoomOverflow ? 0 : 100 };
+    checkMap.set(zoomCheck.id, zoomCheck);
+    if (zoomOverflow) findings.push({
+      id: zoomCheck.id, title: 'Horizontal overflow at a 200% zoom-width simulation', severity: 'medium', wcag: '1.4.10 Reflow', wcagCriterion: reflowCriterion,
+      description: `The page is ${zoomOverflow.overflowPx}px wider than a 640 CSS-pixel viewport, used as a practical 200% zoom-width simulation for a 1280 CSS-pixel viewport. Confirm the result in a browser at 200% zoom.`,
+      nodeCount: 1, nodes: [{ selector: 'html', html: null, explanation: `Viewport width ${zoomOverflow.width}px; document width ${zoomOverflow.width + zoomOverflow.overflowPx}px.` }],
+      codeSuggestion: { language: 'css', code: 'img, video, iframe { max-width: 100%; }\n.content { min-width: 0; overflow-wrap: anywhere; }', note: 'Find and fix the element forcing horizontal scrolling. Confirm the page at 200% browser zoom.' },
+    });
+    const smallTargets = await page.locator('a[href],button,input,select,textarea,[role="button"],[role="link"]').evaluateAll((elements) => elements.map((element) => {
+      const rect = element.getBoundingClientRect();
+      return { selector: element.id ? `#${element.id}` : element.tagName.toLowerCase(), width: Math.round(rect.width), height: Math.round(rect.height), label: (element.textContent || element.getAttribute('aria-label') || '').trim().slice(0, 80) };
+    })).catch(() => []);
+    const undersizedTargets = smallTargets.filter((target) => target.width > 0 && target.height > 0 && (target.width < 24 || target.height < 24)).slice(0, 12);
+    const tightTargets = smallTargets.filter((target) => target.width >= 24 && target.height >= 24 && (target.width < 44 || target.height < 44)).slice(0, 12);
+    checkMap.set('target-size-24', { id: 'target-size-24', title: 'Interactive targets meet the 24 by 24 CSS pixel minimum', status: undersizedTargets.length ? 'failed' : 'passed', wcagCriterion: wcagCriterionByCode('2.5.8'), score: undersizedTargets.length ? 0 : 100 });
+    if (undersizedTargets.length) findings.push({ id: 'target-size-24', title: 'Some buttons or links are smaller than 24 by 24 pixels', severity: 'medium', wcag: '2.5.8 Target Size (Minimum)', wcagCriterion: wcagCriterionByCode('2.5.8'), description: `${undersizedTargets.length} visible interactive target(s) are below 24 CSS pixels in at least one dimension. WCAG allows some exceptions and spacing alternatives, so verify each target in context.`, nodeCount: undersizedTargets.length, nodes: undersizedTargets.map((item) => ({ selector: item.selector, html: null, explanation: `${item.width} × ${item.height} CSS pixels${item.label ? `; ${item.label}` : ''}.` })), codeSuggestion: { language: 'css', code: '.control { min-width: 24px; min-height: 24px; }\n/* For comfortable touch use about 44px or more. */', note: 'Increase the target or provide enough spacing to meet the WCAG target-size exception. Check the surrounding layout and touch use.' } });
+    checkMap.set('target-size-comfort-review', { id: 'target-size-comfort-review', title: 'Review controls smaller than 44 by 44 pixels for touch comfort', status: tightTargets.length ? 'manual_review' : 'passed', wcagCriterion: wcagCriterionByCode('2.5.5'), score: tightTargets.length ? null : 100 });
+    if (tightTargets.length) findings.push({ id: 'target-size-comfort-review', title: 'Some controls may feel tight on touch screens', severity: 'low', wcag: 'Touch comfort review', wcagCriterion: wcagCriterionByCode('2.5.5'), status: 'manual_review', description: `${tightTargets.length} visible controls are smaller than 44 CSS pixels in at least one dimension. This is a comfort recommendation, not a WCAG 2.2 AA failure by itself.`, nodeCount: tightTargets.length, nodes: tightTargets.map((item) => ({ selector: item.selector, html: null, explanation: `${item.width} × ${item.height} CSS pixels${item.label ? `; ${item.label}` : ''}.` })), codeSuggestion: { language: 'css', code: '.control { min-width: 44px; min-height: 44px; }', note: 'Consider a larger touch area or more spacing, especially for frequently used controls.' } });
     const skipLinkFound = await page.locator('a[href^="#"]').evaluateAll((links) => links.some((link) => /skip|main content/i.test(`${link.textContent} ${link.getAttribute('aria-label') || ''}`))).catch(() => false);
     const skipCriterion = wcagCriterionByCode('2.4.1');
     checkMap.set('bypass-blocks-review', { id: 'bypass-blocks-review', title: 'Bypass repeated content', status: 'manual_review', wcagCriterion: skipCriterion, score: null });
@@ -318,8 +354,8 @@ export async function runHeadlessAccessibility(url, strategy = 'mobile') {
           element.style.setProperty('outline-offset', '3px', 'important');
           element.style.setProperty('box-shadow', '0 0 0 6px rgba(225, 29, 72, .24)', 'important');
         });
-        const screenshot = await page.screenshot({ type: 'jpeg', quality: 42, fullPage: false, animations: 'disabled', timeout: 4000 });
-        finding.visualReference = {
+        const screenshot = await target.screenshot({ type: 'jpeg', quality: 48, animations: 'disabled', timeout: 4000 });
+        if (screenshot.length <= 450_000) finding.visualReference = {
           mimeType: 'image/jpeg',
           data: screenshot.toString('base64'),
           selector: node.selector,
@@ -354,7 +390,7 @@ export async function runHeadlessAccessibility(url, strategy = 'mobile') {
       coveragePercent: completedChecks.length ? Math.round((testedChecks / completedChecks.length) * 100) : 0,
       checks: completedChecks,
       findings,
-      keyboard: { focusableCount: keyboard.focusableCount, tabSequence: keyboard.sequence, modalDetected: keyboard.dialogOpen },
+      keyboard: { focusableCount: keyboard.focusableCount, tabSequence: keyboard.sequence, modalDetected: keyboard.dialogOpen, trapDetected: keyboard.trapDetected },
       viewportChecks: viewportResults,
       skipLinkDetected: skipLinkFound,
       requestLimit: 160,

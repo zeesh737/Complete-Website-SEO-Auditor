@@ -26,13 +26,17 @@ export async function get(url, headers = {}, options = {}) {
 }
 
 
-export async function getFollowingRedirects(url, headers = {}, maxRedirects = 5) {
+export async function getFollowingRedirects(url, headers = {}, maxRedirects = 5, options = {}) {
   let currentUrl = url;
+  const timeoutMs = Math.min(30000, Math.max(1000, Number(options.timeout) || cfg.timeout));
+  const deadline = Date.now() + timeoutMs;
 
   for (let hop = 0; hop <= maxRedirects; hop++) {
     await validateURL(currentUrl);
 
-    const response = await get(currentUrl, headers);
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0) throw new Error(`Page fetch exceeded the ${Math.round(timeoutMs / 1000)} second time limit`);
+    const response = await get(currentUrl, headers, { ...options, timeout: Math.min(timeoutMs, remainingMs), retries: 0 });
 
     const redirectStatuses = [301, 302, 303, 307, 308];
 

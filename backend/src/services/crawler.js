@@ -5,7 +5,8 @@ import { sameHost } from './security.js';
 import { createHash } from 'node:crypto';
 
 function extract(url, response) {
-  const $ = cheerio.load(response.data || '');
+  const sourceHtml = typeof response.data === 'string' ? response.data : '';
+  const $ = cheerio.load(sourceHtml);
   const title = $('title').first().text().trim() || null;
   const images = $('img').slice(0, 200).map((_, element) => {
     let src = $(element).attr('src') || $(element).attr('data-src') || '';
@@ -105,6 +106,11 @@ function extract(url, response) {
     } catch {}
   }
   const headers = response.headers || {};
+  const headerSnapshot = Object.fromEntries([
+    'content-type', 'content-language', 'strict-transport-security',
+    'content-security-policy', 'x-content-type-options', 'permissions-policy',
+    'referrer-policy', 'x-frame-options',
+  ].filter((name) => headers[name]).map((name) => [name, String(headers[name]).slice(0, 2000)]));
   const securityHeaders = Object.fromEntries(['strict-transport-security', 'content-security-policy', 'x-content-type-options'].map((name) => [name, headers[name] || null]));
 
   return {
@@ -117,6 +123,7 @@ function extract(url, response) {
     hreflang,
     pagination,
     securityHeaders,
+    headerSnapshot,
     mixedContent,
     certificate,
     robotsMeta: $('meta[name="robots"]').attr('content') || null,
@@ -127,6 +134,7 @@ function extract(url, response) {
     structuredData,
     wordCount: mainText.split(/\s+/).filter(Boolean).length,
     _analysisText: mainText.slice(0, 50000),
+    sourceHtml,
     contentHash: createHash('sha256').update(normalizedContent).digest('hex'),
     fetchStatus: 'success',
     errors: []
@@ -137,7 +145,7 @@ const sleep = (ms) => ms > 0
   ? new Promise(resolve => setTimeout(resolve, ms))
   : Promise.resolve();
 
-export async function crawl(base, host, seed, robot, onProgress = async () => {}) {
+export async function crawl(base, host, seed, robot, onProgress = async () => {}, options = {}) {
   const normalizeCrawlUrl = (value) => {
     try {
       const parsed = new URL(value, base);
@@ -153,6 +161,8 @@ export async function crawl(base, host, seed, robot, onProgress = async () => {}
   const errors = [];
   const active = new Set();
   const concurrency = cfg.crawlConcurrency;
+  const maxPages = Math.max(1, Math.min(10, Number(options.maxPages) || cfg.maxPages));
+  const timeout = Math.min(30000, Math.max(1000, Number(options.timeout) || cfg.timeout));
   let completed = 0;
 
   const processUrl = async (url) => {
@@ -167,7 +177,7 @@ export async function crawl(base, host, seed, robot, onProgress = async () => {}
     }
 
     try {
-      const response = await getFollowingRedirects(url);
+      const response = await getFollowingRedirects(url, {}, 5, { timeout, retries: 0 });
       const finalUrl = response.finalUrl || url;
       if (!sameHost(finalUrl, host)) {
         errors.push({ url, status: 'redirected_outside_site', finalUrl });
@@ -199,8 +209,8 @@ export async function crawl(base, host, seed, robot, onProgress = async () => {}
     return [];
   };
 
-  while ((queue.length || active.size) && seen.size < cfg.maxPages) {
-    while (queue.length && active.size < concurrency && seen.size < cfg.maxPages) {
+  while ((queue.length || active.size) && seen.size < maxPages) {
+    while (queue.length && active.size < concurrency && seen.size < maxPages) {
       const url = queue.shift();
       if (seen.has(url) || !sameHost(url, host)) continue;
       seen.add(url);
@@ -222,7 +232,7 @@ export async function crawl(base, host, seed, robot, onProgress = async () => {}
             pagesAttempted: seen.size,
             errors: errors.length,
             queued: queue.length,
-            maxPages: cfg.maxPages
+            maxPages
           });
           await sleep(cfg.delay);
         }
@@ -241,13 +251,13 @@ export async function crawl(base, host, seed, robot, onProgress = async () => {}
     pages,
     errors,
     attemptedUrls: seen.size,
-    crawlCap: cfg.maxPages,
+    crawlCap: maxPages,
     concurrency,
     coverage: {
       pagesFetched: pages.length,
       attempted: seen.size,
       queuedRemaining: queue.length,
-      capReached: seen.size >= cfg.maxPages
+      capReached: seen.size >= maxPages
     }
   };
 }

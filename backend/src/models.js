@@ -3,13 +3,14 @@ const mixed=mongoose.Schema.Types.Mixed;
 export const Audit=mongoose.model('Audit',new mongoose.Schema({
  ownerId:{type:String,index:true},ownerName:{type:String,trim:true,maxlength:80},websiteUrl:{type:String,required:true},hostname:{type:String,required:true,index:true},
  status:{type:String,enum:['queued','running','completed','failed'],default:'queued',index:true},
+ lenses:{type:[String],default:['seo']},
  startedAt:{type:Date,default:Date.now},completedAt:Date,overallScore:{type:Number,default:null},
  categoryScores:{type:mixed,default:{}},summary:{type:mixed,default:{}},progress:{type:mixed,default:{stage:"queued",percent:0,message:"Waiting for worker"}},error:{type:String,default:null}
 },{timestamps:true}));
 export const Page=mongoose.model('Page',new mongoose.Schema({
  auditId:{type:mongoose.Schema.Types.ObjectId,index:true,required:true},url:String,statusCode:Number,
  title:String,metaDescription:String,canonical:String,robotsMeta:String,headings:mixed,images:[mixed],
- internalLinks:[mixed],structuredData:[mixed],social:mixed,hreflang:[mixed],pagination:[mixed],securityHeaders:mixed,mixedContent:[mixed],certificate:mixed,contentHash:String,wordCount:Number,fetchStatus:String,errors:[String]
+ internalLinks:[mixed],structuredData:[mixed],social:mixed,hreflang:[mixed],pagination:[mixed],securityHeaders:mixed,mixedContent:[mixed],certificate:mixed,contentHash:String,wordCount:Number,fetchStatus:String,errors:[String],headerSnapshot:mixed
 },{timestamps:true}));
 export const Issue=mongoose.model('Issue',new mongoose.Schema({
  auditId:{type:mongoose.Schema.Types.ObjectId,index:true,required:true},category:String,
@@ -35,6 +36,24 @@ export const AccessibilityAudit = mongoose.model('AccessibilityAudit', new mongo
  result: { type: mixed, required: true }
 }, { timestamps: true }));
 
+// A short-lived, profile-aware result cache. The key is a one-way hash of the
+// normalized URL, task and selected profiles; no client IP or name is stored.
+export const AccessibilityCache = mongoose.model('AccessibilityCache', new mongoose.Schema({
+ key: { type: String, required: true, unique: true, index: true },
+ requestedUrl: { type: String, required: true },
+ task: { type: String, required: true },
+ profiles: { type: [String], default: [] },
+ result: { type: mixed, required: true },
+ expiresAt: { type: Date, required: true, index: { expires: 0 } },
+}, { timestamps: true }));
+
+// Hourly request counters use a hashed IP and expire automatically.
+export const AuditRateLimit = mongoose.model('AuditRateLimit', new mongoose.Schema({
+ key: { type: String, required: true, unique: true, index: true },
+ count: { type: Number, default: 0 },
+ expiresAt: { type: Date, required: true, index: { expires: 0 } },
+}, { timestamps: true }));
+
 export const PublicReport = mongoose.model('PublicReport', new mongoose.Schema({
  token: { type: String, required: true, unique: true, index: true },
  report: { type: mixed, required: true },
@@ -46,6 +65,7 @@ export const PublicReport = mongoose.model('PublicReport', new mongoose.Schema({
 export const AuditJob = mongoose.model('AuditJob', new mongoose.Schema({
   auditId: { type: mongoose.Schema.Types.ObjectId, required: true, unique: true, index: true },
   websiteUrl: { type: String, required: true },
+  lenses: { type: [String], default: ['seo'] },
   status: { type: String, enum: ['queued', 'processing', 'completed', 'failed'], default: 'queued', index: true },
   attemptsMade: { type: Number, default: 0 },
   maxAttempts: { type: Number, default: 2 },
