@@ -806,3 +806,18 @@ input:focus,select:focus,textarea:focus{outline:3px solid #6941e82a!important;bo
   .psiMiniScore{min-width:48px}
   .psiMiniScore>b{font-size:8px}
 }
+
+/* Give the homepage's audit preview its own breathing room on phones. */
+@media(max-width:650px){
+  .landingHero{gap:0;padding:25px 18px}
+  .landingTrust{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;margin-top:20px;font-size:11px;line-height:1.45}
+  .landingVisual{display:flex;align-items:stretch;flex-direction:column;gap:12px;min-height:0;margin:34px 0 0;padding:42px 0 0}
+  .landingVisual .lensSwitch{position:relative;top:auto;left:auto;align-self:center;max-width:100%;transform:none}
+  .landingVisual .lensSwitch button{padding:9px 12px;font-size:10px}
+  .landingVisual .auditPreview{align-self:center;width:100%;max-width:440px;padding:15px;border-radius:14px}
+  .landingVisual .floatingTag{display:none}
+  .landingVisual .visualCaption{position:static;align-self:center;max-width:100%;padding:0 4px;text-align:center;line-height:1.5}
+  .landingVisual .visualGlow{width:220px;height:180px}
+  .landingVisual .orbit{width:min(92vw,320px);height:205px}
+  .landingVisual .orbitTwo{width:min(96vw,340px);height:170px}
+}
