@@ -863,9 +863,24 @@ input:focus,select:focus,textarea:focus{outline:3px solid #6941e82a!important;bo
 .reportLensTabs{display:flex;gap:8px;flex-wrap:wrap;padding:6px;border-radius:11px;background:#f1f5f2;width:max-content;max-width:100%}
 .reportLensTabs button{border:0;border-radius:8px;padding:9px 13px;background:transparent;color:var(--ink);font:inherit;cursor:pointer}
 .reportLensTabs button.active{background:#fff;box-shadow:0 1px 4px #162d241a;color:#12634c;font-weight:700}
+.reportLensSwitcher{display:grid;gap:16px;margin:18px 0 20px;padding:20px 22px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(135deg,#fff 0%,#f8fbf9 100%);box-shadow:0 8px 24px #172b2108}
+.reportLensSwitcherHeading .eyebrow{margin:0 0 6px;color:var(--accent);font-size:10px;font-weight:800;letter-spacing:1.1px}
+.reportLensSwitcherHeading h2{margin:0 0 5px;font-size:19px}
+.reportLensSwitcherHeading p:last-child{margin:0;color:var(--muted);font-size:13px}
+.reportLensTopTabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.reportLensTopTabs button{display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:12px;min-width:0;padding:14px 15px;border:1px solid var(--line);border-radius:13px;background:#fff;color:var(--ink);text-align:left;font:inherit;cursor:pointer;transition:border-color .18s,background .18s,box-shadow .18s,transform .18s}
+.reportLensTopTabs button:hover{border-color:#8bb9a6;background:#fcfefc;box-shadow:0 5px 14px #163d2b0a;transform:translateY(-1px)}
+.reportLensTopTabs button.active{border-color:#278466;background:#eff8f3;box-shadow:inset 0 0 0 1px #278466}
+.reportLensIndex{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#eef3f0;color:#476457;font-size:11px;font-weight:800}
+.reportLensTopTabs button.active .reportLensIndex{background:#d8eee2;color:#12634c}
+.reportLensTabCopy{display:grid;gap:4px;min-width:0}
+.reportLensTabCopy strong{font-size:13px}
+.reportLensTabCopy small{color:var(--muted);font-size:11px;line-height:1.45}
+.reportLensTabState{padding:5px 8px;border-radius:999px;background:#f2f4f2;color:#65746b;font-size:10px;font-weight:700;white-space:nowrap}
+.reportLensTopTabs button.active .reportLensTabState{background:#d8eee2;color:#12634c}
 .lensSelector{display:flex;gap:12px;align-items:flex-start;margin-top:15px;padding:14px;border:1px solid var(--line);border-radius:12px;background:#f8faf8;cursor:pointer}
 .lensSelector span{display:grid;gap:5px}.lensSelector small{color:var(--muted);line-height:1.5}
-@media(max-width:650px){.accessibilityModePicker{padding:17px}.accessibilityModeChoices{grid-template-columns:1fr}.buddyPanel{gap:18px;padding:18px}.buddyLanguage{width:100%}.buddySummaryStats{grid-template-columns:1fr}.buddySummaryStats>div{grid-template-columns:auto 1fr;align-items:baseline}.buddySummaryStats b{font-size:20px}.buddyVerdicts{grid-template-columns:1fr}.reportLensTabs{width:100%}.reportLensTabs button{flex:1 1 auto}.buddyProfileGrid{grid-template-columns:1fr}}
+@media(max-width:650px){.accessibilityModePicker{padding:17px}.accessibilityModeChoices{grid-template-columns:1fr}.reportLensSwitcher{gap:13px;padding:16px}.reportLensSwitcherHeading h2{font-size:17px}.reportLensTopTabs{grid-template-columns:1fr}.reportLensTopTabs button{grid-template-columns:32px minmax(0,1fr) auto;padding:12px}.reportLensTabState{font-size:9px}.buddyPanel{gap:18px;padding:18px}.buddyLanguage{width:100%}.buddySummaryStats{grid-template-columns:1fr}.buddySummaryStats>div{grid-template-columns:auto 1fr;align-items:baseline}.buddySummaryStats b{font-size:20px}.buddyVerdicts{grid-template-columns:1fr}.reportLensTabs{width:100%}.reportLensTabs button{flex:1 1 auto}.buddyProfileGrid{grid-template-columns:1fr}}
 
 /* Give the homepage's audit preview its own breathing room on phones. */
 @media(max-width:650px){
