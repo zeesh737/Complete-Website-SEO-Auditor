@@ -3,9 +3,9 @@ import {Audit,Page,Issue,AccessibilityAudit,PublicReport} from './models.js';imp
 import { auditPageAccessibility } from './services/accessibility.js';
 import { pageSpeedPreview } from './services/external.js';
 import { capturePagePreview } from './services/headlessAccessibility.js';
-import { runAccessibilityBuddy } from './services/accessibilityBuddy.js';
 import { consumeAuditRateLimit } from './services/rateLimit.js';
 import { ACCESSIBILITY_PROFILES, ACCESSIBILITY_TASKS, LENS_IDS } from './lib/lenses/contracts.js';
+import { robots } from './services/discovery.js';
 import { allDiagnostics } from './services/diagnostics.js';
 import os from 'node:os';
 import { timingSafeEqual } from 'node:crypto';
@@ -40,7 +40,7 @@ async function enforceAuditRateLimit(req, res) {
  const rate = await consumeAuditRateLimit(req.ip);
  if (rate.allowed) return true;
  res.set('Retry-After', String(Math.max(1, Math.ceil((rate.resetAt.getTime() - Date.now()) / 1000))));
- res.status(429).json({ error: 'Audit limit reached. Please try again after the hourly limit resets.' });
+ res.status(429).json({ error: `Audit limit reached (${rate.limit} per hour). Please try again after the hourly limit resets.` });
  return false;
 }
 const pageSpeedPreviewCache = new Map();
@@ -159,7 +159,7 @@ app.get('/api/accessibility/history/:id', async (req, res) => {
 app.post('/api/accessibility', async (req, res) => {
  const ownerId = requireOwner(req, res); if (!ownerId) return;
  if (!await enforceAuditRateLimit(req, res)) return;
- const parsed = z.object({ url: z.string().min(1).max(2048), strategy: z.enum(['mobile', 'desktop']).default('mobile'), includeHeadless: z.boolean().default(false), ownerName: z.string().trim().min(1).max(80).optional() }).safeParse(req.body);
+ const parsed = z.object({ url: z.string().min(1).max(2048), strategy: z.enum(['mobile', 'desktop']).default('mobile'), includeHeadless: z.boolean().default(false), ownerName: z.string().trim().min(1).max(80).optional(), userNeeds: z.object({ profiles: z.array(z.enum(ACCESSIBILITY_PROFILES)).min(1).max(ACCESSIBILITY_PROFILES.length), task: z.enum(ACCESSIBILITY_TASKS) }).nullable().optional() }).safeParse(req.body);
  if (!parsed.success) return res.status(400).json({ error: 'Provide a valid public HTTP(S) page URL and a mobile or desktop strategy.' });
  let validated;
  try { validated = await validateURL(parsed.data.url); }
@@ -167,7 +167,7 @@ app.post('/api/accessibility', async (req, res) => {
  try {
   const policy = await robots(validated.url);
   if (policy.parser?.isAllowed(validated.url, cfg.ua) === false) return res.status(403).json({ error: 'The site’s robots.txt does not allow this audit crawler to access the requested page.' });
-  const result = await auditPageAccessibility(validated.url, parsed.data.strategy, { includeHeadless: parsed.data.includeHeadless });
+  const result = await auditPageAccessibility(validated.url, parsed.data.strategy, { includeHeadless: parsed.data.includeHeadless, userNeeds: parsed.data.userNeeds || null });
   const saved = await AccessibilityAudit.create({
    ownerId,
    ownerName: parsed.data.ownerName,
@@ -182,27 +182,12 @@ app.post('/api/accessibility', async (req, res) => {
    testedChecks: result.testedChecks,
    totalChecks: result.totalChecks,
    coveragePercent: result.coveragePercent,
+   userNeedsSummary: result.userNeeds ? { profiles: result.userNeeds.profiles, task: result.userNeeds.task, score: result.userNeeds.score } : null,
    result
   });
   res.json({ ...result, auditId: String(saved._id), createdAt: saved.createdAt });
  } catch (error) {
   res.status(502).json({ error: error.message || 'The accessibility audit could not be completed.' });
- }
-});
-app.post('/api/check-for-me', async (req, res) => {
- if (!await enforceAuditRateLimit(req, res)) return;
- const parsed = z.object({
-  url: z.string().min(1).max(2048),
-  profiles: z.array(z.enum(ACCESSIBILITY_PROFILES)).min(1).max(ACCESSIBILITY_PROFILES.length),
-  task: z.enum(ACCESSIBILITY_TASKS),
-  language: z.enum(['en', 'hi']).default('en'),
- }).safeParse(req.body);
- if (!parsed.success) return res.status(400).json({ error: 'Enter a public page URL, choose at least one profile, and select a task.' });
- try {
-  const result = await runAccessibilityBuddy({ rawUrl: parsed.data.url, profiles: parsed.data.profiles, task: parsed.data.task, language: parsed.data.language });
-  return res.set('Cache-Control', 'no-store').json(result);
- } catch (error) {
-  return res.status(error.statusCode || 400).json({ error: error.message || 'The accessibility check could not be completed.' });
  }
 });
 app.post('/api/audits',async(req,res)=>{

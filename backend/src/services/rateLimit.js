@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { AuditRateLimit } from '../models.js';
+import { cfg } from '../config.js';
 
 const HOUR_MS = 60 * 60 * 1000;
-const LIMIT = 5;
 
 export async function consumeAuditRateLimit(ipAddress) {
   const now = Date.now();
@@ -21,5 +21,6 @@ export async function consumeAuditRateLimit(ipAddress) {
     if (error?.code !== 11000) throw error;
     row = await AuditRateLimit.findOneAndUpdate({ key }, { $inc: { count: 1 } }, { new: true }).lean();
   }
-  return { allowed: (row?.count || 0) <= LIMIT, limit: LIMIT, resetAt: expiresAt, remaining: Math.max(0, LIMIT - (row?.count || 0)) };
+  const limit = cfg.auditRateLimitPerHour;
+  return { allowed: (row?.count || 0) <= limit, limit, resetAt: expiresAt, remaining: Math.max(0, limit - (row?.count || 0)) };
 }

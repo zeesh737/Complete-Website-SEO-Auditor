@@ -47,6 +47,7 @@ export const cfg = {
   maxPages: Math.min(10, Math.max(1, +(process.env.MAX_CRAWL_PAGES || 10))),
   timeout: Math.min(30000, Math.max(1000, +(process.env.REQUEST_TIMEOUT_MS || 30000))),
   accessibilityCacheHours: Math.max(1, +(process.env.ACCESSIBILITY_CACHE_HOURS || 24)),
+  auditRateLimitPerHour: Math.min(100, Math.max(1, +(process.env.AUDIT_RATE_LIMIT_PER_HOUR || 20))),
   anthropicApiKey: process.env.ANTHROPIC_API_KEY || '',
   anthropicModel: process.env.ANTHROPIC_MODEL || '',
   delay: +(process.env.CRAWL_DELAY_MS || 100),
