@@ -772,3 +772,37 @@ input:focus,select:focus,textarea:focus{outline:3px solid #6941e82a!important;bo
 @keyframes copyReportSpin{to{transform:rotate(360deg)}}
 @media(max-width:640px){.clientReportHeader{align-items:flex-start;flex-direction:column}.clientReportHeader a{align-self:flex-start}.clientReportFooter{align-items:flex-start;flex-direction:column}}
 @media(prefers-reduced-motion:reduce){.copyReportSpinner{animation:none!important}}
+
+/* Mobile layout corrections: prevent flex children and long contact details from
+   widening the page, and keep the homepage call to action inside its panel. */
+@media(max-width:650px){
+  html,body{max-width:100%;overflow-x:clip}
+  main{width:100%;max-width:100%;padding-inline:14px}
+  .landingPage,.landingCards,.landingCard,.landingBottom{width:100%;min-width:0;max-width:100%}
+  .landingCard{padding:22px 20px;min-height:0}
+  .landingBottom{display:flex;align-items:flex-start;flex-direction:column;flex-wrap:nowrap;gap:12px;padding:16px}
+  .landingBottom>div{width:100%;min-width:0;flex:1 1 auto}
+  .landingBottom button{display:flex;align-items:center;justify-content:center;align-self:stretch;width:100%;min-width:0;max-width:100%;margin:0!important;padding:12px 14px;white-space:normal;text-align:center;line-height:1.35;box-sizing:border-box}
+  .siteFooter{width:100%;max-width:100%;padding-inline:14px!important}
+  .siteFooterInner,.siteFooterBrand,.siteFooterLinks{width:100%;min-width:0;max-width:100%}
+  .siteFooterBrand{align-items:flex-start}
+  .siteFooterBrand>div{min-width:0;max-width:100%}
+  .siteFooterBrand .siteFooterDesignation{width:auto;max-width:100%;white-space:normal}
+  .siteFooterLinks{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+  .siteFooterLinks a{display:flex;width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+  .siteFooterLinkText{flex:1 1 auto;min-width:0}
+  .siteFooterLinkText strong{overflow-wrap:anywhere;word-break:break-word}
+  .siteFooterBottom{width:100%;min-width:0}
+  .psiMetricRows{grid-template-columns:minmax(0,1fr)}
+  .psiScoreStrip{gap:clamp(8px,4vw,22px)}
+}
+@media(max-width:380px){
+  main{padding-inline:11px}
+  .landingBottom{padding:13px}
+  .landingBottom>div{min-width:0}
+  .siteFooter{padding-inline:11px!important}
+  .siteFooterLinks a{gap:8px;padding:10px}
+  .siteFooterLinkText strong{font-size:11px}
+  .psiMiniScore{min-width:48px}
+  .psiMiniScore>b{font-size:8px}
+}
