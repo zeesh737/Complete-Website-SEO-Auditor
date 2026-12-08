@@ -4,6 +4,7 @@ import { cfg } from '../config.js';
 import { getFollowingRedirects } from './http.js';
 import { wcagCriteria } from './wcag.js';
 import { runHeadlessAccessibility } from './headlessAccessibility.js';
+import { analyzeAccessibilityLens } from '../lib/lenses/accessibility/index.js';
 
 const wcagByAudit = {
   'color-contrast': '1.4.3 Contrast (Minimum)',
@@ -323,7 +324,7 @@ function mergeHeadlessResult(result, headless) {
     limitations: `${result.limitations} Rendered-browser check: ${headless.limitations}` };
 }
 
-export async function auditPageAccessibility(url, strategy = 'mobile', { includeHeadless = false } = {}) {
+export async function auditPageAccessibility(url, strategy = 'mobile', { includeHeadless = false, userNeeds = null } = {}) {
   let pageHtml = '';
   let pageUrl = url;
   let pageError = null;
@@ -337,6 +338,35 @@ export async function auditPageAccessibility(url, strategy = 'mobile', { include
   }
 
   let lighthouseError = null;
+  const addUserNeeds = async (result) => {
+    if (!userNeeds?.profiles?.length || !pageHtml) return result;
+    const needs = await analyzeAccessibilityLens({
+      pages: [{ url: pageUrl, sourceHtml: pageHtml }],
+      profiles: userNeeds.profiles,
+      task: userNeeds.task,
+      includeRendered: false,
+    });
+    return {
+      ...result,
+      userNeeds: {
+        enabled: true,
+        profiles: needs.profiles,
+        task: needs.task,
+        score: needs.score,
+        findings: needs.findings,
+        blockers: needs.blockers,
+        verdicts: needs.verdicts,
+        testedChecks: needs.testedChecks,
+        passedChecks: needs.passedChecks,
+        coveragePercent: needs.coveragePercent,
+        notTested: [
+          'The user-needs scores use the fetched HTML for this page. Rendered DOM, keyboard-path, screen-reader, contrast, and viewport checks are only available in the main audit when rendered browser checks run; they are not included in these profile scores.',
+          ...(needs.notTested || []).filter((item) => !/rendered DOM, color contrast, keyboard navigation, and viewport checks were unavailable/i.test(item)),
+        ],
+        limitations: 'Automated check, not a guarantee. These user-needs summaries are based on the page HTML and detected findings; they cannot confirm a complete user journey or replace people testing with assistive technology.',
+      },
+    };
+  };
   if (cfg.psi) {
     try {
       const params = new URLSearchParams();
@@ -346,9 +376,9 @@ export async function auditPageAccessibility(url, strategy = 'mobile', { include
       params.append('key', cfg.psi);
       const response = await axios.get('https://www.googleapis.com/pagespeedonline/v5/runPagespeed', { timeout: 90000, params });
       const result = normalizeLighthouseAccessibility(response.data, url, strategy, pageUrl);
-      if (!includeHeadless) return result;
+      if (!includeHeadless) return await addUserNeeds(result);
       const headless = await runHeadlessAccessibility(url, strategy);
-      return headless.unavailable ? { ...result, headlessNotice: headless.notice } : mergeHeadlessResult(result, headless);
+      return await addUserNeeds(headless.unavailable ? { ...result, headlessNotice: headless.notice } : mergeHeadlessResult(result, headless));
     } catch (error) {
       lighthouseError = error.response?.data?.error?.message || error.message;
     }
@@ -361,9 +391,9 @@ export async function auditPageAccessibility(url, strategy = 'mobile', { include
   result.reason = lighthouseError;
   result.fetchWarning = pageError;
   result.limitations = 'This is a limited HTML-only scan. It cannot inspect rendered styles, dynamic content, keyboard behavior, or screen-reader output. Configure PageSpeed Insights for Lighthouse checks and manually review the page.';
-  if (!includeHeadless) return result;
+  if (!includeHeadless) return await addUserNeeds(result);
   const headless = await runHeadlessAccessibility(url, strategy);
   if (headless.unavailable) result.headlessNotice = headless.notice;
   else Object.assign(result, mergeHeadlessResult(result, headless));
-  return result;
+  return await addUserNeeds(result);
 }

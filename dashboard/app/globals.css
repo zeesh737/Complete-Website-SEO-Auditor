@@ -896,3 +896,127 @@ input:focus,select:focus,textarea:focus{outline:3px solid #6941e82a!important;bo
   .landingVisual .orbit{width:min(92vw,320px);height:205px}
   .landingVisual .orbitTwo{width:min(96vw,340px);height:170px}
 }
+.userNeedsOptions{margin-top:4px}
+.userNeedsControls{display:grid;gap:14px;padding:16px;border-top:1px solid var(--line);background:#fbfdfb}
+.userNeedsControls fieldset{margin:0;padding:14px;border:1px solid var(--line);border-radius:11px}
+.userNeedsControls legend{padding:0 6px;font-weight:700}
+.userNeedsControls>label{display:grid;gap:7px;font-weight:650}
+.userNeedsControls select{width:100%;max-width:420px}
+.userNeedsControls p{margin:0}
+.historyNeedsBadge{display:inline-flex!important;width:max-content;padding:4px 8px;border:1px solid #cce4d8;border-radius:999px;background:#f0f8f3;color:#176548!important;font-weight:650}
+@media(max-width:650px){.userNeedsControls{padding:12px}.userNeedsControls select{max-width:none}}
+
+/* Floating product vocabulary adds depth to the homepage hero; each label is
+   independently draggable by pointer or keyboard. */
+.heroWordCloud{position:absolute;z-index:1;inset:0;overflow:hidden;pointer-events:none}
+.heroParticles{position:absolute!important;z-index:1!important;inset:0!important;width:100%!important;height:100%!important;overflow:hidden;pointer-events:none!important;mask-image:linear-gradient(90deg,transparent 0%,transparent 32%,#000 55%,#000 100%)}
+.heroParticles canvas{display:block;width:100%!important;height:100%!important;pointer-events:none!important}
+.heroWordSlot{
+  position:absolute;z-index:1;display:inline-flex;align-items:center;justify-content:center;
+  min-width:0;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;
+  background:transparent!important;color:inherit!important;box-shadow:none!important;
+  transform:translate3d(var(--drag-x,0px),var(--drag-y,0px),0)!important;
+  cursor:grab;touch-action:none;pointer-events:auto;user-select:none;-webkit-user-select:none;
+}
+.heroWordSlot:hover:not(:disabled),.heroWordSlot:active:not(:disabled){
+  background:transparent!important;box-shadow:none!important;
+  transform:translate3d(var(--drag-x,0px),var(--drag-y,0px),0)!important;
+}
+.heroWordSlot:active{cursor:grabbing}
+.heroWordSlot:focus-visible{outline:2px solid #dcff62!important;outline-offset:4px!important}
+.heroWordSlot.isDragging{z-index:4!important;cursor:grabbing}
+.heroWordSlot.isDragging .heroWord{animation-play-state:paused!important;opacity:.94;border-color:#dcff6280;background:#dcff6218}
+.heroWord{
+  position:relative;display:inline-flex;align-items:center;gap:7px;padding:8px 11px;
+  border:1px solid #ffffff24;border-radius:7px;background:#ffffff08;
+  color:#e9e5f3;font-family:"DM Mono",ui-monospace,monospace;font-size:10px;
+  font-weight:700;letter-spacing:.13em;line-height:1;white-space:nowrap;
+  text-shadow:0 2px 18px #0b091355;opacity:.52;will-change:transform;
+  animation-duration:15s;animation-timing-function:ease-in-out;animation-iteration-count:infinite;
+  animation-delay:var(--word-delay,0s);
+}
+.heroWord:before{content:"";width:5px;height:5px;border-radius:50%;background:#dcff62;box-shadow:0 0 10px #dcff6280}
+.heroWordSlot.heroWordSeo{top:12%;left:47%}.heroWordSlot.heroWordSeo .heroWord{animation-name:heroWordDriftOne;animation-duration:24s}
+.heroWordSlot.heroWordAi{top:21%;right:7%}.heroWordSlot.heroWordAi .heroWord{color:#dcffb0;border-color:#dcff6230;animation-name:heroWordDriftTwo;animation-duration:28s}
+.heroWordSlot.heroWordAccess{right:4%;bottom:11%}.heroWordSlot.heroWordAccess .heroWord{animation-name:heroWordDriftThree;animation-duration:26s}
+.heroWordSlot.heroWordCrawl{top:55%;left:45%}.heroWordSlot.heroWordCrawl .heroWord{animation-name:heroWordDriftTwo;animation-duration:22s}
+.heroWordSlot.heroWordSchema{left:56%;bottom:9%}.heroWordSlot.heroWordSchema .heroWord{animation-name:heroWordDriftOne;animation-duration:30s}
+.heroWordSlot.heroWordSpeed{top:42%;right:3%}.heroWordSlot.heroWordSpeed .heroWord{color:#d9d1ff;border-color:#a994ff35;animation-name:heroWordDriftThree;animation-duration:25s}
+.heroWordSlot.heroWordSignals{top:76%;left:48%}.heroWordSlot.heroWordSignals .heroWord{animation-name:heroWordDriftTwo;animation-duration:28s}
+@keyframes heroWordDriftOne{0%,100%{transform:translate3d(0,0,0) rotate(-3deg)}50%{transform:translate3d(11px,-10px,0) rotate(2deg)}}
+@keyframes heroWordDriftTwo{0%,100%{transform:translate3d(0,0,0) rotate(2deg)}50%{transform:translate3d(-9px,12px,0) rotate(-2deg)}}
+@keyframes heroWordDriftThree{0%,100%{transform:translate3d(0,0,0) rotate(-2deg)}50%{transform:translate3d(8px,10px,0) rotate(3deg)}}
+@media(max-width:900px){
+  .heroWordSlot.heroWordSeo{top:51%;left:4%}.heroWordSlot.heroWordCrawl{top:69%;left:5%}
+  .heroWordSlot.heroWordSignals{top:82%;left:auto;right:5%}.heroWordSlot.heroWordSchema{left:5%;bottom:7%}
+}
+@media(max-width:650px){
+  .heroWord{padding:7px 8px;font-size:8px;letter-spacing:.1em;opacity:.46}
+  .heroWordSlot.heroWordSeo{top:41%;left:3%}.heroWordSlot.heroWordAi{top:4%;right:4%}
+  .heroWordSlot.heroWordAccess{right:3%;bottom:10%}.heroWordSlot.heroWordCrawl{top:59%;left:3%}
+  .heroWordSlot.heroWordSchema{left:3%;bottom:3%}.heroWordSlot.heroWordSpeed{top:54%;right:3%}
+  .heroWordSlot.heroWordSignals{top:66%;right:3%}
+}
+@media(prefers-reduced-motion:reduce){.heroWord{animation:none!important;will-change:auto}}
+@media(prefers-reduced-motion:reduce){.heroParticles{display:none!important}}
+
+/* Keep checkbox focus visible without leaving a tight browser outline around
+   the control; the whole option card carries the keyboard focus indicator. */
+.accessibilityPage form .headlessToggle input[type="checkbox"]:focus,
+.accessibilityPage form .headlessToggle input[type="checkbox"]:focus-visible{
+  outline:none!important;
+  box-shadow:none!important;
+}
+.accessibilityPage form .headlessToggle:focus-within{
+  outline:2px solid #8bb9a6;
+  outline-offset:2px;
+}
+
+/* Match accessibility exports to the AI report action row. */
+.accessibilityResultTools{align-items:flex-start;gap:16px}
+.accessibilityReportActions,.accessibilityHistoryActions{
+  align-items:flex-start;
+  justify-content:flex-start;
+  gap:8px;
+}
+.accessibilityReportActions>button,.accessibilityHistoryActions>button,
+.accessibilityReportActions .shareReportControl>button,
+.accessibilityHistoryActions .shareReportControl>button{
+  min-height:42px;
+  padding:10px 14px;
+  border-radius:10px;
+  white-space:nowrap;
+  line-height:1.25;
+}
+.accessibilityReportActions .shareReportControl,
+.accessibilityHistoryActions .shareReportControl{
+  display:inline-flex;
+  align-items:flex-start;
+  flex-direction:column;
+  gap:4px;
+}
+.accessibilityReportActions .shareReportControl small,
+.accessibilityHistoryActions .shareReportControl small{
+  max-width:230px;
+  min-height:1.35em;
+  color:#647469;
+  font-size:9px;
+  line-height:1.35;
+}
+.accessibilityPage{gap:20px}
+.accessibilityPage>.card{margin-bottom:0}
+.accessibilityPage .grid{gap:12px}
+.liveProgress{margin-top:18px}
+.accessibilityPage>.accessibilityAuditComplete{margin:0}
+.accessibilityHistoryReport>.accessibilityAuditComplete{margin:0 0 20px}
+@media(max-width:650px){
+  .accessibilityResultTools{gap:14px}
+  .accessibilityReportActions,.accessibilityHistoryActions{width:100%;flex-basis:100%;gap:8px}
+  .accessibilityReportActions>button,.accessibilityHistoryActions>button,
+  .accessibilityReportActions .shareReportControl,
+  .accessibilityHistoryActions .shareReportControl{flex:1 1 calc(50% - 8px);min-width:0}
+  .accessibilityReportActions .shareReportControl>button,
+  .accessibilityHistoryActions .shareReportControl>button{width:100%;white-space:normal}
+  .accessibilityReportActions .shareReportControl small,
+  .accessibilityHistoryActions .shareReportControl small{max-width:none}
+}

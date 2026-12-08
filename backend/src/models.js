@@ -33,6 +33,7 @@ export const AccessibilityAudit = mongoose.model('AccessibilityAudit', new mongo
  testedChecks: Number,
  totalChecks: Number,
  coveragePercent: Number,
+ userNeedsSummary: { type: mixed, default: null },
  result: { type: mixed, required: true }
 }, { timestamps: true }));
 

@@ -12,7 +12,7 @@ The SEO analyzer is the default lens and its existing checks remain available. A
 
 The Accessibility Buddy includes an owner report with findings, evidence and code suggestions, plus a “Check for me” view for five access profiles and common tasks. It combines static document checks with optional rendered Playwright + axe checks. It does not claim full WCAG conformance. Every report states: “Automated check, not a guarantee. Some problems can only be found by people using the site.” A “What we could not test” list identifies limits such as unconfigured browser checks, manual screen-reader review and task completion.
 
-The user-mode endpoint does not save a name, identity, or profile choices to audit history. A hashed URL/task/profile key caches the result for 24 hours by default. An optional Claude API integration reviews up to four informative image alternatives; without a key, basic missing-alt checks still run. All API responses are validated with Zod. Audit submissions are limited to five per IP per hour using a hashed IP counter.
+The user-mode endpoint does not save a name, identity, or profile choices to audit history. A hashed URL/task/profile key caches the result for 24 hours by default. An optional Claude API integration reviews up to four informative image alternatives; without a key, basic missing-alt checks still run. All API responses are validated with Zod. Audit submissions are limited to 20 per IP per hour by default using a hashed IP counter. Set `AUDIT_RATE_LIMIT_PER_HOUR` to change the cap (1–100).
 
 Run the additive MongoDB migration after deploying the new version:
 
