@@ -412,6 +412,7 @@ function compactReport(report) {
     accessibilityStrategy: accessibility ? report.strategy : undefined,
     accessibilityHeadless: accessibility ? report.headless || null : undefined,
     accessibilityChecks: accessibility ? report.checks || [] : undefined,
+    accessibilityLens: accessibility ? null : report.summary?.accessibility || null,
     renderingCheck: accessibility ? null : (() => {
       const check = report.summary?.renderingDiff;
       if (!check || check.status !== "tested") return null;
@@ -506,6 +507,7 @@ function ClientReportView({ report }) {
       {!accessibility && <ClientPageSpeedReport data={report.pageSpeed} />}
       {!accessibility && report.renderingCheck?.status === "tested" && <RenderingCheckPanel data={report.renderingCheck} />}
       {!accessibility && <ClientAiSeoDetails report={report} />}
+      {!accessibility && report.accessibilityLens && <ClientAccessibilityLensDetails data={report.accessibilityLens} />}
       {accessibility && <ClientAccessibilityDetails report={report} />}
        <section className="card clientReportActions"><div className="clientReportSectionHeading"><div><p className="eyebrow">ACTION PLAN</p><h2>Recommended next steps</h2><p>Start with the highest-priority items. Open a finding only when you need its evidence or code example.</p></div><span>{report.findings?.length || 0} finding{report.findings?.length === 1 ? "" : "s"}</span></div>{findings.length ? findings.map((finding,i)=><article className="recommendation clientReportFinding" key={`${finding.title}-${i}`}><div className="rowBetween"><h3>{i+1}. {finding.title}</h3><span className={`severity ${finding.severity}`}>{pretty(finding.severity)}</span></div><p>{finding.description || "The audit identified an item to review."}</p><p className="clientReportSeverityMeaning">{severityMeaning(finding.severity)}</p><div className="clientReportFindingMeta"><span>Status: {pretty(finding.status || "open")}</span>{finding.effort && <span>Effort: {pretty(finding.effort)}</span>}{finding.impact && <span>Expected impact: {pretty(finding.impact)}</span>}{finding.wcag && <span>{finding.wcag}</span>}</div>{finding.recommendation && <p><b>Suggested change:</b> {finding.recommendation}</p>}{finding.implementationSteps?.length > 0 && <details className="clientReportCode"><summary>Show steps to fix</summary><ol>{finding.implementationSteps.map((step,index)=><li key={index}>{step}</li>)}</ol></details>}{finding.code && <details className="clientReportCode"><summary>View example code{finding.language ? ` (${finding.language})` : ""}</summary><pre><code>{finding.code}</code></pre></details>}{finding.verification && <details className="clientReportCode"><summary>How to verify the fix</summary><p>{finding.verification}</p></details>}{finding.nodes?.length > 0 && <details className="clientReportCode"><summary>View affected elements ({finding.nodeCount ?? finding.nodes.length})</summary><ul>{finding.nodes.map((node,nodeIndex)=><li key={`${node.selector || "node"}-${nodeIndex}`}><b>{node.selector || "Selector unavailable"}</b>{node.explanation && <p>{node.explanation}</p>}{node.html && <pre><code>{node.html}</code></pre>}</li>)}</ul></details>}{finding.visualReference?.data && <details className="clientReportCode"><summary>View page example</summary><figure className="clientFindingVisual"><img src={`data:${finding.visualReference.mimeType || "image/jpeg"};base64,${finding.visualReference.data}`} alt={`Highlighted affected element: ${finding.visualReference.selector || finding.title}`} /><figcaption>{finding.visualReference.note || "Affected element highlighted in the page preview."}</figcaption></figure></details>}</article>) : <div className="clientReportEmpty"><b>No automated findings were recorded.</b><p>Review the score context and audit scope below; a clean automated scan is not a guarantee that every issue was detected.</p></div>}{allFindings.length > findings.length && <details className="clientReportMoreFindings"><summary>View all {allFindings.length} findings</summary>{allFindings.slice(5).map((finding,i)=><article className="recommendation clientReportFinding" key={`${finding.title}-more-${i}`}><div className="rowBetween"><h3>{i+6}. {finding.title}</h3><span className={`severity ${finding.severity}`}>{pretty(finding.severity)}</span></div><p>{finding.description || "The audit identified an item to review."}</p>{finding.recommendation && <p><b>Suggested change:</b> {finding.recommendation}</p>}{finding.implementationSteps?.length > 0 && <details className="clientReportCode"><summary>Show steps to fix</summary><ol>{finding.implementationSteps.map((step,index)=><li key={index}>{step}</li>)}</ol></details>}{finding.code && <details className="clientReportCode"><summary>View example code{finding.language ? ` (${finding.language})` : ""}</summary><pre><code>{finding.code}</code></pre></details>}{finding.verification && <details className="clientReportCode"><summary>How to verify the fix</summary><p>{finding.verification}</p></details>}{finding.nodes?.length > 0 && <details className="clientReportCode"><summary>View affected elements ({finding.nodeCount ?? finding.nodes.length})</summary><ul>{finding.nodes.map((node,nodeIndex)=><li key={`${node.selector || "node"}-${nodeIndex}`}><b>{node.selector || "Selector unavailable"}</b>{node.explanation && <p>{node.explanation}</p>}{node.html && <pre><code>{node.html}</code></pre>}</li>)}</ul></details>}{finding.visualReference?.data && <details className="clientReportCode"><summary>View page example</summary><figure className="clientFindingVisual"><img src={`data:${finding.visualReference.mimeType || "image/jpeg"};base64,${finding.visualReference.data}`} alt={`Highlighted affected element: ${finding.visualReference.selector || finding.title}`} /><figcaption>{finding.visualReference.note || "Affected element highlighted in the page preview."}</figcaption></figure></details>}</article>)}</details>}</section>
       {pageIssues.length > 0 && <section className="card"><div className="clientReportSectionHeading"><div><p className="eyebrow">CRAWL COVERAGE</p><h2>Pages reviewed</h2><p>Pages fetched by the website crawler and any findings associated with them.</p></div><span>{pageIssues.length} page{pageIssues.length === 1 ? "" : "s"}</span></div><div className="tableWrap"><table><thead><tr><th>Page</th><th>HTTP status</th><th>Words</th><th>Page signals</th><th>Findings</th></tr></thead><tbody>{pageIssues.map((page,i)=><tr key={`${page.url}-${i}`}><td><a href={page.url} target="_blank" rel="noreferrer">{page.title || page.url}</a><small>{page.url}</small></td><td>{page.statusCode ?? "—"}</td><td>{page.wordCount ?? "—"}</td><td>{page.metaDescription && <small>Description: {page.metaDescription}</small>}{page.canonical && <small>Canonical: {page.canonical}</small>}{page.language && <small>Language: {page.language}</small>}{page.structuredDataTypes?.length > 0 && <small>Structured data: {page.structuredDataTypes.join(", ")}</small>}{page.hreflang?.length > 0 && <small>Language alternates: {page.hreflang.length}</small>}</td><td>{page.findings.length ? page.findings.map((f)=>f.title).join(" · ") : "No page-specific findings recorded"}</td></tr>)}</tbody></table></div></section>}
@@ -513,6 +515,11 @@ function ClientReportView({ report }) {
     </main>
   );
 }
+function ClientAccessibilityLensDetails({ data }) {
+  const findings = data.findings || [];
+  return <section className="card clientAuditEvidence"><div className="clientReportSectionHeading"><div><p className="eyebrow">ACCESSIBILITY LENS</p><h2>Accessibility review</h2><p>Automated checks on the pages included in this audit. This is not a guarantee of full accessibility.</p></div><span>{data.score == null ? "Not tested" : `${data.score}/100`}</span></div><div className="clientAuditSummaryGrid"><article><small>Checks tested</small><b>{data.testedChecks ?? 0}</b></article><article><small>Checks passed</small><b>{data.passedChecks ?? 0}</b></article><article><small>Items to review</small><b>{findings.length}</b></article></div><p>Automated check, not a guarantee. Some problems can only be found by people using the site.</p>{findings.length ? <div className="tableWrap"><table><thead><tr><th>Priority</th><th>Issue and page</th><th>Suggested next step</th></tr></thead><tbody>{findings.map((finding) => <tr key={finding.id}><td>{pretty(finding.severity)}</td><td><b>{finding.title}</b><small>{finding.pageUrl}{finding.elementSelector ? ` · ${finding.elementSelector}` : ""}</small><p>{finding.message}</p></td><td>{finding.fixSuggestion?.note || "Review the affected element and retest with keyboard or assistive technology."}{finding.fixSuggestion?.code && <pre>{finding.fixSuggestion.code}</pre>}</td></tr>)}</tbody></table></div> : <p>No major problems found in what we could test.</p>}{data.notTested?.length > 0 && <details className="clientPageSpeedDetails"><summary>What we could not test <span>{data.notTested.length}</span></summary><ul>{data.notTested.map((item) => <li key={item}>{item}</li>)}</ul></details>}</section>;
+}
+
 function ClientAccessibilityDetails({ report }) {
   const checks = report.accessibilityChecks || [];
   const headless = report.accessibilityHeadless;
@@ -853,6 +860,60 @@ function NamePrompt({ initialName = "", onContinue, onCancel }) {
     if (cleanName) onContinue(cleanName);
   }
   return <div className="namePromptBackdrop"><section className="namePromptDialog" role="dialog" aria-modal="true" aria-labelledby="visitor-name-title" aria-describedby="visitor-name-description"><span className="namePromptMark" aria-hidden="true">✦</span><p className="eyebrow">BEFORE WE BEGIN</p><h2 id="visitor-name-title">Would love to know your name</h2><p id="visitor-name-description" className="muted">We’ll use it to label your saved audit history on this browser.</p><form onSubmit={submit}><label htmlFor="visitor-name">Your name</label><input id="visitor-name" autoFocus autoComplete="given-name" maxLength={80} value={name} onChange={(event) => setName(event.target.value)} placeholder="Enter your name" required/><div className="namePromptActions"><button type="button" className="secondaryButton" onClick={onCancel}>Cancel</button><button type="submit" disabled={!name.trim()}>Continue</button></div></form></section></div>;
+}
+
+const buddyProfiles = [
+  ["screen_reader", "I use a screen reader"],
+  ["keyboard_only", "I can’t use a mouse"],
+  ["hard_of_hearing", "I’m deaf or hard of hearing"],
+  ["large_text", "I need larger text"],
+  ["motion_sensitive", "I’m sensitive to motion or flashing"],
+];
+const buddyTasks = [["browse", "Browse pages"], ["sign_up", "Sign up"], ["log_in", "Log in"], ["buy", "Buy something"], ["contact", "Contact the site"]];
+
+function CheckForMePanel() {
+  const [url, setUrl] = useState("");
+  const [profiles, setProfiles] = useState([]);
+  const [task, setTask] = useState("browse");
+  const [language, setLanguage] = useState("en");
+  const [result, setResult] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const words = language === "hi"
+    ? { title: "मेरे लिए जाँचें", intro: "बताएँ कि आप साइट का उपयोग कैसे करते हैं और क्या करना चाहते हैं। यह जाँच उपलब्ध स्वचालित परीक्षणों के आधार पर आसान भाषा में नतीजे बताएगी।", run: "सुलभता जाँचें", task: "आप क्या करना चाहते हैं?", profiles: "आपके लिए क्या लागू होता है?", url: "पेज का सार्वजनिक URL", working: "पेज की जाँच हो रही है…" }
+    : { title: "Check for me", intro: "Choose how you use websites and what you want to do. We’ll explain what the automated checks found in plain language.", run: "Check accessibility", task: "What do you want to do?", profiles: "What applies to you?", url: "Public page URL", working: "Checking the page…" };
+  const translatedProfiles = language === "hi" ? { screen_reader: "मैं स्क्रीन रीडर का उपयोग करता/करती हूँ", keyboard_only: "मैं माउस का उपयोग नहीं कर सकता/सकती", hard_of_hearing: "मैं बधिर हूँ या कम सुन पाता/पाती हूँ", large_text: "मुझे बड़ा टेक्स्ट चाहिए", motion_sensitive: "मुझे गति या चमक से परेशानी होती है" } : {};
+  const translatedTasks = language === "hi" ? ["पेज ब्राउज़ करें", "साइन अप करें", "लॉग इन करें", "कुछ खरीदें", "साइट से संपर्क करें"] : buddyTasks.map(([, label]) => label);
+  const translatedVerdicts = language === "hi" ? { "Likely works": "संभवतः काम करेगा", "May be difficult": "मुश्किल हो सकता है", "Likely blocked": "संभवतः रुकावट आएगी" } : {};
+  async function submit(event) {
+    event.preventDefault();
+    setBusy(true); setError(""); setResult(null);
+    try {
+      setResult(await call("/api/check-for-me", { method: "POST", body: JSON.stringify({ url, profiles, task, language }) }));
+    } catch (e) { setError(e.message); }
+    finally { setBusy(false); }
+  }
+  const findingsById = new Map((result?.findings || []).map((finding) => [finding.id, finding]));
+  return <main className="card buddyPanel">
+    <div className="sectionHeading"><div><p className="eyebrow">ACCESSIBILITY BUDDY</p><h2>{words.title}</h2><p className="muted">{words.intro}</p></div><label className="buddyLanguage">Language<select value={language} onChange={(event) => setLanguage(event.target.value)}><option value="en">English</option><option value="hi">हिन्दी</option></select></label></div>
+    <form className="buddyForm" onSubmit={submit}>
+      <label>{words.url}<input type="url" required value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://example.com/page" /></label>
+      <fieldset><legend>{words.profiles}</legend><div className="buddyProfileGrid">{buddyProfiles.map(([value, label]) => <label className="buddyOption" key={value}><input type="checkbox" checked={profiles.includes(value)} onChange={(event) => setProfiles((current) => event.target.checked ? [...current, value] : current.filter((item) => item !== value))} /><span>{translatedProfiles[value] || label}</span></label>)}</div></fieldset>
+      <label>{words.task}<select value={task} onChange={(event) => setTask(event.target.value)}>{buddyTasks.map(([value], index) => <option key={value} value={value}>{translatedTasks[index]}</option>)}</select></label>
+      <button disabled={busy || !url.trim() || !profiles.length}>{busy ? words.working : words.run}</button>
+    </form>
+    <p className="buddyPrivacy">Only the page URL and selected profiles are used for this check. Results are cached for up to 24 hours; your name and profile choices are not saved to audit history.</p>
+    <p className="buddyLimit">Automated check, not a guarantee. Some problems can only be found by people using the site.</p>
+    {error && <p role="alert" className="error">{error}</p>}
+    {busy && <p className="buddyProgress" role="status" aria-live="polite">{words.working} We’re checking the page HTML and, when available, its rendered page.</p>}
+    {result && <section className="buddyResults" aria-live="polite">
+      <div className="sectionHeading"><div><p className="eyebrow">RESULT FOR {result.finalUrl || result.requestedUrl}</p><h3>What we found</h3></div><span className="buddyScore">{result.score == null ? "Not enough checks" : `${result.score}/100`}</span></div>
+      <div className="buddyVerdicts">{(result.verdicts || []).map((verdict) => <article className={`buddyVerdict ${verdict.verdict === "Likely blocked" ? "blocked" : verdict.verdict === "May be difficult" ? "difficult" : "works"}`} key={verdict.profile}><div><strong>{translatedProfiles[verdict.profile] || buddyProfiles.find(([id]) => id === verdict.profile)?.[1] || verdict.profile}</strong><span>{translatedVerdicts[verdict.verdict] || verdict.verdict}</span></div><b>{verdict.easeScore}/100 ease</b><p>{verdict.explanation}</p>{verdict.workarounds?.length > 0 && <p><b>Try this:</b> {verdict.workarounds.join(" ")}</p>}{verdict.findingIds?.length > 0 && <ul>{verdict.findingIds.map((id) => { const finding = findingsById.get(id); return finding ? <li key={id}>{finding.title}: {finding.message}</li> : null; })}</ul>}</article>)}</div>
+      <div className="buddyFindings"><h3>Things to check or fix</h3>{result.findings?.length ? result.findings.map((finding) => <article key={finding.id}><div className="rowBetween"><strong>{finding.title}</strong><span className={`severity ${finding.severity}`}>{finding.severity}</span></div><p>{finding.message}</p><p className="muted">Page: <a href={finding.pageUrl} target="_blank" rel="noreferrer">{finding.pageUrl}</a>{finding.elementSelector && <> · Element <code>{finding.elementSelector}</code></>}</p>{finding.evidence?.snippet && <details><summary>View example</summary><pre>{finding.evidence.snippet}</pre></details>}<VisualReference reference={finding.evidence?.screenshotRef} title={finding.title}/>{finding.fixSuggestion?.code && <details><summary>Suggested fix</summary><p>{finding.fixSuggestion.note}</p><pre>{finding.fixSuggestion.code}</pre></details>}</article>) : <p>No major problems found in what we could test.</p>}</div>
+      {result.notTested?.length > 0 && <details className="buddyNotTested"><summary>What we could not test</summary><ul>{result.notTested.map((item) => <li key={item}>{item}</li>)}</ul></details>}
+      <p className="buddyLimit">No major problems found in what we could test is not a guarantee. Manual testing with assistive technology is still recommended.</p>
+    </section>}
+  </main>;
 }
 
 function AccessibilityAuditPanel({ onViewHistory }) {
@@ -1258,6 +1319,27 @@ function AccessibilityHistoryPanel() {
   );
 }
 
+function AccessibilityLensReport({ data, seoIssues = [] }) {
+  const [view, setView] = useState("overview");
+  const findings = data.findings || [];
+  const severityGroups = ["blocker", "major", "minor", "info"].map((severity) => ({ severity, items: findings.filter((finding) => finding.severity === severity) })).filter((group) => group.items.length);
+  const relatedSeoIssue = (finding) => {
+    const pattern = /image-alt/.test(finding.ruleId) ? /alt text|image alternative|image description/i
+      : /label/.test(finding.ruleId) ? /label|form control/i
+        : /link-name/.test(finding.ruleId) ? /link text|link name|link purpose/i
+          : /heading/.test(finding.ruleId) ? /heading/i
+            : /document-title/.test(finding.ruleId) ? /page title|document title/i : null;
+    return pattern ? seoIssues.find((issue) => pattern.test(`${issue.title} ${issue.description}`) && (!finding.pageUrl || !(issue.affectedUrls || []).length || issue.affectedUrls.includes(finding.pageUrl))) : null;
+  };
+  return <section className="card lensReport" id="accessibility-report">
+    <div className="sectionHeading"><div><p className="eyebrow">ACCESSIBILITY LENS</p><h2>Accessibility report</h2><p className="muted">These checks used the same pages from this audit. Automated checks cover only part of the experience.</p></div><span className="buddyScore">{data.score == null ? "Not tested" : `${data.score}/100`}</span></div>
+    <nav className="reportLensTabs" aria-label="Accessibility report sections"><button className={view === "overview" ? "active" : ""} onClick={() => setView("overview")}>Overview</button><button className={view === "findings" ? "active" : ""} onClick={() => setView("findings")}>Findings ({findings.length})</button><button className={view === "limits" ? "active" : ""} onClick={() => setView("limits")}>What could not be tested</button></nav>
+    {view === "overview" && <><div className="buddySummaryStats"><div><b>{data.testedChecks ?? 0}</b><span>checks tested</span></div><div><b>{data.passedChecks ?? 0}</b><span>checks passed</span></div><div><b>{findings.length}</b><span>items to review</span></div></div><p className="buddyLimit">Automated check, not a guarantee. Some problems can only be found by people using the site.</p><p className="muted">No major problems found in what we could test is not a guarantee of full accessibility.</p></>}
+    {view === "findings" && (findings.length ? <div className="buddyFindings">{severityGroups.map((group) => <section className="buddySeverityGroup" key={group.severity}><h3>{pretty(group.severity)} priority <span className="countBadge">{group.items.length}</span></h3>{group.items.map((finding) => { const related = relatedSeoIssue(finding); return <article key={finding.id}><div className="rowBetween"><strong>{finding.title}</strong><span className={`severity ${finding.severity}`}>{finding.severity}</span></div><p>{finding.message}</p><p className="muted">{finding.pageUrl}{finding.elementSelector && <> · <code>{finding.elementSelector}</code></>}</p>{related && <p className="buddyRelatedSeo">Related SEO finding: <b>{related.title}</b>. Coordinate the fix with that item.</p>}{finding.evidence?.snippet && <details><summary>View example</summary><pre>{finding.evidence.snippet}</pre></details>}<VisualReference reference={finding.evidence?.screenshotRef} title={finding.title}/>{finding.fixSuggestion?.code && <details><summary>Suggested fix</summary><p>{finding.fixSuggestion.note}</p><pre>{finding.fixSuggestion.code}</pre></details>}</article>; })}</section>)}</div> : <p>No major problems found in what we could test.</p>)}
+    {view === "limits" && <ul className="buddyLimitList">{(data.notTested || []).map((item) => <li key={item}>{item}</li>)}</ul>}
+  </section>;
+}
+
 export default function Home() {
   const [url, setUrl] = useState(""),
     [history, setHistory] = useState([]),
@@ -1273,6 +1355,8 @@ export default function Home() {
   const [heroLens, setHeroLens] = useState("discovery");
   const [aiSection, setAiSection] = useState("audit");
   const [accessibilitySection, setAccessibilitySection] = useState("page");
+  const [includeAccessibilityLens, setIncludeAccessibilityLens] = useState(false);
+  const [reportLens, setReportLens] = useState("seo");
   const [compareIds, setCompareIds] = useState({ older: "", newer: "" });
   const [comparison, setComparison] = useState(null);
   const [compareBusy, setCompareBusy] = useState(false);
@@ -1388,6 +1472,16 @@ ${categories || "| No category scores | — |"}
 
 ${pageSpeedQuickSummary(audit.summary?.pagespeed)}
 
+${audit.summary?.accessibility ? `## Accessibility review
+
+Score: **${audit.summary.accessibility.score == null ? "Not tested" : `${audit.summary.accessibility.score}/100`}** · ${audit.summary.accessibility.testedChecks ?? 0} checks tested · ${audit.summary.accessibility.findings?.length || 0} items to review.
+
+Automated check, not a guarantee. Some problems can only be found by people using the site.
+
+${(audit.summary.accessibility.findings || []).slice(0, 12).map((item) => `- **${pretty(item.severity)} — ${item.title}** (${item.pageUrl})\n  ${item.message}\n  ${item.fixSuggestion?.note || "Review the affected element and retest."}`).join("\n") || "No major problems found in what we could test."}
+
+What could not be tested: ${(audit.summary.accessibility.notTested || []).join(" ")}` : ""}
+
 ## Technical SEO at a glance
 
 - Broken links: ${technical?.links?.brokenLinks?.length ?? "Not tested"}
@@ -1462,6 +1556,12 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
         { heading: "Recommended next steps", lines: prioritizedFindings(issues, 5).map((item, index) => `${index + 1}. ${pretty(item.severity)} priority — ${item.title}: ${item.recommendation || item.description || "Review the evidence and decide on a fix."}`).concat(issues.length ? [] : ["No findings were recorded. Re-run after meaningful site changes."]) },
         { heading: "Scores by area", lines: categoryScores.length ? categoryScores : ["No category scores were recorded."] },
         ...formatPageSpeedPdfSections(audit.summary?.pagespeed),
+        ...(audit.summary?.accessibility ? [{ heading: "Accessibility review", lines: [
+          `Automated score: ${fmt(audit.summary.accessibility.score)} · ${audit.summary.accessibility.testedChecks ?? 0} checks tested · ${audit.summary.accessibility.findings?.length || 0} items to review.`,
+          "Automated check, not a guarantee. Some problems can only be found by people using the site.",
+          ...(audit.summary.accessibility.findings || []).slice(0, 12).flatMap((item) => [`${pretty(item.severity)} — ${item.title} (${item.pageUrl})`, item.message, item.elementSelector ? `Element: ${item.elementSelector}` : "", item.fixSuggestion?.note || "Review the affected element and retest.", ...(item.fixSuggestion?.code ? [item.fixSuggestion.code] : [])].filter(Boolean)),
+          `What could not be tested: ${(audit.summary.accessibility.notTested || []).join(" ")}`,
+        ] }] : []),
         ...(audit.summary?.renderingDiff?.status === "tested" ? [{ heading: "Page rendering check", lines: renderingCheckMarkdown(audit.summary.renderingDiff).split("\n") }] : []),
         { heading: "Technical SEO at a glance", lines: [
           `Broken links: ${technical?.links?.brokenLinks?.length ?? "Not tested"}`,
@@ -1538,7 +1638,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
     try {
       const d = await call("/api/audits", {
         method: "POST",
-        body: JSON.stringify({ websiteUrl: url, ownerName: name }),
+        body: JSON.stringify({ websiteUrl: url, ownerName: name, lenses: includeAccessibilityLens ? ["seo", "accessibility"] : ["seo"] }),
       });
       historyLoad();
       open(d.auditId);
@@ -1692,9 +1792,11 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
       </nav>}
       {tab === "accessibility" && <nav className="tabs secondaryTabs" aria-label="Accessibility views">
         <button className={accessibilitySection === "page" ? "active" : ""} aria-current={accessibilitySection === "page" ? "page" : undefined} onClick={() => setAccessibilitySection("page")}>Page Accessibility</button>
+        <button className={accessibilitySection === "buddy" ? "active" : ""} aria-current={accessibilitySection === "buddy" ? "page" : undefined} onClick={() => setAccessibilitySection("buddy")}>Check for me</button>
         <button className={accessibilitySection === "history" ? "active" : ""} aria-current={accessibilitySection === "history" ? "page" : undefined} onClick={() => setAccessibilitySection("history")}>Accessibility History</button>
       </nav>}
       {tab === "accessibility" && accessibilitySection === "page" && <AccessibilityAuditPanel onViewHistory={() => setAccessibilitySection("history")} />}
+      {tab === "accessibility" && accessibilitySection === "buddy" && <CheckForMePanel />}
       {tab === "accessibility" && accessibilitySection === "history" && <AccessibilityHistoryPanel />}
       {tab === "ai" && aiSection === "audit" && (
         <>
@@ -1720,6 +1822,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
                 Reset for new audit
               </button>
             </form>
+            <label className="lensSelector"><input type="checkbox" checked={includeAccessibilityLens} onChange={(event) => setIncludeAccessibilityLens(event.target.checked)} /><span><b>Include Accessibility Buddy checks</b><small>Run accessibility analysis on the same crawl. This adds findings to the saved report and uses your normal audit limit.</small></span></label>
             {showNamePrompt && <NamePrompt initialName={visitorName} onContinue={continueWithName} onCancel={() => setShowNamePrompt(false)} />}
             {error && <p className="error">{error}</p>}
           </section>
@@ -1740,7 +1843,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
                 <Metric
                   label="Pages crawled"
                   value={pages.length}
-                  detail="Maximum 100 pages"
+                  detail="Maximum 10 pages"
                 />
                 <Metric
                   label="AI recommendations"
@@ -1748,6 +1851,9 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
                   detail="Prioritized improvement actions"
                 />
               </div>
+              {audit.status === "completed" && audit.summary?.accessibility && <nav className="reportLensTabs reportLensTopTabs" aria-label="Audit report lens"><button className={reportLens === "seo" ? "active" : ""} aria-current={reportLens === "seo" ? "page" : undefined} onClick={() => setReportLens("seo")}>SEO & AI visibility</button><button className={reportLens === "accessibility" ? "active" : ""} aria-current={reportLens === "accessibility" ? "page" : undefined} onClick={() => setReportLens("accessibility")}>Accessibility</button></nav>}
+              {audit.status === "completed" && audit.summary?.accessibility && reportLens === "accessibility" && <AccessibilityLensReport data={audit.summary.accessibility} seoIssues={issues} />}
+              <div hidden={Boolean(audit.summary?.accessibility) && reportLens === "accessibility"}>
               {audit.status === "completed" && audit.summary?.renderingDiff?.status === "tested" && <RenderingCheckPanel data={audit.summary.renderingDiff} />}
               {issues.length > 0 && <section className="card issueToolbar">
                 <div className="sectionHeading"><div><p className="eyebrow">FINDINGS WORKSPACE</p><h2>Track audit findings</h2><p className="muted">Search findings, filter by severity or status, and update each item as you work.</p></div><div className="issueStatusCounts">{["open","fixed","ignored"].map((s) => <span key={s} className={`issueCount ${s}`}><b>{issueCounts[s]}</b> {pretty(s)}</span>)}</div></div>
@@ -1960,6 +2066,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
                   </pre>
                 </details>
               </section>
+              </div>
             </>
           )}
         </>
