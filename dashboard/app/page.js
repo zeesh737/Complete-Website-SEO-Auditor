@@ -880,8 +880,8 @@ function CheckForMePanel() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const words = language === "hi"
-    ? { title: "मेरे लिए जाँचें", intro: "बताएँ कि आप साइट का उपयोग कैसे करते हैं और क्या करना चाहते हैं। यह जाँच उपलब्ध स्वचालित परीक्षणों के आधार पर आसान भाषा में नतीजे बताएगी।", run: "सुलभता जाँचें", task: "आप क्या करना चाहते हैं?", profiles: "आपके लिए क्या लागू होता है?", url: "पेज का सार्वजनिक URL", working: "पेज की जाँच हो रही है…" }
-    : { title: "Check for me", intro: "Choose how you use websites and what you want to do. We’ll explain what the automated checks found in plain language.", run: "Check accessibility", task: "What do you want to do?", profiles: "What applies to you?", url: "Public page URL", working: "Checking the page…" };
+    ? { title: "ज़रूरतों के अनुसार सुलभता जाँच", intro: "बताएँ कि आप साइट का उपयोग कैसे करते हैं और क्या करना चाहते हैं। यह जाँच उपलब्ध स्वचालित परीक्षणों के आधार पर आसान भाषा में नतीजे बताएगी।", run: "इस अनुभव की जाँच करें", task: "आप क्या करना चाहते हैं?", profiles: "किन ज़रूरतों को ध्यान में रखें?", url: "पेज का सार्वजनिक URL", working: "पेज की जाँच हो रही है…" }
+    : { title: "Accessibility by user needs", intro: "Choose who you are and what you want to do. We’ll explain which tested barriers may affect that experience, in plain language.", run: "Check this experience", task: "What do you want to do?", profiles: "Which needs should we consider?", url: "Public page URL", working: "Checking the page…" };
   const translatedProfiles = language === "hi" ? { screen_reader: "मैं स्क्रीन रीडर का उपयोग करता/करती हूँ", keyboard_only: "मैं माउस का उपयोग नहीं कर सकता/सकती", hard_of_hearing: "मैं बधिर हूँ या कम सुन पाता/पाती हूँ", large_text: "मुझे बड़ा टेक्स्ट चाहिए", motion_sensitive: "मुझे गति या चमक से परेशानी होती है" } : {};
   const translatedTasks = language === "hi" ? ["पेज ब्राउज़ करें", "साइन अप करें", "लॉग इन करें", "कुछ खरीदें", "साइट से संपर्क करें"] : buddyTasks.map(([, label]) => label);
   const translatedVerdicts = language === "hi" ? { "Likely works": "संभवतः काम करेगा", "May be difficult": "मुश्किल हो सकता है", "Likely blocked": "संभवतः रुकावट आएगी" } : {};
@@ -894,8 +894,8 @@ function CheckForMePanel() {
     finally { setBusy(false); }
   }
   const findingsById = new Map((result?.findings || []).map((finding) => [finding.id, finding]));
-  return <main className="card buddyPanel">
-    <div className="sectionHeading"><div><p className="eyebrow">ACCESSIBILITY BUDDY</p><h2>{words.title}</h2><p className="muted">{words.intro}</p></div><label className="buddyLanguage">Language<select value={language} onChange={(event) => setLanguage(event.target.value)}><option value="en">English</option><option value="hi">हिन्दी</option></select></label></div>
+  return <section className="card buddyPanel">
+    <div className="sectionHeading"><div><p className="eyebrow">PERSONALIZED ACCESSIBILITY CHECK</p><h2>{words.title}</h2><p className="muted">{words.intro}</p></div><label className="buddyLanguage">Language<select value={language} onChange={(event) => setLanguage(event.target.value)}><option value="en">English</option><option value="hi">हिन्दी</option></select></label></div>
     <form className="buddyForm" onSubmit={submit}>
       <label>{words.url}<input type="url" required value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://example.com/page" /></label>
       <fieldset><legend>{words.profiles}</legend><div className="buddyProfileGrid">{buddyProfiles.map(([value, label]) => <label className="buddyOption" key={value}><input type="checkbox" checked={profiles.includes(value)} onChange={(event) => setProfiles((current) => event.target.checked ? [...current, value] : current.filter((item) => item !== value))} /><span>{translatedProfiles[value] || label}</span></label>)}</div></fieldset>
@@ -913,10 +913,11 @@ function CheckForMePanel() {
       {result.notTested?.length > 0 && <details className="buddyNotTested"><summary>What we could not test</summary><ul>{result.notTested.map((item) => <li key={item}>{item}</li>)}</ul></details>}
       <p className="buddyLimit">No major problems found in what we could test is not a guarantee. Manual testing with assistive technology is still recommended.</p>
     </section>}
-  </main>;
+  </section>;
 }
 
 function AccessibilityAuditPanel({ onViewHistory }) {
+  const [auditView, setAuditView] = useState("page");
   const [pageUrl, setPageUrl] = useState("");
   const [strategy, setStrategy] = useState("mobile");
   const [includeHeadless, setIncludeHeadless] = useState(false);
@@ -1067,6 +1068,14 @@ function AccessibilityAuditPanel({ onViewHistory }) {
 
   return (
     <section className="accessibilityPage">
+      <section className="card accessibilityModePicker" aria-labelledby="accessibility-mode-title">
+        <div className="accessibilityModeIntro"><p className="eyebrow">ACCESSIBILITY CHECK</p><h2 id="accessibility-mode-title">Choose what you’d like to check</h2><p className="muted">Run a page scan, or understand how accessibility findings may affect a person and their task.</p></div>
+        <div className="accessibilityModeChoices" role="group" aria-label="Accessibility check type">
+          <button type="button" className={auditView === "page" ? "active" : ""} aria-pressed={auditView === "page"} onClick={() => setAuditView("page")}><span className="accessibilityModeNumber" aria-hidden="true">01</span><span className="accessibilityModeCopy"><strong>Page accessibility audit</strong><small>Find page issues, affected elements, and practical code suggestions.</small></span><span className="accessibilityModeArrow" aria-hidden="true">→</span></button>
+          <button type="button" className={auditView === "needs" ? "active" : ""} aria-pressed={auditView === "needs"} onClick={() => setAuditView("needs")}><span className="accessibilityModeNumber" aria-hidden="true">02</span><span className="accessibilityModeCopy"><strong>Accessibility by user needs</strong><small>Choose a user need and task to understand possible barriers in plain language.</small></span><span className="accessibilityModeArrow" aria-hidden="true">→</span></button>
+        </div>
+      </section>
+      {auditView === "needs" ? <CheckForMePanel /> : <>
       <section className="card">
         <p className="eyebrow">PAGE-LEVEL WCAG REVIEW</p>
         <h2>Accessibility audit</h2>
@@ -1129,6 +1138,7 @@ function AccessibilityAuditPanel({ onViewHistory }) {
             {finding.codeSuggestion && <div className="accessibilitySuggestion"><div className="rowBetween"><b>Suggested code ({finding.codeSuggestion.language})</b><button type="button" className="secondaryButton" onClick={() => copySuggestion(finding.id, finding.codeSuggestion.code)}>{copied === finding.id ? "Copied" : "Copy code"}</button></div><p>{finding.codeSuggestion.note}</p><pre><code>{finding.codeSuggestion.code}</code></pre></div>}
           </article>) : <div className="emptyState"><b>No automated issues were found for this page.</b><p>This result covers the checks Lighthouse could run. Review keyboard access, screen-reader output, and key user flows manually before treating the page as conformant.</p></div>}
         </section>
+      </>}
       </>}
     </section>
   );
@@ -1791,12 +1801,10 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
         <button className={aiSection === "history" ? "active" : ""} aria-current={aiSection === "history" ? "page" : undefined} onClick={() => setAiSection("history")}>Audit History</button>
       </nav>}
       {tab === "accessibility" && <nav className="tabs secondaryTabs" aria-label="Accessibility views">
-        <button className={accessibilitySection === "page" ? "active" : ""} aria-current={accessibilitySection === "page" ? "page" : undefined} onClick={() => setAccessibilitySection("page")}>Page Accessibility</button>
-        <button className={accessibilitySection === "buddy" ? "active" : ""} aria-current={accessibilitySection === "buddy" ? "page" : undefined} onClick={() => setAccessibilitySection("buddy")}>Check for me</button>
+        <button className={accessibilitySection === "page" ? "active" : ""} aria-current={accessibilitySection === "page" ? "page" : undefined} onClick={() => setAccessibilitySection("page")}>Accessibility Audit</button>
         <button className={accessibilitySection === "history" ? "active" : ""} aria-current={accessibilitySection === "history" ? "page" : undefined} onClick={() => setAccessibilitySection("history")}>Accessibility History</button>
       </nav>}
       {tab === "accessibility" && accessibilitySection === "page" && <AccessibilityAuditPanel onViewHistory={() => setAccessibilitySection("history")} />}
-      {tab === "accessibility" && accessibilitySection === "buddy" && <CheckForMePanel />}
       {tab === "accessibility" && accessibilitySection === "history" && <AccessibilityHistoryPanel />}
       {tab === "ai" && aiSection === "audit" && (
         <>

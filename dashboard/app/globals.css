@@ -817,7 +817,9 @@ input:focus,select:focus,textarea:focus{outline:3px solid #6941e82a!important;bo
 .buddyForm legend{padding:0 6px;font-size:13px;font-weight:700}
 .buddyProfileGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
 .buddyOption{display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fbfcfa;cursor:pointer;line-height:1.4}
-.buddyOption input,.lensSelector input{width:18px;height:18px;flex:none;margin:0;accent-color:var(--accent)}
+.buddyOption input[type="checkbox"]{width:18px;min-width:18px;height:18px;min-height:18px;flex:0 0 18px;margin:1px 0 0;padding:0;accent-color:var(--accent)}
+.lensSelector input[type="checkbox"]{width:18px;min-width:18px;height:18px;min-height:18px;flex:0 0 18px;margin:1px 0 0;padding:0;accent-color:var(--accent)}
+.buddyOption span{min-width:0;overflow-wrap:anywhere}
 .buddyOption:focus-within,.lensSelector:focus-within{outline:3px solid #9bc9ff;outline-offset:2px}
 .buddyPrivacy,.buddyLimit{margin:0;color:var(--muted);font-size:12px;line-height:1.65}
 .buddyLimit{padding:12px 14px;border-left:3px solid #16815e;border-radius:0 9px 9px 0;background:#f1f8f4;color:#23483a}
@@ -843,12 +845,27 @@ input:focus,select:focus,textarea:focus{outline:3px solid #6941e82a!important;bo
 .buddySummaryStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .buddySummaryStats>div{display:grid;gap:4px;padding:16px;border:1px solid var(--line);border-radius:11px}
 .buddySummaryStats b{font-size:24px}.buddySummaryStats span{font-size:12px;color:var(--muted)}
+.accessibilityModePicker{display:grid;gap:18px;padding:20px 22px}
+.accessibilityModeIntro .eyebrow{margin:0 0 6px;color:var(--accent);font-size:10px;font-weight:800;letter-spacing:1.15px}
+.accessibilityModeIntro h2{margin:0 0 5px;font-size:19px}
+.accessibilityModeIntro p{margin:0;max-width:760px}
+.accessibilityModeChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.accessibilityModeChoices button{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:13px;min-width:0;padding:15px 16px;border:1px solid var(--line);border-radius:13px;background:#fff;color:var(--ink);text-align:left;font:inherit;cursor:pointer;transition:border-color .18s,background .18s,box-shadow .18s,transform .18s}
+.accessibilityModeChoices button:hover{border-color:#8bb9a6;background:#fbfefc;box-shadow:0 5px 16px #163d2b0b;transform:translateY(-1px)}
+.accessibilityModeChoices button.active{border-color:#278466;background:#f1f8f4;box-shadow:inset 0 0 0 1px #278466}
+.accessibilityModeNumber{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#eef3f0;color:#476457;font-size:11px;font-weight:800}
+.accessibilityModeChoices button.active .accessibilityModeNumber{background:#d8eee2;color:#12634c}
+.accessibilityModeCopy{display:grid;gap:4px;min-width:0}
+.accessibilityModeCopy strong{font-size:13px}
+.accessibilityModeCopy small{color:var(--muted);font-size:11px;line-height:1.5}
+.accessibilityModeArrow{color:#74877d;font-size:18px}
+.accessibilityModeChoices button.active .accessibilityModeArrow{color:#12634c}
 .reportLensTabs{display:flex;gap:8px;flex-wrap:wrap;padding:6px;border-radius:11px;background:#f1f5f2;width:max-content;max-width:100%}
 .reportLensTabs button{border:0;border-radius:8px;padding:9px 13px;background:transparent;color:var(--ink);font:inherit;cursor:pointer}
 .reportLensTabs button.active{background:#fff;box-shadow:0 1px 4px #162d241a;color:#12634c;font-weight:700}
 .lensSelector{display:flex;gap:12px;align-items:flex-start;margin-top:15px;padding:14px;border:1px solid var(--line);border-radius:12px;background:#f8faf8;cursor:pointer}
 .lensSelector span{display:grid;gap:5px}.lensSelector small{color:var(--muted);line-height:1.5}
-@media(max-width:650px){.buddyPanel{gap:18px;padding:18px}.buddyLanguage{width:100%}.buddySummaryStats{grid-template-columns:1fr}.buddySummaryStats>div{grid-template-columns:auto 1fr;align-items:baseline}.buddySummaryStats b{font-size:20px}.buddyVerdicts{grid-template-columns:1fr}.reportLensTabs{width:100%}.reportLensTabs button{flex:1 1 auto}.buddyProfileGrid{grid-template-columns:1fr}}
+@media(max-width:650px){.accessibilityModePicker{padding:17px}.accessibilityModeChoices{grid-template-columns:1fr}.buddyPanel{gap:18px;padding:18px}.buddyLanguage{width:100%}.buddySummaryStats{grid-template-columns:1fr}.buddySummaryStats>div{grid-template-columns:auto 1fr;align-items:baseline}.buddySummaryStats b{font-size:20px}.buddyVerdicts{grid-template-columns:1fr}.reportLensTabs{width:100%}.reportLensTabs button{flex:1 1 auto}.buddyProfileGrid{grid-template-columns:1fr}}
 
 /* Give the homepage's audit preview its own breathing room on phones. */
 @media(max-width:650px){

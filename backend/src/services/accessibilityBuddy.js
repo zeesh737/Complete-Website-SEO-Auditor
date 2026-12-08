@@ -4,7 +4,7 @@ import * as cheerio from 'cheerio';
 import { AccessibilityCache } from '../models.js';
 import { cfg } from '../config.js';
 import { validateURL } from './security.js';
-import { robots, sitemaps } from './discovery.js';
+import { robots } from './discovery.js';
 import { crawl } from './crawler.js';
 import { analyzeAccessibilityLens } from '../lib/lenses/accessibility/index.js';
 import { profileVerdicts } from '../lib/lenses/contracts.js';
@@ -21,7 +21,9 @@ const altReviewSchema = z.object({ items: z.array(z.object({
 function cacheKey(url, task, profiles) {
   const parsed = new URL(url);
   const normalized = `${parsed.origin}${parsed.pathname}`;
-  return createHash('sha256').update(JSON.stringify({ normalized, task, profiles: [...profiles].sort(), version: 1 })).digest('hex');
+  // Bump the cache version when result scope changes so page-level results do
+  // not reuse older site-wide responses for the same URL and task.
+  return createHash('sha256').update(JSON.stringify({ normalized, task, profiles: [...profiles].sort(), version: 2 })).digest('hex');
 }
 
 function cacheSafeResult(result) {
@@ -124,15 +126,26 @@ export async function runAccessibilityBuddy({ rawUrl, task, profiles }) {
     error.statusCode = 403;
     throw error;
   }
-  const sitemap = await sitemaps(url, policy.sitemaps);
-  const crawlResult = await crawl(url, host, sitemap.urls, policy, async () => {}, { maxPages: 10, timeout: 30000 });
-  const lenses = await analyzeAccessibilityLens({ pages: crawlResult.pages.slice(0, 10), profiles: selectedProfiles, task, includeRendered: true });
+  // This is a page-level check. Crawling sitemap pages in parallel could make
+  // an unrelated page finish first and appear as the result for the URL entered.
+  const crawlResult = await crawl(url, host, [], policy, async () => {}, { maxPages: 1, timeout: 30000 });
+  const targetPage = crawlResult.pages[0];
+  if (!targetPage || targetPage.fetchStatus === 'http_error') {
+    const status = targetPage?.statusCode;
+    const error = new Error(status >= 400
+      ? `The requested page returned HTTP ${status}, so it could not be checked. Confirm the page URL and that it is publicly accessible.`
+      : 'The requested URL did not return a readable web page. Confirm the URL and try again.');
+    error.statusCode = 422;
+    throw error;
+  }
+  const pages = [targetPage];
+  const lenses = await analyzeAccessibilityLens({ pages, profiles: selectedProfiles, task, includeRendered: true });
   const result = {
     ...lenses,
     requestedUrl: url,
-    finalUrl: crawlResult.pages[0]?.url || url,
+    finalUrl: targetPage.url || url,
     mode: 'user',
-    pageCount: crawlResult.pages.length,
+    pageCount: 1,
     pagesAttempted: crawlResult.attemptedUrls,
     crawlErrors: crawlResult.errors.length,
     limitations: 'Automated check, not a guarantee. Some problems can only be found by people using the site. No major problems found in what we could test is not a claim of full accessibility.',
