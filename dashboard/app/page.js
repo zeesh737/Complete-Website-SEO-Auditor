@@ -448,6 +448,7 @@ async function createClientReportLink(report) {
   if (encodedSize() > 7_500_000) {
     for (const device of ["mobile", "desktop"]) if (clientReport.pageSpeed?.[device]) delete clientReport.pageSpeed[device].previewImage;
     for (const finding of clientReport.findings || []) if (finding.visualReference?.data) finding.visualReference = { ...finding.visualReference, data: undefined, omittedForShareSize: true };
+    for (const finding of clientReport.accessibilityLens?.findings || []) if (finding.visualReference?.data) finding.visualReference = { ...finding.visualReference, data: undefined, omittedForShareSize: true };
   }
   if (encodedSize() > 7_800_000) throw new Error("This report exceeds the secure sharing limit. Download the JSON report to retain every detail.");
   const shared = await call("/api/public-reports", { method: "POST", body: JSON.stringify({ report: clientReport }) });
@@ -517,7 +518,24 @@ function ClientReportView({ report }) {
 }
 function ClientAccessibilityLensDetails({ data }) {
   const findings = data.findings || [];
-  return <section className="card clientAuditEvidence"><div className="clientReportSectionHeading"><div><p className="eyebrow">ACCESSIBILITY LENS</p><h2>Accessibility review</h2><p>Automated checks on the pages included in this audit. This is not a guarantee of full accessibility.</p></div><span>{data.score == null ? "Not tested" : `${data.score}/100`}</span></div><div className="clientAuditSummaryGrid"><article><small>Checks tested</small><b>{data.testedChecks ?? 0}</b></article><article><small>Checks passed</small><b>{data.passedChecks ?? 0}</b></article><article><small>Items to review</small><b>{findings.length}</b></article></div><p>Automated check, not a guarantee. Some problems can only be found by people using the site.</p>{findings.length ? <div className="tableWrap"><table><thead><tr><th>Priority</th><th>Issue and page</th><th>Suggested next step</th></tr></thead><tbody>{findings.map((finding) => <tr key={finding.id}><td>{pretty(finding.severity)}</td><td><b>{finding.title}</b><small>{finding.pageUrl}{finding.elementSelector ? ` · ${finding.elementSelector}` : ""}</small><p>{finding.message}</p></td><td>{finding.fixSuggestion?.note || "Review the affected element and retest with keyboard or assistive technology."}{finding.fixSuggestion?.code && <pre>{finding.fixSuggestion.code}</pre>}</td></tr>)}</tbody></table></div> : <p>No major problems found in what we could test.</p>}{data.notTested?.length > 0 && <details className="clientPageSpeedDetails"><summary>What we could not test <span>{data.notTested.length}</span></summary><ul>{data.notTested.map((item) => <li key={item}>{item}</li>)}</ul></details>}</section>;
+  return <section className="card clientAuditEvidence">
+    <div className="clientReportSectionHeading"><div><p className="eyebrow">ACCESSIBILITY CHECKS</p><h2>Accessibility findings</h2><p>These results are included because Accessibility Buddy checks were enabled for this audit. Automated checks are useful signals, not a guarantee of full accessibility.</p></div><span>{data.score == null ? "Not scored" : `${data.score}/100`}</span></div>
+    <div className="clientAuditSummaryGrid"><article><small>Checks tested</small><b>{data.testedChecks ?? 0}</b></article><article><small>Checks passed</small><b>{data.passedChecks ?? 0}</b></article><article><small>Findings to review</small><b>{findings.length}</b></article></div>
+    <p>Automated check, not a guarantee. Some problems can only be found by people using the site.</p>
+    {findings.length ? <div className="clientPageSpeedDetailList">{findings.map((finding, index) => {
+      const suggestion = finding.fixSuggestion || finding.codeSuggestion;
+      return <article key={finding.id || `${finding.title}-${index}`}>
+        <div className="rowBetween"><b>{finding.title || "Accessibility finding"}</b><span className={`severity ${finding.severity}`}>{pretty(finding.severity)}</span></div>
+        <p>{finding.message || finding.description}</p>
+        <p className="clientReportFindingMeta">{finding.pageUrl || "Page not recorded"}{finding.elementSelector ? ` · ${finding.elementSelector}` : ""}{finding.wcagCriterion ? ` · WCAG ${finding.wcagCriterion.id}, Level ${finding.wcagCriterion.level}` : ""}</p>
+        {finding.evidence?.explanation && <p><b>Evidence:</b> {finding.evidence.explanation}</p>}
+        {finding.nodes?.length > 0 && <details className="clientReportCode"><summary>View affected elements ({finding.nodeCount ?? finding.nodes.length})</summary><ul>{finding.nodes.map((node, nodeIndex) => <li key={`${node.selector || "element"}-${nodeIndex}`}><b>{node.selector || "Selector unavailable"}</b>{node.explanation && <p>{node.explanation}</p>}{node.html && <pre><code>{node.html}</code></pre>}</li>)}</ul></details>}
+        {finding.visualReference?.data && <details className="clientReportCode"><summary>View highlighted page example</summary><VisualReference reference={finding.visualReference} title={finding.title || "Accessibility finding"}/></details>}
+        {suggestion && <details className="clientReportCode"><summary>View suggested fix</summary><p>{suggestion.note || "Adapt this example to the affected page."}</p>{suggestion.code && <pre><code>{suggestion.code}</code></pre>}</details>}
+      </article>;
+    })}</div> : <p>No major problems found in what we could test.</p>}
+    {data.notTested?.length > 0 && <details className="clientPageSpeedDetails"><summary>What we could not test <span>{data.notTested.length}</span></summary><ul>{data.notTested.map((item) => <li key={item}>{item}</li>)}</ul></details>}
+  </section>;
 }
 
 function ClientAccessibilityDetails({ report }) {
@@ -1445,6 +1463,7 @@ export default function Home() {
       reportGuide: aiReportGuide(),
       suggestedStartingPoints: prioritizedFindings(issues, 8).map(({ title, severity, category, description, recommendation, implementationSteps, verification }) => ({ title, severity, category, description, recommendation, implementationSteps, verification })),
       audit: { ...audit, summary: { ...audit.summary, aiVisibility: withoutUnavailableRenderingCheck(audit.summary?.aiVisibility), renderingDiff: audit.summary?.renderingDiff?.status === "tested" ? audit.summary.renderingDiff : null } },
+      accessibility: audit.summary?.accessibility || null,
       issues,
       pages,
       clientReportUrl: clientReportUrl || undefined,
@@ -1458,6 +1477,23 @@ export default function Home() {
       const conciseFindings = prioritizedFindings(issues, 8).map((item, index) => `${index + 1}. **${item.title}** (${pretty(item.severity)}) — ${item.recommendation || item.description || "Review this item."}`).join("\n") || "No findings were recorded.";
       const checkSummary = checks.map((check) => `- ${check.tested ? (check.passed ? "Passed" : "Needs attention") : "Not tested"}: ${check.name || check.id}`).join("\n") || "- No AI visibility checks were recorded.";
       const schemaSummary = Object.entries(audit.summary?.schemas?.types || {}).map(([type, value]) => `- ${type}: ${value.found ? `found on ${value.urls?.length || 0} page(s)` : "not found"}`).join("\n") || "- Structured data results were not available.";
+      const accessibility = audit.summary?.accessibility;
+      const accessibilityFindingDetails = (accessibility?.findings || []).map((item, index) => {
+        const suggestion = item.fixSuggestion || item.codeSuggestion;
+        const nodes = (item.nodes || []).map((node, nodeIndex) => `- Affected element ${nodeIndex + 1}: ${node.selector || "Selector unavailable"}${node.explanation ? `\n  Evidence: ${node.explanation}` : ""}${node.html ? `\n  HTML: \`${node.html}\`` : ""}`).join("\n");
+        return [
+          `### ${index + 1}. ${item.title || "Accessibility finding"}`,
+          `- Priority: ${pretty(item.severity)}${item.wcagCriterion ? ` · WCAG ${item.wcagCriterion.id}, Level ${item.wcagCriterion.level}` : ""}`,
+          `- Page: ${item.pageUrl || "Not recorded"}`,
+          item.elementSelector ? `- Element: \`${item.elementSelector}\`` : "",
+          item.message || item.description || "Review this accessibility finding.",
+          item.evidence?.explanation ? `Evidence: ${item.evidence.explanation}` : "",
+          nodes,
+          suggestion?.note ? `Suggested fix: ${suggestion.note}` : "",
+          suggestion?.code ? `\n\`\`\`${suggestion.language || "html"}\n${suggestion.code}\n\`\`\`` : "",
+          item.visualReference?.data ? "A highlighted element screenshot is available in the JSON export and shared report." : "",
+        ].filter(Boolean).join("\n");
+      }).join("\n\n") || "No accessibility findings were recorded.";
       contents = `# Website AI Visibility & SEO Audit
 
 **Website:** ${audit.websiteUrl}<br>**Date:** ${new Date(audit.completedAt || audit.startedAt).toLocaleString()}<br>**Pages reviewed:** ${audit.summary?.crawl?.coverage?.pagesFetched ?? pages.length}
@@ -1482,15 +1518,17 @@ ${categories || "| No category scores | — |"}
 
 ${pageSpeedQuickSummary(audit.summary?.pagespeed)}
 
-${audit.summary?.accessibility ? `## Accessibility review
+${accessibility ? `## Accessibility findings
 
-Score: **${audit.summary.accessibility.score == null ? "Not tested" : `${audit.summary.accessibility.score}/100`}** · ${audit.summary.accessibility.testedChecks ?? 0} checks tested · ${audit.summary.accessibility.findings?.length || 0} items to review.
+Score: **${accessibility.score == null ? "Not tested" : `${accessibility.score}/100`}** · ${accessibility.testedChecks ?? 0} checks tested · ${accessibility.findings?.length || 0} findings.
 
 Automated check, not a guarantee. Some problems can only be found by people using the site.
 
-${(audit.summary.accessibility.findings || []).slice(0, 12).map((item) => `- **${pretty(item.severity)} — ${item.title}** (${item.pageUrl})\n  ${item.message}\n  ${item.fixSuggestion?.note || "Review the affected element and retest."}`).join("\n") || "No major problems found in what we could test."}
+${accessibilityFindingDetails}
 
-What could not be tested: ${(audit.summary.accessibility.notTested || []).join(" ")}` : ""}
+## What could not be tested
+
+${(accessibility?.notTested || []).map((item) => `- ${item}`).join("\n") || "No additional limitations were recorded."}` : ""}
 
 ## Technical SEO at a glance
 
@@ -1541,6 +1579,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
     const checks = aiReport.checks || [];
     const technical = audit.summary?.technicalSeo;
     const categoryScores = Object.entries(audit.categoryScores || {}).map(([name, score]) => `${pretty(name)}: ${fmt(score)}`);
+    const accessibility = audit.summary?.accessibility;
     const issueSections = prioritizedFindings(issues, 5).map((item) => ({
       heading: item.title || "Audit finding",
       lines: [
@@ -1552,6 +1591,23 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
         ...formatPdfEvidence(item.evidence),
       ].filter(Boolean),
     }));
+    const accessibilityFindingSections = (accessibility?.findings || []).map((item, index) => {
+      const suggestion = item.fixSuggestion || item.codeSuggestion;
+      return {
+        heading: `Accessibility finding ${index + 1}: ${item.title || "Review this item"}`,
+        lines: [
+          `Priority: ${pretty(item.severity)}${item.wcagCriterion ? ` | WCAG ${item.wcagCriterion.id}, Level ${item.wcagCriterion.level}` : ""}`,
+          item.pageUrl ? `Page: ${item.pageUrl}` : "",
+          item.elementSelector ? `Element: ${item.elementSelector}` : "",
+          item.message || item.description || "Review this accessibility finding.",
+          item.evidence?.explanation ? `Evidence: ${item.evidence.explanation}` : "",
+          ...(item.nodes || []).map((node, nodeIndex) => [`Affected element ${nodeIndex + 1}: ${node.selector || "Selector unavailable"}`, node.explanation ? `Evidence: ${node.explanation}` : "", node.html ? `HTML: ${node.html}` : ""].filter(Boolean).join(" | ")),
+          suggestion?.note ? `Suggested fix: ${suggestion.note}` : "",
+          ...(suggestion?.code ? [`Suggested code (${suggestion.language || "HTML"}):`, suggestion.code] : []),
+        ].filter(Boolean),
+        imageData: item.visualReference?.data ? `data:${item.visualReference.mimeType || "image/jpeg"};base64,${item.visualReference.data}` : null,
+      };
+    });
     const host = domainOf(audit.websiteUrl) || "website";
     const date = new Date(audit.completedAt || audit.startedAt || Date.now()).toISOString().slice(0, 10);
     downloadPdfReport({
@@ -1562,16 +1618,15 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
       scoreValue: audit.summary?.aiVisibilityScore,
       scoreLabel: "AI visibility",
       sections: [
-        { heading: "At a glance", lines: [aiScoreExplanation(audit.summary?.aiVisibilityScore), `Overall score: ${fmt(audit.overallScore)} across the categories tested.`, `AI visibility checks: ${aiReport.testedChecks ?? 0} of ${aiReport.totalChecks ?? 0} tested (${aiReport.coveragePercent ?? 0}% coverage).`, `Pages reviewed: ${audit.summary?.crawl?.coverage?.pagesFetched ?? pages.length} · Findings to review: ${issues.length}${issues.length > 5 ? ` · Showing the 5 highest priority below; the JSON export contains all ${issues.length}` : ""}`] },
+        { heading: "At a glance", lines: [aiScoreExplanation(audit.summary?.aiVisibilityScore), `Overall score: ${fmt(audit.overallScore)} across the categories tested.`, `AI visibility checks: ${aiReport.testedChecks ?? 0} of ${aiReport.totalChecks ?? 0} tested (${aiReport.coveragePercent ?? 0}% coverage).`, `Pages reviewed: ${audit.summary?.crawl?.coverage?.pagesFetched ?? pages.length} · AI/SEO findings: ${issues.length} · Accessibility findings: ${accessibility?.findings?.length || 0}`] },
         { heading: "Recommended next steps", lines: prioritizedFindings(issues, 5).map((item, index) => `${index + 1}. ${pretty(item.severity)} priority — ${item.title}: ${item.recommendation || item.description || "Review the evidence and decide on a fix."}`).concat(issues.length ? [] : ["No findings were recorded. Re-run after meaningful site changes."]) },
         { heading: "Scores by area", lines: categoryScores.length ? categoryScores : ["No category scores were recorded."] },
         ...formatPageSpeedPdfSections(audit.summary?.pagespeed),
-        ...(audit.summary?.accessibility ? [{ heading: "Accessibility review", lines: [
-          `Automated score: ${fmt(audit.summary.accessibility.score)} · ${audit.summary.accessibility.testedChecks ?? 0} checks tested · ${audit.summary.accessibility.findings?.length || 0} items to review.`,
+        ...(accessibility ? [{ heading: "Accessibility findings", lines: [
+          `Automated score: ${fmt(accessibility.score)} · ${accessibility.testedChecks ?? 0} checks tested · ${accessibility.findings?.length || 0} findings.`,
           "Automated check, not a guarantee. Some problems can only be found by people using the site.",
-          ...(audit.summary.accessibility.findings || []).slice(0, 12).flatMap((item) => [`${pretty(item.severity)} — ${item.title} (${item.pageUrl})`, item.message, item.elementSelector ? `Element: ${item.elementSelector}` : "", item.fixSuggestion?.note || "Review the affected element and retest.", ...(item.fixSuggestion?.code ? [item.fixSuggestion.code] : [])].filter(Boolean)),
-          `What could not be tested: ${(audit.summary.accessibility.notTested || []).join(" ")}`,
-        ] }] : []),
+          `What could not be tested: ${(accessibility.notTested || []).join(" ") || "No additional limitations were recorded."}`,
+        ] }, ...accessibilityFindingSections] : []),
         ...(audit.summary?.renderingDiff?.status === "tested" ? [{ heading: "Page rendering check", lines: renderingCheckMarkdown(audit.summary.renderingDiff).split("\n") }] : []),
         { heading: "Technical SEO at a glance", lines: [
           `Broken links: ${technical?.links?.brokenLinks?.length ?? "Not tested"}`,
@@ -1830,7 +1885,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
                 Reset for new audit
               </button>
             </form>
-            <label className="lensSelector"><input type="checkbox" checked={includeAccessibilityLens} onChange={(event) => setIncludeAccessibilityLens(event.target.checked)} /><span><b>Include Accessibility Buddy checks</b><small>Run accessibility analysis on the same crawl. This adds findings to the saved report and uses your normal audit limit.</small></span></label>
+            <label className="lensSelector"><input type="checkbox" checked={includeAccessibilityLens} onChange={(event) => setIncludeAccessibilityLens(event.target.checked)} /><span><b>Include Accessibility Buddy checks</b><small>Review accessibility across the same crawl. Findings, evidence and fix suggestions are added to the saved audit, PDF, downloads and client report link.</small></span></label>
             {showNamePrompt && <NamePrompt initialName={visitorName} onContinue={continueWithName} onCancel={() => setShowNamePrompt(false)} />}
             {error && <p className="error">{error}</p>}
           </section>
@@ -1859,9 +1914,12 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
                   detail="Prioritized improvement actions"
                 />
               </div>
-              {audit.status === "completed" && audit.summary?.accessibility && <nav className="reportLensTabs reportLensTopTabs" aria-label="Audit report lens"><button className={reportLens === "seo" ? "active" : ""} aria-current={reportLens === "seo" ? "page" : undefined} onClick={() => setReportLens("seo")}>SEO & AI visibility</button><button className={reportLens === "accessibility" ? "active" : ""} aria-current={reportLens === "accessibility" ? "page" : undefined} onClick={() => setReportLens("accessibility")}>Accessibility</button></nav>}
-              {audit.status === "completed" && audit.summary?.accessibility && reportLens === "accessibility" && <AccessibilityLensReport data={audit.summary.accessibility} seoIssues={issues} />}
-              <div hidden={Boolean(audit.summary?.accessibility) && reportLens === "accessibility"}>
+              {audit.status === "completed" && audit.summary?.accessibility && <section className="reportLensSwitcher" aria-labelledby="report-lens-title"><div className="reportLensSwitcherHeading"><p className="eyebrow">YOUR AUDIT RESULTS</p><h2 id="report-lens-title">Choose a report section</h2><p>Switch between your search and AI results and the accessibility review.</p></div><div className="reportLensTopTabs" role="tablist" aria-label="Audit report sections">
+                <button type="button" role="tab" id="audit-report-seo-tab" aria-controls="audit-report-seo-panel" aria-selected={reportLens === "seo"} className={reportLens === "seo" ? "active" : ""} onClick={() => setReportLens("seo")}><span className="reportLensIndex">01</span><span className="reportLensTabCopy"><strong>SEO & AI visibility</strong><small>Crawl, technical SEO, page speed, and AI discovery findings</small></span><span className="reportLensTabState">{reportLens === "seo" ? "Viewing" : "View results"}</span></button>
+                <button type="button" role="tab" id="audit-report-accessibility-tab" aria-controls="audit-report-accessibility-panel" aria-selected={reportLens === "accessibility"} className={reportLens === "accessibility" ? "active" : ""} onClick={() => setReportLens("accessibility")}><span className="reportLensIndex">02</span><span className="reportLensTabCopy"><strong>Accessibility review</strong><small>Page barriers, affected elements, and practical fixes</small></span><span className="reportLensTabState">{reportLens === "accessibility" ? "Viewing" : "View results"}</span></button>
+              </div></section>}
+              {audit.status === "completed" && audit.summary?.accessibility && reportLens === "accessibility" && <div id="audit-report-accessibility-panel" role="tabpanel" aria-labelledby="audit-report-accessibility-tab"><AccessibilityLensReport data={audit.summary.accessibility} seoIssues={issues} /></div>}
+              <div id="audit-report-seo-panel" role={audit.summary?.accessibility ? "tabpanel" : undefined} aria-labelledby={audit.summary?.accessibility ? "audit-report-seo-tab" : undefined} hidden={Boolean(audit.summary?.accessibility) && reportLens === "accessibility"}>
               {audit.status === "completed" && audit.summary?.renderingDiff?.status === "tested" && <RenderingCheckPanel data={audit.summary.renderingDiff} />}
               {issues.length > 0 && <section className="card issueToolbar">
                 <div className="sectionHeading"><div><p className="eyebrow">FINDINGS WORKSPACE</p><h2>Track audit findings</h2><p className="muted">Search findings, filter by severity or status, and update each item as you work.</p></div><div className="issueStatusCounts">{["open","fixed","ignored"].map((s) => <span key={s} className={`issueCount ${s}`}><b>{issueCounts[s]}</b> {pretty(s)}</span>)}</div></div>
