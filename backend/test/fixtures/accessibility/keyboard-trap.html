@@ -1,0 +1,6 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Keyboard trap fixture</title></head>
+<body><main><h1>Checkout</h1><button id="first">Start</button><div role="dialog" aria-modal="true" tabindex="0" id="trap">This sample dialog traps keyboard focus.</div><button id="last">Continue</button></main>
+<script>document.querySelector('#trap').addEventListener('keydown', event => { if (event.key === 'Tab') event.preventDefault(); });</script>
+</body></html>

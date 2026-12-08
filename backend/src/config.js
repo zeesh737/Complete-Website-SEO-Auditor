@@ -44,8 +44,11 @@ export const cfg = {
   token: process.env.INTERNAL_API_TOKEN || "dev-token",
   privateHealthToken: process.env.PRIVATE_HEALTH_TOKEN || "",
   origin: process.env.DASHBOARD_ORIGIN || "http://localhost:3000",
-  maxPages: Math.min(100, Math.max(1, +(process.env.MAX_CRAWL_PAGES || 100))),
-  timeout: +(process.env.REQUEST_TIMEOUT_MS || 10000),
+  maxPages: Math.min(10, Math.max(1, +(process.env.MAX_CRAWL_PAGES || 10))),
+  timeout: Math.min(30000, Math.max(1000, +(process.env.REQUEST_TIMEOUT_MS || 30000))),
+  accessibilityCacheHours: Math.max(1, +(process.env.ACCESSIBILITY_CACHE_HOURS || 24)),
+  anthropicApiKey: process.env.ANTHROPIC_API_KEY || '',
+  anthropicModel: process.env.ANTHROPIC_MODEL || '',
   delay: +(process.env.CRAWL_DELAY_MS || 100),
   crawlConcurrency: Math.min(
     8,

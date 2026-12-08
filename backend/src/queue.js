@@ -19,10 +19,11 @@ export async function recoverQueuedAudits() {
   return recovered;
 }
 
-export async function enqueueAudit({ auditId, websiteUrl, maxAttempts = 2 }) {
+export async function enqueueAudit({ auditId, websiteUrl, lenses = ['seo'], maxAttempts = 2 }) {
   return AuditJob.create({
     auditId,
     websiteUrl,
+    lenses,
     maxAttempts,
     status: 'queued',
     availableAt: new Date()

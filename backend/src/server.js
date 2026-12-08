@@ -3,6 +3,9 @@ import {Audit,Page,Issue,AccessibilityAudit,PublicReport} from './models.js';imp
 import { auditPageAccessibility } from './services/accessibility.js';
 import { pageSpeedPreview } from './services/external.js';
 import { capturePagePreview } from './services/headlessAccessibility.js';
+import { runAccessibilityBuddy } from './services/accessibilityBuddy.js';
+import { consumeAuditRateLimit } from './services/rateLimit.js';
+import { ACCESSIBILITY_PROFILES, ACCESSIBILITY_TASKS, LENS_IDS } from './lib/lenses/contracts.js';
 import { allDiagnostics } from './services/diagnostics.js';
 import os from 'node:os';
 import { timingSafeEqual } from 'node:crypto';
@@ -32,6 +35,14 @@ app.get('/api/private-health/:token',async(req,res)=>{
  }
 });
 app.use('/api',(req,res,next)=>req.path==='/health'||req.header('x-api-token')===cfg.token?next():res.status(401).json({error:'Unauthorized'}));
+app.set('trust proxy', 1);
+async function enforceAuditRateLimit(req, res) {
+ const rate = await consumeAuditRateLimit(req.ip);
+ if (rate.allowed) return true;
+ res.set('Retry-After', String(Math.max(1, Math.ceil((rate.resetAt.getTime() - Date.now()) / 1000))));
+ res.status(429).json({ error: 'Audit limit reached. Please try again after the hourly limit resets.' });
+ return false;
+}
 const pageSpeedPreviewCache = new Map();
 app.post('/api/pagespeed-preview', async (req, res) => {
  try {
@@ -147,12 +158,15 @@ app.get('/api/accessibility/history/:id', async (req, res) => {
 });
 app.post('/api/accessibility', async (req, res) => {
  const ownerId = requireOwner(req, res); if (!ownerId) return;
+ if (!await enforceAuditRateLimit(req, res)) return;
  const parsed = z.object({ url: z.string().min(1).max(2048), strategy: z.enum(['mobile', 'desktop']).default('mobile'), includeHeadless: z.boolean().default(false), ownerName: z.string().trim().min(1).max(80).optional() }).safeParse(req.body);
  if (!parsed.success) return res.status(400).json({ error: 'Provide a valid public HTTP(S) page URL and a mobile or desktop strategy.' });
  let validated;
  try { validated = await validateURL(parsed.data.url); }
  catch (error) { return res.status(400).json({ error: error.message || 'Provide a valid public HTTP(S) page URL.' }); }
  try {
+  const policy = await robots(validated.url);
+  if (policy.parser?.isAllowed(validated.url, cfg.ua) === false) return res.status(403).json({ error: 'The site’s robots.txt does not allow this audit crawler to access the requested page.' });
   const result = await auditPageAccessibility(validated.url, parsed.data.strategy, { includeHeadless: parsed.data.includeHeadless });
   const saved = await AccessibilityAudit.create({
    ownerId,
@@ -175,10 +189,34 @@ app.post('/api/accessibility', async (req, res) => {
   res.status(502).json({ error: error.message || 'The accessibility audit could not be completed.' });
  }
 });
-app.post('/api/audits',async(req,res)=>{const ownerId=requireOwner(req,res);if(!ownerId)return;try{const body=z.object({websiteUrl:z.string().min(1).max(2048),ownerName:z.string().trim().min(1).max(80).optional()}).parse(req.body),v=await validateURL(body.websiteUrl),a=await Audit.create({ownerId,ownerName:body.ownerName,websiteUrl:v.url,hostname:v.host,status:'queued'});
- try{await enqueueAudit({auditId:a.id,websiteUrl:v.url,maxAttempts:2})}
- catch(e){a.status='failed';a.error='Queue submission failed: '+e.message;await a.save();throw e}
- res.status(202).json({auditId:a.id,status:a.status,websiteUrl:v.url})}catch(e){res.status(400).json({error:e.message})}});
+app.post('/api/check-for-me', async (req, res) => {
+ if (!await enforceAuditRateLimit(req, res)) return;
+ const parsed = z.object({
+  url: z.string().min(1).max(2048),
+  profiles: z.array(z.enum(ACCESSIBILITY_PROFILES)).min(1).max(ACCESSIBILITY_PROFILES.length),
+  task: z.enum(ACCESSIBILITY_TASKS),
+  language: z.enum(['en', 'hi']).default('en'),
+ }).safeParse(req.body);
+ if (!parsed.success) return res.status(400).json({ error: 'Enter a public page URL, choose at least one profile, and select a task.' });
+ try {
+  const result = await runAccessibilityBuddy({ rawUrl: parsed.data.url, profiles: parsed.data.profiles, task: parsed.data.task, language: parsed.data.language });
+  return res.set('Cache-Control', 'no-store').json(result);
+ } catch (error) {
+  return res.status(error.statusCode || 400).json({ error: error.message || 'The accessibility check could not be completed.' });
+ }
+});
+app.post('/api/audits',async(req,res)=>{
+ const ownerId=requireOwner(req,res);if(!ownerId)return;
+ if (!await enforceAuditRateLimit(req, res)) return;
+ try {
+  const body=z.object({websiteUrl:z.string().min(1).max(2048),ownerName:z.string().trim().min(1).max(80).optional(),lenses:z.array(z.enum(LENS_IDS)).min(1).default(['seo'])}).parse(req.body);
+  const v=await validateURL(body.websiteUrl);
+  const audit=await Audit.create({ownerId,ownerName:body.ownerName,websiteUrl:v.url,hostname:v.host,lenses:body.lenses,status:'queued'});
+  try { await enqueueAudit({auditId:audit.id,websiteUrl:v.url,lenses:body.lenses,maxAttempts:2}); }
+  catch(error) { audit.status='failed';audit.error='Queue submission failed: '+error.message;await audit.save();throw error; }
+  res.status(202).json({auditId:audit.id,status:audit.status,websiteUrl:v.url,lenses:body.lenses});
+ } catch(error) { res.status(400).json({error:error.message}); }
+});
 app.get('/api/audits',async(req,res)=>{const ownerId=requireOwner(req,res);if(!ownerId)return;const rows=await Audit.find({ownerId}).sort({createdAt:-1}).limit(Math.min(200,+req.query.limit||50)).lean();res.json(rows.map(a=>({id:a._id,websiteUrl:a.websiteUrl,status:a.status,progress:a.progress,startedAt:a.startedAt,completedAt:a.completedAt,overallScore:a.overallScore,aiVisibilityScore:a.summary?.aiVisibilityScore??null})))});
 app.get('/api/audits/:id',async(req,res)=>{const ownerId=requireOwner(req,res);if(!ownerId)return;const a=await Audit.findOne({_id:req.params.id,ownerId}).lean();if(!a)return res.status(404).json({error:'Audit not found'});res.json({id:a._id,websiteUrl:a.websiteUrl,hostname:a.hostname,status:a.status,progress:a.progress,startedAt:a.startedAt,completedAt:a.completedAt,overallScore:a.overallScore,categoryScores:a.categoryScores,summary:a.summary,error:a.error,aiVisibilityScore:a.summary?.aiVisibilityScore??null})});
 app.delete('/api/audits/:id',(_req,res)=>res.status(403).json({error:'Only the owner audit history page can delete records.'}));
