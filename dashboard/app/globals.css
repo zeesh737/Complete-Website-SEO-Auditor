@@ -1043,3 +1043,10 @@ input:focus,select:focus,textarea:focus{outline:3px solid #6941e82a!important;bo
   .accessibilityReportActions .shareReportControl small,
   .accessibilityHistoryActions .shareReportControl small{max-width:none}
 }
+
+/* Keep active, pressed and focused report controls in the site's soft green palette. */
+.tabs button.active,.tabs:not(.secondaryTabs) button.active,.tabs.secondaryTabs button.active{background:#e5f2e8!important;color:#185b42!important;border-color:#c9dfcf!important;box-shadow:inset 0 0 0 1px #d4e7d8,0 2px 8px rgba(30,88,59,.08)!important}
+button:hover:not(:disabled):not(.secondaryButton):not(.heroHomeButton){background:#e8f3e9!important;border-color:#a9cbb0!important;color:#185b42!important;box-shadow:0 5px 14px rgba(42,106,68,.12)!important}
+.secondaryButton:hover:not(:disabled),.heroHomeButton:hover:not(:disabled){background:#edf6ee!important;border-color:#b9d7c0!important;color:#185b42!important;box-shadow:0 5px 14px rgba(42,106,68,.10)!important}
+button:active:not(:disabled){background:#d7f36b!important;border-color:#b8d056!important;color:#193d2b!important;box-shadow:inset 0 1px 3px rgba(23,48,30,.12)!important;transform:translateY(0)!important}
+input:focus,select:focus,textarea:focus{outline:3px solid rgba(129,177,139,.25)!important;border-color:#6d9e78!important;box-shadow:0 0 0 1px rgba(109,158,120,.16)!important}
