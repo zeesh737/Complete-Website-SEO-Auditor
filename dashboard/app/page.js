@@ -416,7 +416,6 @@ function compactReport(report) {
     accessibilityChecks: accessibility ? report.checks || [] : undefined,
     userNeeds: accessibility ? report.userNeeds || null : undefined,
     accessibilityLens: accessibility ? null : report.summary?.accessibility || null,
-    searchPlatforms: accessibility ? null : report.summary?.integrations || null,
     renderingCheck: accessibility ? null : (() => {
       const check = report.summary?.renderingDiff;
       if (!check || check.status !== "tested") return null;
@@ -663,73 +662,6 @@ function fieldMetricState(category) {
 }
 function fieldMetricName(id) {
   return ({ LARGEST_CONTENTFUL_PAINT_MS: "Largest Contentful Paint (LCP)", INTERACTION_TO_NEXT_PAINT: "Interaction to Next Paint (INP)", CUMULATIVE_LAYOUT_SHIFT_SCORE: "Cumulative Layout Shift (CLS)", FIRST_CONTENTFUL_PAINT_MS: "First Contentful Paint (FCP)", EXPERIMENTAL_TIME_TO_FIRST_BYTE: "Time to First Byte (TTFB)" })[id] || pretty(id).replace(/\b\w/g, (letter) => letter.toUpperCase());
-}
-function SearchPlatformPanel({ audit, onResult }) {
-  const [property, setProperty] = useState("");
-  const [bingKey, setBingKey] = useState("");
-  const [busy, setBusy] = useState("");
-  const [error, setError] = useState("");
-  const [gisReady, setGisReady] = useState(false);
-  const clientId = process.env.NEXT_PUBLIC_SEARCH_CONSOLE_CLIENT_ID || "";
-  const saved = audit?.summary?.integrations || {};
-  useEffect(() => {
-    try { setProperty(new URL(audit.websiteUrl).origin + "/"); } catch { setProperty(""); }
-    setError("");
-  }, [audit?.id, audit?.websiteUrl]);
-  useEffect(() => {
-    if (!clientId) return;
-    if (window.google?.accounts?.oauth2) { setGisReady(true); return; }
-    const existing = document.querySelector('script[src="https://accounts.google.com/gsi/client"]');
-    const script = existing || document.createElement("script");
-    const ready = () => setGisReady(Boolean(window.google?.accounts?.oauth2));
-    script.addEventListener("load", ready);
-    if (!existing) { script.src = "https://accounts.google.com/gsi/client"; script.async = true; script.defer = true; document.head.appendChild(script); }
-    ready();
-    return () => script.removeEventListener("load", ready);
-  }, [clientId]);
-  async function inspectGoogle() {
-    setError("");
-    if (!clientId) { setError("Search Console is not configured yet. Add NEXT_PUBLIC_SEARCH_CONSOLE_CLIENT_ID to the dashboard and rebuild it."); return; }
-    if (!property.trim()) { setError("Enter the verified Search Console property for this site."); return; }
-    if (!window.google?.accounts?.oauth2) { setError("Google authorization is still loading. Try again in a moment."); return; }
-    setBusy("google");
-    try {
-      const token = await new Promise((resolve, reject) => {
-        const tokenClient = window.google.accounts.oauth2.initTokenClient({
-          client_id: clientId,
-          scope: "https://www.googleapis.com/auth/webmasters.readonly",
-          callback: (response) => response?.access_token ? resolve(response.access_token) : reject(Error(response?.error_description || response?.error || "Google authorization was not completed.")),
-          error_callback: (response) => reject(Error(response?.message || "Google authorization was closed or failed.")),
-        });
-        tokenClient.requestAccessToken();
-      });
-      const result = await call(`/api/audits/${audit.id}/integrations/search-console`, { method: "POST", body: JSON.stringify({ siteUrl: property.trim(), accessToken: token }) });
-      onResult("searchConsole", result);
-    } catch (e) { setError(e.message); }
-    finally { setBusy(""); }
-  }
-  async function inspectBing() {
-    setError("");
-    if (!property.trim() || !bingKey.trim()) { setError("Enter the verified Bing site URL and its API key."); return; }
-    setBusy("bing");
-    try {
-      const result = await call(`/api/audits/${audit.id}/integrations/bing-webmaster`, { method: "POST", body: JSON.stringify({ siteUrl: property.trim(), apiKey: bingKey.trim() }) });
-      onResult("bingWebmaster", result);
-      setBingKey("");
-    } catch (e) { setError(e.message); }
-    finally { setBusy(""); }
-  }
-  return <section className="card searchPlatformPanel">
-    <div className="searchPlatformHeading"><div><p className="eyebrow">OPTIONAL CONNECTED DATA</p><h2>Search Console &amp; Bing Webmaster</h2><p className="muted">Check Google’s indexed copy and Bing’s crawl data for this audited site. Your account must already have access to the property.</p></div><span className="searchPlatformBadge">Owner access required</span></div>
-    <div className="searchPlatformControls"><label>Verified site property<input value={property} onChange={(e) => setProperty(e.target.value)} placeholder="https://example.com/ or sc-domain:example.com" /></label><button type="button" className="secondaryButton" disabled={Boolean(busy) || !gisReady} onClick={inspectGoogle}>{busy === "google" ? "Connecting…" : "Check Google Search Console"}</button></div>
-    <details className="bingConnect"><summary>Also check Bing Webmaster Tools</summary><div className="searchPlatformControls"><label>Bing API key<input type="password" autoComplete="off" value={bingKey} onChange={(e) => setBingKey(e.target.value)} placeholder="Enter your Bing Webmaster API key" /></label><button type="button" className="secondaryButton" disabled={Boolean(busy)} onClick={inspectBing}>{busy === "bing" ? "Checking…" : "Check Bing"}</button></div><small>Your API key is sent for this request only and is not saved in the report or browser.</small></details>
-    {error && <p className="searchPlatformError" role="alert">{error}</p>}
-    {(saved.searchConsole || saved.bingWebmaster) && <div className="searchPlatformResults" aria-live="polite">
-      {saved.searchConsole && <article><div className="rowBetween"><h3>Google Search Console</h3><span className="countBadge">Indexed snapshot</span></div><p><b>Index status:</b> {pretty(saved.searchConsole.indexStatus?.verdict || "Not returned")}</p><p><b>Coverage:</b> {saved.searchConsole.indexStatus?.coverageState || "Not returned"}</p><p><b>Google canonical:</b> {saved.searchConsole.indexStatus?.googleCanonical || "Not returned"}</p><p><b>Last crawl:</b> {saved.searchConsole.indexStatus?.lastCrawlTime ? new Date(saved.searchConsole.indexStatus.lastCrawlTime).toLocaleString() : "Not returned"}</p><p><b>Rich result types:</b> {saved.searchConsole.richResults?.detectedItems?.map((item) => item.type).filter(Boolean).join(", ") || "None reported in the indexed snapshot"}</p><small>This is Google’s indexed snapshot, not a live rich results test.</small></article>}
-      {saved.bingWebmaster && <article><div className="rowBetween"><h3>Bing Webmaster Tools</h3><span className="countBadge">Verified property</span></div><p><b>HTTP status:</b> {saved.bingWebmaster.page?.httpStatus ?? "Not returned"}</p><p><b>Last crawled:</b> {saved.bingWebmaster.page?.lastCrawledDate ? new Date(saved.bingWebmaster.page.lastCrawledDate).toLocaleString() : "Not returned"}</p><p><b>Inbound links:</b> {saved.bingWebmaster.page?.inboundLinks ?? "Not returned"}</p><p><b>Crawl history:</b> {saved.bingWebmaster.crawlStats?.length ? `${saved.bingWebmaster.crawlStats.length} recent data points` : "No crawl statistics returned"}</p><small>{saved.bingWebmaster.note}</small></article>}
-    </div>}
-    <p className="searchPlatformNote">Connected results stay with this audit in this browser and can be included in its shared report. They are not written to the shared audit database.</p>
-  </section>;
 }
 function PageSpeedPanel({ data }) {
   const [device, setDevice] = useState("mobile");
@@ -1588,12 +1520,7 @@ export default function Home() {
       const a = await call("/api/audits/" + id);
       pollFailuresRef.current = 0;
       setError((current) => current.startsWith("The connection to the audit was interrupted") ? "" : current);
-      let restored = a;
-      try {
-        const integrations = JSON.parse(window.localStorage.getItem(`audit-integrations-${id}`) || "null");
-        if (integrations) restored = { ...a, summary: { ...a.summary, integrations } };
-      } catch { /* browser storage may be unavailable */ }
-      setAudit(restored);
+      setAudit(a);
       if (["completed", "failed"].includes(a.status)) {
         const [p, i] = await Promise.all([
           call("/api/audits/" + id + "/pages"),
@@ -1655,11 +1582,6 @@ export default function Home() {
       const aiReport = withoutUnavailableRenderingCheck(audit.summary?.aiVisibility);
       const checks = aiReport.checks || [];
       const technical = audit.summary?.technicalSeo;
-      const connectedData = audit.summary?.integrations || {};
-      const connectedDataLines = [
-        ...(connectedData.searchConsole ? [`### Google Search Console`, `Index status: ${pretty(connectedData.searchConsole.indexStatus?.verdict || "Not returned")}`, `Coverage: ${connectedData.searchConsole.indexStatus?.coverageState || "Not returned"}`, `Google canonical: ${connectedData.searchConsole.indexStatus?.googleCanonical || "Not returned"}`, `Last crawl: ${connectedData.searchConsole.indexStatus?.lastCrawlTime || "Not returned"}`, `Rich result types: ${connectedData.searchConsole.richResults?.detectedItems?.map((item) => item.type).filter(Boolean).join(", ") || "None reported"}`, `This is an indexed snapshot, not a live test.`] : []),
-        ...(connectedData.bingWebmaster ? [`### Bing Webmaster Tools`, `HTTP status: ${connectedData.bingWebmaster.page?.httpStatus ?? "Not returned"}`, `Last crawled: ${connectedData.bingWebmaster.page?.lastCrawledDate || "Not returned"}`, `Inbound links: ${connectedData.bingWebmaster.page?.inboundLinks ?? "Not returned"}`, `Crawl history data points: ${connectedData.bingWebmaster.crawlStats?.length || 0}`] : []),
-      ];
       const categories = Object.entries(audit.categoryScores || {}).map(([name, score]) => `| ${pretty(name).replace(/\b\w/g, (letter) => letter.toUpperCase())} | ${fmt(score)} |`).join("\n");
       const conciseFindings = prioritizedFindings(issues, 8).map((item, index) => `${index + 1}. **${item.title}** (${pretty(item.severity)}) — ${item.recommendation || item.description || "Review this item."}`).join("\n") || "No findings were recorded.";
       const checkSummary = checks.map((check) => `- ${check.tested ? (check.passed ? "Passed" : "Needs attention") : "Not tested"}: ${check.name || check.id}`).join("\n") || "- No AI visibility checks were recorded.";
@@ -1704,8 +1626,6 @@ ${categories || "| No category scores | — |"}
 ## Page speed and user experience
 
 ${pageSpeedQuickSummary(audit.summary?.pagespeed)}
-
-${connectedDataLines.length ? `## Search platform checks\n\n${connectedDataLines.join("\n\n")}` : ""}
 
 ${accessibility ? `## Accessibility findings
 
@@ -1757,14 +1677,6 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
     const link = document.createElement("a");
     link.href = objectUrl; link.download = `${filenameHost}-audit-${filenameDate}.${extension}`;
     document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(objectUrl);
-  }
-  function saveSearchPlatformResult(key, value) {
-    setAudit((current) => {
-      if (!current) return current;
-      const integrations = { ...(current.summary?.integrations || {}), [key]: value };
-      try { window.localStorage.setItem(`audit-integrations-${current.id}`, JSON.stringify(integrations)); } catch { /* browser storage may be unavailable */ }
-      return { ...current, summary: { ...current.summary, integrations } };
-    });
   }
   async function downloadAiAuditPdf() {
     if (!audit) return;
@@ -1819,10 +1731,6 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
         { heading: "Recommended next steps", lines: prioritizedFindings(issues, 5).map((item, index) => `${index + 1}. ${pretty(item.severity)} priority — ${item.title}: ${item.recommendation || item.description || "Review the evidence and decide on a fix."}`).concat(issues.length ? [] : ["No findings were recorded. Re-run after meaningful site changes."]) },
         { heading: "Scores by area", lines: categoryScores.length ? categoryScores : ["No category scores were recorded."] },
         ...formatPageSpeedPdfSections(audit.summary?.pagespeed),
-        ...((audit.summary?.integrations?.searchConsole || audit.summary?.integrations?.bingWebmaster) ? [{ heading: "Search platform checks", lines: [
-          ...(audit.summary.integrations.searchConsole ? [`Google Search Console indexed snapshot: ${pretty(audit.summary.integrations.searchConsole.indexStatus?.verdict || "Not returned")}.`, `Coverage: ${audit.summary.integrations.searchConsole.indexStatus?.coverageState || "Not returned"}.`, `Google canonical: ${audit.summary.integrations.searchConsole.indexStatus?.googleCanonical || "Not returned"}.`, `Last crawl: ${audit.summary.integrations.searchConsole.indexStatus?.lastCrawlTime || "Not returned"}.`, `Rich result types: ${audit.summary.integrations.searchConsole.richResults?.detectedItems?.map((item) => item.type).filter(Boolean).join(", ") || "None reported"}. This is an indexed snapshot, not a live test.`] : []),
-          ...(audit.summary.integrations.bingWebmaster ? [`Bing Webmaster HTTP status: ${audit.summary.integrations.bingWebmaster.page?.httpStatus ?? "Not returned"}.`, `Bing last crawled: ${audit.summary.integrations.bingWebmaster.page?.lastCrawledDate || "Not returned"}.`, `Bing inbound links: ${audit.summary.integrations.bingWebmaster.page?.inboundLinks ?? "Not returned"}.`, `Bing crawl history data points: ${audit.summary.integrations.bingWebmaster.crawlStats?.length || 0}.`] : []),
-        ] }] : []),
         ...(accessibility ? [{ heading: "Accessibility findings", lines: [
           `Automated score: ${fmt(accessibility.score)} · ${accessibility.testedChecks ?? 0} checks tested · ${accessibility.findings?.length || 0} findings.`,
           "Automated check, not a guarantee. Some problems can only be found by people using the site.",
@@ -2200,7 +2108,6 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
               </section>
               <AIGeneratorPanel audit={audit} pages={pages} />
               <PageSpeedPanel data={audit.summary?.pagespeed} />
-              {audit.status === "completed" && <SearchPlatformPanel audit={audit} onResult={saveSearchPlatformResult} />}
               <TechnicalSeoPanel data={audit.summary?.technicalSeo} crawledPages={pages} />
               <section className="card" id="ai-priority-plan">
                 <h2>Priority AI visibility improvement plan</h2>
