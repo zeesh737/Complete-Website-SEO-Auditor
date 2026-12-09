@@ -77,10 +77,71 @@ function accessibilityReportGuide(score, passed, tested) {
     howToUse: ["Fix critical and high severity findings first, then work through the remaining findings.", "Use the affected selector and code suggestion to find the relevant component. Adapt examples to your page and design system.", "Re-run the scan, then manually check keyboard navigation and screen-reader behavior. Automated checks cannot verify every WCAG requirement."],
   };
 }
+function cruxHistoryReportLines(history) {
+  if (history?.status !== "tested") return history?.reason ? [`Historical field data: unavailable — ${history.reason}`] : [];
+  const lines = [`Source: ${history.source === "url" ? "URL-level" : "origin-level"} Chrome UX Report`, "Weekly collection periods are overlapping 28-day rolling windows; they are not independent weekly samples."];
+  for (const [key, metric] of Object.entries(history.metrics || {})) {
+    const firstIndex = (metric.p75s || []).findIndex((value) => value != null);
+    let lastIndex = -1;
+    (metric.p75s || []).forEach((value, index) => { if (value != null) lastIndex = index; });
+    if (firstIndex < 0 || lastIndex <= firstIndex) continue;
+    const first = Number(metric.p75s[firstIndex]);
+    const last = Number(metric.p75s[lastIndex]);
+    const change = first === 0 ? null : Math.round(Math.abs((last - first) / first) * 100);
+    const direction = last < first ? "improved" : last > first ? "worsened" : "unchanged";
+    const periods = history.collectionPeriods || [];
+    const from = periods[firstIndex]?.endDate || periods[firstIndex]?.startDate || "earliest period";
+    const to = periods[lastIndex]?.endDate || periods[lastIndex]?.startDate || "latest period";
+    lines.push(`${metric.label || pretty(key)}: ${formatCruxHistoryValue(key, first)} → ${formatCruxHistoryValue(key, last)}${change == null || !change ? ` (${direction})` : ` (${direction} ${change}%)`} · ${from} to ${to}`);
+  }
+  return lines.length > 2 ? lines : [...lines, "Not enough historical values were returned to compare periods."];
+}
+function formatCruxHistoryValue(key, value) {
+  if (value == null) return "Not available";
+  if (key === "cumulative_layout_shift") return Number(value).toFixed(3);
+  if (key === "interaction_to_next_paint") return `${Math.round(Number(value) / 1000)} ms`;
+  return formatCruxValue(`${key.toUpperCase()}_MS`, value);
+}
+function cruxHistoryCategory(key, value) {
+  const limits = { largest_contentful_paint: [2500000, 4000000], interaction_to_next_paint: [200000, 500000], cumulative_layout_shift: [0.1, 0.25], first_contentful_paint: [1800000, 3000000], experimental_time_to_first_byte: [800000, 1800000] }[key];
+  if (!limits || value == null) return "neutral";
+  return Number(value) <= limits[0] ? "good" : Number(value) <= limits[1] ? "warn" : "bad";
+}
+function CruxHistoryTrend({ history }) {
+  const availableMetrics = Object.entries(history?.metrics || {}).filter(([, metric]) => (metric.p75s || []).some((value) => value != null));
+  const [selectedId, setSelectedId] = useState(availableMetrics[0]?.[0] || "");
+  const selected = availableMetrics.find(([id]) => id === selectedId) || availableMetrics[0];
+  if (!history) return null;
+  if (history.status !== "tested" || !selected) return <section className="cruxHistoryPanel"><div><p className="eyebrow">CRUX HISTORY</p><h3>Real-user performance trend</h3></div><p>{history.reason || "Google did not return enough historical data for this URL or origin."}</p></section>;
+  const [metricKey, metric] = selected;
+  const values = (history.collectionPeriods || []).map((period, index) => ({ ...period, index, value: metric.p75s?.[index] == null ? null : Number(metric.p75s[index]) }));
+  const valid = values.filter((point) => point.value != null && Number.isFinite(point.value));
+  if (!valid.length) return <section className="cruxHistoryPanel"><h3>Real-user performance trend</h3><p>No historical values were returned for this metric.</p></section>;
+  if (valid.length < 2) return <section className="cruxHistoryPanel"><h3>Real-user performance trend</h3><p>Only one eligible historical period is available, so there is not enough data to compare a trend yet.</p></section>;
+  const first = valid[0], last = valid[valid.length - 1];
+  const rawValues = valid.map((point) => point.value);
+  const min = Math.min(...rawValues), max = Math.max(...rawValues), span = max - min || Math.max(Math.abs(max) * 0.1, 0.001);
+  const width = 840, height = 190, pad = { top: 18, right: 18, bottom: 25, left: 18 };
+  const x = (index) => pad.left + (index / Math.max(1, values.length - 1)) * (width - pad.left - pad.right);
+  const y = (value) => pad.top + ((max + span * 0.08 - value) / (span * 1.16)) * (height - pad.top - pad.bottom);
+  let connected = false;
+  const path = values.map((point) => {
+    if (point.value == null) { connected = false; return ""; }
+    const command = connected ? "L" : "M";
+    connected = true;
+    return `${command}${x(point.index)},${y(point.value)}`;
+  }).filter(Boolean).join(" ");
+  const change = first.value === 0 ? null : Math.round(Math.abs((last.value - first.value) / first.value) * 100);
+  const direction = last.value < first.value ? "improved" : last.value > first.value ? "worsened" : "stayed level";
+  const dateLabel = (period) => period?.endDate || period?.startDate || "Date unavailable";
+  const trendTone = cruxHistoryCategory(metricKey, last.value);
+  return <section className="cruxHistoryPanel"><div className="cruxHistoryHeader"><div><p className="eyebrow">CRUX HISTORY</p><h3>Real-user performance trend</h3><p>Weekly points from overlapping 28-day visitor-data windows, covering up to about six months.</p></div><label>Metric<select value={selected[0]} onChange={(event) => setSelectedId(event.target.value)}>{availableMetrics.map(([id, item]) => <option value={id} key={id}>{item.label || pretty(id)}</option>)}</select></label></div><p className="cruxTrendSummary"><b>{metric.label || pretty(metricKey)} {direction}{change ? ` by ${change}%` : ""}</b><span>{formatCruxHistoryValue(metricKey, first.value)} on {dateLabel(first)} <span aria-hidden="true">→</span> {formatCruxHistoryValue(metricKey, last.value)} on {dateLabel(last)}</span></p><svg className={`cruxTrendChart ${trendTone}`} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${metric.label || pretty(metricKey)} trend from ${dateLabel(first)} to ${dateLabel(last)}`}><line x1={pad.left} x2={width - pad.right} y1={height - pad.bottom} y2={height - pad.bottom} /><path d={path} />{values.map((point) => point.value == null ? null : <circle key={point.index} cx={x(point.index)} cy={y(point.value)} r="3.5"><title>{dateLabel(point)}: {formatCruxHistoryValue(metricKey, point.value)}</title></circle>)}</svg><div className="cruxTrendAxis"><span>{dateLabel(first)}</span><span>{dateLabel(last)}</span></div><p className="cruxHistoryNote">{history.attribution || "Source: Chrome UX Report."} Values are p75 estimates, not exact experiences of individual visitors.</p><details className="cruxHistoryTable"><summary>View historical values ({valid.length})</summary><div className="tableWrap"><table><thead><tr><th>28-day period ending</th><th>{metric.label || pretty(metricKey)} (p75)</th></tr></thead><tbody>{valid.map((point) => <tr key={point.index}><td>{dateLabel(point)}</td><td>{formatCruxHistoryValue(metricKey, point.value)}</td></tr>)}</tbody></table></div></details></section>;
+}
 function pageSpeedQuickSummary(pageSpeed, crux) {
+  const history = cruxHistoryReportLines(crux?.history);
   if (!pageSpeed || !Object.values(pageSpeed).some(Boolean)) {
     const field = directCruxField(crux);
-    return field ? `PageSpeed lab results were not saved.\n\nReal-user CrUX data (${field.sourceLevel}): ${pretty(field.overallCategory)}; rolling 28-day data.` : "PageSpeed results were not saved for this audit.";
+    return field ? `PageSpeed lab results were not saved.\n\nReal-user CrUX data (${field.sourceLevel}): ${pretty(field.overallCategory)}; rolling 28-day data.\n\nCrUX history\n${history.join("\n")}` : `PageSpeed results were not saved for this audit.${history.length ? `\n\nCrUX history\n${history.join("\n")}` : ""}`;
   }
   return Object.entries(pageSpeed).map(([device, result]) => {
     const heading = device === "mobile" ? "### Mobile" : "### Desktop";
@@ -94,7 +155,7 @@ function pageSpeedQuickSummary(pageSpeed, crux) {
     const field = result.fieldExperience?.url || result.fieldExperience?.origin || directCruxField(crux);
     const fieldSummary = field ? `Core Web Vitals: ${pretty(field.overallCategory || "not available")}; rolling 28-day real-user data.` : "No eligible real-user Chrome UX Report data was available.";
     return `${heading}\n\n- Scores: ${scores}\n- Lab measurements: ${metrics}\n- Real-user data: ${fieldSummary}\n\n**Main opportunities**\n\n${opportunities}`;
-  }).join("\n\n");
+  }).join("\n\n") + (history.length ? `\n\n### Real-user performance trend\n\n${history.map((line) => `- ${line}`).join("\n")}` : "");
 }
 function formatPdfEvidence(value) {
   if (!value || typeof value !== "object") return value == null ? [] : [`Evidence: ${String(value)}`];
@@ -113,9 +174,10 @@ function formatPdfEvidence(value) {
   });
 }
 function formatPageSpeedPdfSections(pageSpeed, crux) {
+  const historyLines = cruxHistoryReportLines(crux?.history);
   if (!pageSpeed || !Object.values(pageSpeed).some(Boolean)) {
     const field = directCruxField(crux);
-    return [{ heading: "PageSpeed highlights", lines: ["PageSpeed results were not saved for this audit."] }, ...(field ? [{ heading: "Real-user Chrome UX Report", lines: [`Source: ${field.source} (${field.sourceLevel})`, `Core Web Vitals: ${pretty(field.overallCategory)}`, ...Object.entries(field.metrics).map(([id, metric]) => `${fieldMetricName(id)}: ${formatCruxValue(id, metric.percentile)} (${pretty(metric.category)})`), "Rolling 28-day data from real Chrome users, measured at p75."] }] : [])];
+    return [{ heading: "PageSpeed highlights", lines: ["PageSpeed results were not saved for this audit."] }, ...(field ? [{ heading: "Real-user Chrome UX Report", lines: [`Source: ${field.source} (${field.sourceLevel})`, `Core Web Vitals: ${pretty(field.overallCategory)}`, ...Object.entries(field.metrics).map(([id, metric]) => `${fieldMetricName(id)}: ${formatCruxValue(id, metric.percentile)} (${pretty(metric.category)})`), "Rolling 28-day data from real Chrome users, measured at p75."] }] : []), ...(historyLines.length ? [{ heading: "Real-user performance trend", lines: historyLines }] : [])];
   }
   const labels = { performance: "Performance", accessibility: "Accessibility", "best-practices": "Best Practices", seo: "SEO" };
   const sections = [{ heading: "PageSpeed highlights", lines: ["Lighthouse scores are simulated lab results and may vary between runs. Field data, when available, reflects real Chrome users over a rolling 28-day period."] }];
@@ -137,11 +199,13 @@ function formatPageSpeedPdfSections(pageSpeed, crux) {
     sections.push({ heading: `${deviceLabel} results`, lines: ["Scores", ...scoreLines, "Key measurements", ...(metricLines.length ? metricLines : ["No lab measurements returned."]), "Real-user experience", ...fieldLines, "Main improvement opportunities", ...(opportunities.length ? opportunities : ["No improvement opportunities were returned."]) ] });
     if (result.previewImage) sections.push({ heading: `${deviceLabel} page preview`, lines: ["Preview captured during the Lighthouse run."], imageData: result.previewImage, portrait: device === "mobile" });
   }
+  if (historyLines.length) sections.push({ heading: "Real-user performance trend", lines: historyLines });
   return sections;
 }
 function formatCruxValue(id, value) {
   if (value == null) return "Not available";
   if (id.includes("CUMULATIVE_LAYOUT_SHIFT")) return (Number(value) / 1000).toFixed(3);
+  if (id === "INTERACTION_TO_NEXT_PAINT") return `${Math.round(Number(value) / 1000)} ms`;
   if (id.endsWith("_MS")) return Number(value) >= 1000 ? `${(Number(value) / 1000).toFixed(2)} s` : `${Math.round(value)} ms`;
   return String(value);
 }
@@ -413,6 +477,7 @@ function compactReport(report) {
     testedChecks: accessibility ? report.testedChecks : undefined,
     categories: report.categoryScores || {},
     pageSpeed: accessibility ? null : Object.fromEntries(["mobile", "desktop"].map((device) => [device, compactPageSpeedResult(report.summary?.pagespeed?.[device], report.summary?.crux)])),
+    cruxHistory: accessibility ? null : report.summary?.crux?.history || null,
     aiChecks: accessibility ? [] : withoutUnavailableRenderingCheck(report.summary?.aiVisibility || {}).checks || [],
     aiCrawlerPolicies: accessibility ? [] : report.summary?.aiCrawlers || [],
     aiResources: accessibility ? [] : report.summary?.aiResources || [],
@@ -522,6 +587,7 @@ function ClientReportView({ report }) {
       <section className="card clientReportIntro"><p className="muted">{report.websiteUrl} · Audited {new Date(report.completedAt).toLocaleString()}</p><div className="clientReportMetrics">{scoreRows.map(([label,value])=><div key={label}><small>{label}</small><b>{value == null ? "Not tested" : `${value}/100`}</b></div>)}<div><small>Findings to review</small><b>{report.findings?.length || 0}</b></div>{!accessibility && <div><small>Pages crawled</small><b>{report.pages?.length || 0}</b></div>}</div></section>
       <section className="card clientReportGuide"><div><p className="eyebrow">HOW TO READ THIS REPORT</p><h2>What the score means</h2><p>{scoreMeaning}</p></div><ol>{guideSteps.map((step,index)=><li key={index}><b>{["Prioritize", "Make the change", "Verify"][index] || `Step ${index + 1}`}</b><span>{step}</span></li>)}</ol></section>
       {!accessibility && <ClientPageSpeedReport data={report.pageSpeed} />}
+      {!accessibility && report.cruxHistory && <CruxHistoryTrend history={report.cruxHistory} />}
       {!accessibility && report.renderingCheck?.status === "tested" && <RenderingCheckPanel data={report.renderingCheck} />}
       {!accessibility && <ClientAiSeoDetails report={report} />}
       {!accessibility && report.accessibilityLens && <ClientAccessibilityLensDetails data={report.accessibilityLens} />}
@@ -730,6 +796,8 @@ function PageSpeedPanel({ data, crux }) {
       <div className="psiBrand"><img className="psiBrandMark" src="/pagespeed/favicon_48.png" alt="" aria-hidden="true" /> PageSpeed Insights</div>
       <div className="psiUnavailableReport"><h2>PageSpeed results aren’t available yet</h2><p>{result?.reason || result?.error || "Run an audit to retrieve mobile and desktop Lighthouse results."}</p></div>
       {field && <section className="psiFieldSection"><div className="psiSectionTitle psiFieldTitle"><span className="psiSectionIcon"><img src="/pagespeed/icon-field.svg" alt="" aria-hidden="true" /></span><div><h3>Discover what your real users are experiencing</h3><p>Chrome UX Report data from real visitors over a rolling 28-day period.</p></div></div><div className="psiFieldCard"><div className="psiFieldAssessment"><b>Core Web Vitals Assessment: <span className={fieldMetricState(field.overallCategory)}>{String(field.overallCategory || "").toUpperCase() === "FAST" ? "Passed" : String(field.overallCategory || "").toUpperCase() === "AVERAGE" ? "Needs improvement" : "Failed"}</span></b><small>{field.source || "Chrome UX Report"} · {field.sourceLevel} · measured at p75.</small></div><div className="psiFieldMetricGrid">{fieldMetricOrder.filter((id) => field.metrics?.[id]).map((id) => <div className="psiFieldMetric" key={id}><div className="psiFieldMetricHead"><span><i className={fieldMetricState(field.metrics[id].category)} />{fieldMetricName(id)}</span><strong className={fieldMetricState(field.metrics[id].category)}>{formatCruxValue(id, field.metrics[id].percentile)}</strong></div><div className="psiThresholdTrack" aria-hidden="true"><i className={fieldMetricState(field.metrics[id].category)} /></div></div>)}</div></div></section>}
+      {field && <section className="psiFieldSection"><div className="psiSectionTitle psiFieldTitle"><span className="psiSectionIcon"><img src="/pagespeed/icon-field.svg" alt="" aria-hidden="true" /></span><div><h3>Discover what your real users are experiencing</h3><p>Chrome UX Report data from real visitors over a rolling 28-day period.</p></div></div><div className="psiFieldCard"><div className="psiFieldAssessment"><b>Core Web Vitals Assessment: <span className={fieldMetricState(field.overallCategory)}>{String(field.overallCategory || "").toUpperCase() === "FAST" ? "Passed" : String(field.overallCategory || "").toUpperCase() === "AVERAGE" ? "Needs improvement" : "Failed"}</span></b><small>{field.source || "Chrome UX Report"} · {field.sourceLevel} · measured at p75.</small></div><div className="psiFieldMetricGrid">{fieldMetricOrder.filter((id) => field.metrics?.[id]).map((id) => <div className="psiFieldMetric" key={id}><div className="psiFieldMetricHead"><span><i className={fieldMetricState(field.metrics[id].category)} />{fieldMetricName(id)}</span><strong className={fieldMetricState(field.metrics[id].category)}>{formatCruxValue(id, field.metrics[id].percentile)}</strong></div><div className="psiThresholdTrack" aria-hidden="true"><i className={fieldMetricState(field.metrics[id].category)} /></div></div>)}</div></div></section>}
+      <CruxHistoryTrend history={crux?.history} />
     </section>
   );
   return (
@@ -741,6 +809,7 @@ function PageSpeedPanel({ data, crux }) {
           <div className="psiSectionTitle psiFieldTitle"><span className="psiSectionIcon"><img src="/pagespeed/icon-field.svg" alt="" aria-hidden="true" /></span><div><h3>Discover what your real users are experiencing</h3></div></div>
           {field ? <div className="psiFieldCard"><div className="psiFieldAssessment"><span className={`psiFieldPulse ${fieldMetricState(field.overallCategory)}`} aria-hidden="true"><svg viewBox="0 0 32 20"><path d="M1 10h5l3-7 5 14 4-11 3 6h10" /></svg></span><b>Core Web Vitals Assessment: <span className={fieldMetricState(field.overallCategory)}>{String(field.overallCategory || "").toUpperCase() === "FAST" ? "Passed" : String(field.overallCategory || "").toUpperCase() === "AVERAGE" ? "Needs improvement" : String(field.overallCategory || "").toUpperCase() === "SLOW" ? "Failed" : "Not available"}</span></b><small>Measured at the 75th percentile (p75).</small></div><div className="psiFieldMetricGrid">{fieldMetrics.slice(0, 3).map(([id, metric]) => <div className="psiFieldMetric" key={id}><div className="psiFieldMetricHead"><span><i className={fieldMetricState(metric.category)} />{fieldMetricName(id)}</span><strong className={fieldMetricState(metric.category)}>{formatCruxValue(id, metric.percentile)}</strong></div><div className="psiThresholdTrack" aria-hidden="true"><i className={fieldMetricState(metric.category)} /></div></div>)}</div>{fieldMetrics.length > 3 && <div className="psiFieldOther"><p>OTHER NOTABLE METRICS</p><div className="psiFieldMetricGrid">{fieldMetrics.slice(3).map(([id, metric]) => <div className="psiFieldMetric" key={id}><div className="psiFieldMetricHead"><span><i className={fieldMetricState(metric.category)} />{fieldMetricName(id)}</span><strong className={fieldMetricState(metric.category)}>{formatCruxValue(id, metric.percentile)}</strong></div><div className="psiThresholdTrack" aria-hidden="true"><i className={fieldMetricState(metric.category)} /></div></div>)}</div></div>}<div className="psiFieldFoot"><span><i>▦</i>Latest 28-day period <a href="https://developer.chrome.com/docs/crux" target="_blank" rel="noreferrer">(history)</a></span><span><i>◴</i>Full visit durations</span><span><i>▣</i>Various {device} devices</span><span><i>⌁</i>Various network connections</span><span><i>♧</i>Many samples <a href="https://chromeuxreport.google.com/" target="_blank" rel="noreferrer">(Chrome UX Report)</a></span><span><i>◉</i>All Chrome versions</span></div></div> : <div className="psiFieldEmpty"><b>No real-user field data is available for this page yet.</b><span>Chrome UX Report needs enough eligible visits. The Lighthouse lab test below is still available.</span></div>}
         </section>
+        <CruxHistoryTrend history={crux?.history} />
         <div className="psiSectionTitle psiLabTitle"><span className="psiSectionIcon"><img src="/pagespeed/icon-lab.svg" alt="" aria-hidden="true" /></span><div><h3>Diagnose performance issues</h3><p>Controlled Lighthouse lab results for the selected device profile.</p></div><span className="psiLabTag">LAB TEST · {device.toUpperCase()}</span></div>
         <section className="psiLabReport">
           <div className="psiScoreStrip">{categories.map(([key, label]) => { const value = result.scores?.[key]; return <div key={key} className="psiMiniScore"><div className={`psiMiniGauge ${scoreTone(value)}`} style={{ "--score-angle": `${Math.max(0, Math.min(100, Number(value) || 0)) * 3.6}deg` }}><span>{value ?? "—"}</span></div><b>{label}</b></div>; })}</div>
