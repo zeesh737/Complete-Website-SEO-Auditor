@@ -221,6 +221,7 @@ form{align-items:center;gap:9px}form input{min-width:240px}.secondaryButton,.dev
 .psiFieldEmpty{display:flex;flex-direction:column;gap:5px;padding:18px 16px;border:1px solid #dadce0;border-radius:7px;color:#5f6368;font-size:12px;background:#f8f9fa}.psiFieldEmpty span{font-size:11px;color:#70757a}
 .cruxHistoryPanel{margin-top:14px;padding:18px 20px;border:1px solid #d9e2dc;border-radius:12px;background:linear-gradient(145deg,#f8fcf9,#fff);color:#24382e}.cruxHistoryHeader{display:flex;align-items:flex-start;justify-content:space-between;gap:18px}.cruxHistoryHeader h3,.cruxHistoryPanel>h3{margin:0 0 5px;font-size:16px}.cruxHistoryHeader p:not(.eyebrow),.cruxHistoryPanel>p{margin:0;color:#66756d;font-size:12px;line-height:1.5}.cruxHistoryHeader .eyebrow{margin:0 0 5px;color:#18794e}.cruxHistoryHeader label{display:grid;gap:5px;min-width:180px;color:#52635a;font-size:11px;font-weight:650}.cruxHistoryHeader select{min-height:38px;padding:7px 10px;border:1px solid #d4ded7;border-radius:8px;background:#fff;color:#25372e;font:inherit}.cruxTrendSummary{display:flex;justify-content:space-between;gap:12px;margin:17px 0 4px!important;color:#43544a!important}.cruxTrendSummary b{color:#1b3b2d;font-size:12px}.cruxTrendSummary>span{font-size:11px;text-align:right}.cruxTrendChart{display:block;width:100%;height:auto;max-height:210px;overflow:visible;margin-top:6px}.cruxTrendChart line{stroke:#dce6df;stroke-width:1}.cruxTrendChart path{fill:none;stroke:#14875a;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.cruxTrendChart circle{fill:#fff;stroke:#14875a;stroke-width:2}.cruxTrendAxis{display:flex;justify-content:space-between;color:#738178;font-size:10px}.cruxHistoryNote{margin:10px 0 0!important;color:#728078!important;font-size:10px!important}.cruxHistoryTable{margin-top:10px;border-top:1px solid #e4ebe6;padding-top:8px}.cruxHistoryTable summary{cursor:pointer;color:#276445;font-size:11px;font-weight:650}.cruxHistoryTable .tableWrap{margin-top:8px;max-height:260px;overflow:auto}
 .cruxTrendChart.warn path,.cruxTrendChart.warn circle{stroke:#c47a08}.cruxTrendChart.bad path,.cruxTrendChart.bad circle{stroke:#d92d20}.cruxTrendChart.neutral path,.cruxTrendChart.neutral circle{stroke:#667085}
+.cruxTrendChart{background:transparent!important}.cruxTrendChartTone-good path,.cruxTrendChartTone-good circle{stroke:#14875a}.cruxTrendChartTone-warn path,.cruxTrendChartTone-warn circle{stroke:#c47a08}.cruxTrendChartTone-bad path,.cruxTrendChartTone-bad circle{stroke:#d92d20}.cruxTrendChartTone-neutral path,.cruxTrendChartTone-neutral circle{stroke:#667085}
 .psiLabTitle{margin-top:20px}.psiLabTag{margin-left:auto;color:#5f6368;font-size:9px;font-weight:700;letter-spacing:.55px;white-space:nowrap}
 .psiLabReport{padding:14px 14px 0}.psiScoreStrip{display:flex;justify-content:center;gap:28px;padding:2px 0 15px;border-bottom:1px solid #e5e7eb}
 .psiMiniScore{display:flex;align-items:center;flex-direction:column;gap:5px;min-width:56px}.psiMiniGauge{width:38px;height:38px;border:3px solid #0c6;border-radius:50%;display:grid;place-items:center;color:#087443;background:#edfff5}.psiMiniGauge span{font-size:12px;font-weight:600}.psiMiniGauge.warn{border-color:#fa3;color:#a85b00;background:#fff8e8}.psiMiniGauge.bad{border-color:#f33;color:#d93025;background:#fff0f0}.psiMiniGauge.neutral{border-color:#dadce0;color:#5f6368;background:#f8f9fa}.psiMiniScore>b{font-size:9px;font-weight:500;color:#5f6368}
@@ -421,6 +422,15 @@ body>.siteFooter{flex:0 0 auto;margin-top:auto}
   --blue:#2868c8;--radius:18px;--shadow:0 12px 34px rgba(31,57,42,.07);
   color-scheme:light;
 }
+
+/* Keep the CrUX field section aligned with the rest of the Lighthouse report
+   when the lab run times out and only real-user data is available. */
+.psiUnavailableBody{padding-top:16px}
+.psiUnavailableBody .psiUnavailableReport{margin:0 0 18px}
+.psiUnavailableBody .psiFieldSection{margin:0}
+.psiUnavailableBody .psiFieldTitle{margin:0 0 12px}
+.psiUnavailableBody .cruxHistoryPanel{margin-top:16px}
+@media(max-width:700px){.psiUnavailableBody{padding:12px 14px 20px}.psiUnavailableBody .psiUnavailableReport{margin:0 0 16px}}
 html{scroll-behavior:smooth}
 body{font-family:Manrope,"Avenir Next",sans-serif;color:var(--ink);background:radial-gradient(ellipse at 94% 3%,rgba(218,229,203,.55),transparent 28%),radial-gradient(ellipse at 4% 38%,rgba(230,235,219,.45),transparent 31%),var(--paper)}
 body,button,input,select,textarea{font-family:Manrope,"Avenir Next",sans-serif}
