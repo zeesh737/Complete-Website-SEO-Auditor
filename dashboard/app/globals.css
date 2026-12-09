@@ -431,6 +431,9 @@ body>.siteFooter{flex:0 0 auto;margin-top:auto}
 .psiUnavailableBody .psiFieldTitle{margin:0 0 12px}
 .psiUnavailableBody .cruxHistoryPanel{margin-top:16px}
 @media(max-width:700px){.psiUnavailableBody{padding:12px 14px 20px}.psiUnavailableBody .psiUnavailableReport{margin:0 0 16px}}
+.psiFieldMetricHead strong{display:inline-flex;align-items:center;min-height:26px;padding:4px 10px;border-radius:999px;font-weight:650;line-height:1.1}.psiFieldAssessment b span{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;line-height:1.1}
+.cruxTrendChart circle{cursor:crosshair;transform-box:fill-box;transform-origin:center;transition:transform 150ms ease,stroke-width 150ms ease}.cruxTrendChart circle:hover{transform:scale(1.7);stroke-width:3}.cruxTrendChart circle:focus-visible{transform:scale(1.7);stroke-width:3;outline:none}
+@media(prefers-reduced-motion:reduce){.cruxTrendChart circle{transition:none}}
 html{scroll-behavior:smooth}
 body{font-family:Manrope,"Avenir Next",sans-serif;color:var(--ink);background:radial-gradient(ellipse at 94% 3%,rgba(218,229,203,.55),transparent 28%),radial-gradient(ellipse at 4% 38%,rgba(230,235,219,.45),transparent 31%),var(--paper)}
 body,button,input,select,textarea{font-family:Manrope,"Avenir Next",sans-serif}
