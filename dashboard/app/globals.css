@@ -203,7 +203,7 @@ form{align-items:center;gap:9px}form input{min-width:240px}.secondaryButton,.dev
 .lighthouseReport .deviceSwitch{background:transparent;border-radius:0;padding:0;gap:8px}
 .lighthouseReport .deviceSwitch button{border:0;border-radius:0;background:transparent;color:#5f6368;padding:8px 11px;border-bottom:2px solid transparent;box-shadow:none;font-weight:600}
 .lighthouseReport .deviceSwitch button.selected{color:#1a73e8;border-color:#1a73e8;background:transparent;box-shadow:none}
-.psiReportBody{width:min(100%,1360px);max-width:1360px;margin:0 auto;padding:8px 24px 30px}
+.psiReportBody{width:100%;max-width:none;margin:0;padding:8px 30px 30px}
 .psiSectionTitle{display:flex;align-items:center;gap:12px;margin:14px 0 12px;min-width:0}
 .psiSectionTitle h3{margin:0 0 4px;font-size:15px;font-weight:600;color:#3c4043;letter-spacing:0}
 .psiSectionTitle p{margin:0;color:#70757a;font-size:11px}
