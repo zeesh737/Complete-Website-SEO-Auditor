@@ -143,6 +143,8 @@ Mobile and Desktop tests request all four Lighthouse categories:
 
 Available metrics include FCP, LCP, Speed Index, TBT, CLS, INP and server response time. The dashboard also displays Lighthouse opportunities, diagnostics and affected resources where returned by the API. Unavailable results remain unavailable rather than being fabricated.
 
+When `CRUX_API_KEY` is configured, audits also request up to 26 weekly CrUX History API periods (about six months) for the same URL or origin used by the current field-data lookup. The dashboard shows a selectable metric trend and an accessible values table; PDF, Markdown and shared client reports include the trend summary and data source. Each point represents an overlapping 28-day rolling window, so adjacent weekly points are not independent measurements. Historical data may be partial or unavailable when Google has insufficient eligible visits.
+
 ## External search adapter
 
 `SEARCH_API_URL` should accept a query and bearer authentication, returning:

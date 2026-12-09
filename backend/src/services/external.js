@@ -190,6 +190,40 @@ const cruxMetricIds = {
   experimental_time_to_first_byte: "Time to First Byte",
 };
 
+const cruxMetricKeys = Object.keys(cruxMetricIds);
+
+function cruxPeriodDate(value) {
+  if (!value?.year || !value?.month || !value?.day) return null;
+  return `${String(value.year).padStart(4, "0")}-${String(value.month).padStart(2, "0")}-${String(value.day).padStart(2, "0")}`;
+}
+
+async function chromeUxHistory(target, apiKey) {
+  try {
+    const response = await axios.post(
+      "https://chromeuxreport.googleapis.com/v1/records:queryHistoryRecord",
+      { ...target, metrics: cruxMetricKeys, collectionPeriodCount: 26 },
+      { timeout: 20000, params: { key: apiKey } },
+    );
+    const record = response.data?.record;
+    const collectionPeriods = record?.collectionPeriods || [];
+    if (!collectionPeriods.length) return { status: "not_available", reason: "Google returned no historical CrUX collection periods." };
+    const metrics = Object.fromEntries(Object.entries(record.metrics || {}).map(([id, metric]) => [id, {
+      id,
+      label: cruxMetricIds[id] || id.replaceAll("_", " "),
+      p75s: (metric.percentilesTimeseries?.p75s || []).map((value) => value == null || !Number.isFinite(Number(value)) ? null : Number(value)),
+    }]));
+    return {
+      status: "tested",
+      source: Object.hasOwn(target, "url") ? "url" : "origin",
+      collectionPeriods: collectionPeriods.map((period) => ({ startDate: cruxPeriodDate(period.firstDate), endDate: cruxPeriodDate(period.lastDate) })),
+      metrics,
+      attribution: "Chrome UX Report historical field data. Each point is a 28-day rolling window, updated weekly; adjacent windows overlap.",
+    };
+  } catch (error) {
+    return { status: "not_available", reason: error.response?.data?.error?.message || error.message || "Historical CrUX data could not be retrieved." };
+  }
+}
+
 export async function chromeUxReport(url) {
   if (!cfg.crux) return { status: "not_tested", reason: "CRUX_API_KEY is not configured" };
   const origin = new URL(url).origin;
@@ -216,7 +250,13 @@ export async function chromeUxReport(url) {
     const good = p75 == null ? null : id === "cumulative_layout_shift" ? p75 <= 0.1 : id === "interaction_to_next_paint" ? p75 <= 200_000 : id === "largest_contentful_paint" ? p75 <= 2_500_000 : id === "first_contentful_paint" ? p75 <= 1_800_000 : id === "experimental_time_to_first_byte" ? p75 <= 800_000 : null;
     return [id, { id, label: cruxMetricIds[id] || id.replaceAll("_", " "), p75, good, histogram: (metric.histogram || []).map((bin) => ({ start: bin.start ?? null, end: bin.end ?? null, density: bin.density ?? 0 })) }];
   }));
-  return { status: "tested", source, requestedUrl: url, effectiveUrl: record.key?.url || null, effectiveOrigin: record.key?.origin || origin, collectionPeriod: data.collectionPeriod || null, metrics, attribution: "Chrome UX Report field data from real Chrome users; values are 75th-percentile measurements over the collection period." };
+  const historyTarget = source === "url" ? { url } : { origin };
+  let history = await chromeUxHistory(historyTarget, cfg.crux);
+  if (history.status !== "tested" && source === "url") {
+    const originHistory = await chromeUxHistory({ origin }, cfg.crux);
+    if (originHistory.status === "tested") history = originHistory;
+  }
+  return { status: "tested", source, requestedUrl: url, effectiveUrl: record.key?.url || null, effectiveOrigin: record.key?.origin || origin, collectionPeriod: data.collectionPeriod || null, metrics, history, attribution: "Chrome UX Report field data from real Chrome users; values are 75th-percentile measurements over the collection period." };
 }
 
 export async function brandMentions(host) {
