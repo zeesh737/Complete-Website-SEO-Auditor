@@ -2,6 +2,7 @@ import express from 'express';import cors from 'cors';import {z} from 'zod';impo
 import {Audit,Page,Issue,AccessibilityAudit,PublicReport} from './models.js';import {validateURL} from './services/security.js';
 import { auditPageAccessibility } from './services/accessibility.js';
 import { pageSpeedPreview } from './services/external.js';
+import { inspectWithSearchConsole, inspectWithBing } from './services/webmaster.js';
 import { capturePagePreview } from './services/headlessAccessibility.js';
 import { consumeAuditRateLimit } from './services/rateLimit.js';
 import { ACCESSIBILITY_PROFILES, ACCESSIBILITY_TASKS, LENS_IDS } from './lib/lenses/contracts.js';
@@ -213,6 +214,34 @@ app.patch('/api/audits/:auditId/issues/:issueId',async(req,res)=>{
  const parsed=z.object({status:z.enum(['open','fixed','ignored'])}).safeParse(req.body);
  if(!parsed.success)return res.status(400).json({error:'Status must be open, fixed or ignored'});
  try{const issue=await Issue.findOneAndUpdate({_id:req.params.issueId,auditId:req.params.auditId},{$set:{status:parsed.data.status}},{new:true,runValidators:true}).select('-__v -auditId').lean();if(!issue)return res.status(404).json({error:'Issue not found'});res.json(issue)}catch(e){res.status(400).json({error:'Invalid audit or issue ID'})}
+});
+app.post('/api/audits/:id/integrations/search-console', async (req, res) => {
+ const ownerId = requireOwner(req, res); if (!ownerId) return;
+ const parsed = z.object({ siteUrl: z.string().min(1).max(2048), accessToken: z.string().min(20).max(8192) }).safeParse(req.body);
+ if (!parsed.success) return res.status(400).json({ error: 'Connect Google Search Console and provide the matching verified property.' });
+ try {
+  const audit = await Audit.findOne({ _id: req.params.id, ownerId }).select('websiteUrl').lean();
+  if (!audit) return res.status(404).json({ error: 'Audit not found' });
+  const result = await inspectWithSearchConsole({ url: audit.websiteUrl, ...parsed.data });
+  return res.set('Cache-Control', 'no-store').json(result);
+ } catch (error) {
+  const status = error.response?.status === 401 || error.response?.status === 403 ? 403 : error.response ? 502 : 400;
+  return res.status(status).json({ error: error.response?.data?.error?.message || error.message || 'Google Search Console inspection failed.' });
+ }
+});
+app.post('/api/audits/:id/integrations/bing-webmaster', async (req, res) => {
+ const ownerId = requireOwner(req, res); if (!ownerId) return;
+ const parsed = z.object({ siteUrl: z.string().min(1).max(2048), apiKey: z.string().min(20).max(512) }).safeParse(req.body);
+ if (!parsed.success) return res.status(400).json({ error: 'Provide the verified Bing Webmaster site and API key.' });
+ try {
+  const audit = await Audit.findOne({ _id: req.params.id, ownerId }).select('websiteUrl').lean();
+  if (!audit) return res.status(404).json({ error: 'Audit not found' });
+  const result = await inspectWithBing({ url: audit.websiteUrl, ...parsed.data });
+  return res.set('Cache-Control', 'no-store').json(result);
+ } catch (error) {
+  const status = error.response ? (error.response.status < 500 ? 400 : 502) : 400;
+  return res.status(status).json({ error: error.response?.data?.Message || error.response?.data?.message || error.message || 'Bing Webmaster inspection failed.' });
+ }
 });
 await connectDB();
 let embeddedWorker = null;

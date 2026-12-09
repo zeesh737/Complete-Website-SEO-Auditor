@@ -42,7 +42,10 @@ services:
       AUDIT_JOB_LEASE_MS: 900000
 
   dashboard:
-    build: ./dashboard
+    build:
+      context: ./dashboard
+      args:
+        NEXT_PUBLIC_SEARCH_CONSOLE_CLIENT_ID: ${NEXT_PUBLIC_SEARCH_CONSOLE_CLIENT_ID:-}
     environment:
       API_INTERNAL_URL: http://api:8000
       INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN}

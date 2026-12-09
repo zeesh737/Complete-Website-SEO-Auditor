@@ -57,6 +57,7 @@ export const cfg = {
   ),
   ua: process.env.CRAWLER_USER_AGENT || "WebsiteSEOAIAuditBot/1.0",
   psi: process.env.PAGESPEED_API_KEY || "",
+  crux: process.env.CRUX_API_KEY || "",
   accessibilityBrowserWsEndpoint: process.env.ACCESSIBILITY_BROWSER_WS_ENDPOINT || "",
   searchUrl: process.env.SEARCH_API_URL || "",
   searchKey: process.env.SEARCH_API_KEY || "",
