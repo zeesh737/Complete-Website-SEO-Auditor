@@ -77,15 +77,21 @@ function accessibilityReportGuide(score, passed, tested) {
     howToUse: ["Fix critical and high severity findings first, then work through the remaining findings.", "Use the affected selector and code suggestion to find the relevant component. Adapt examples to your page and design system.", "Re-run the scan, then manually check keyboard navigation and screen-reader behavior. Automated checks cannot verify every WCAG requirement."],
   };
 }
-function pageSpeedQuickSummary(pageSpeed) {
-  if (!pageSpeed || !Object.values(pageSpeed).some(Boolean)) return "PageSpeed results were not saved for this audit.";
+function pageSpeedQuickSummary(pageSpeed, crux) {
+  if (!pageSpeed || !Object.values(pageSpeed).some(Boolean)) {
+    const field = directCruxField(crux);
+    return field ? `PageSpeed lab results were not saved.\n\nReal-user CrUX data (${field.sourceLevel}): ${pretty(field.overallCategory)}; rolling 28-day data.` : "PageSpeed results were not saved for this audit.";
+  }
   return Object.entries(pageSpeed).map(([device, result]) => {
     const heading = device === "mobile" ? "### Mobile" : "### Desktop";
-    if (!result || result.status !== "tested") return `${heading}\n\n${result?.reason || "No result was saved for this device."}`;
+    if (!result || result.status !== "tested") {
+      const field = directCruxField(crux);
+      return `${heading}\n\n${result?.reason || "No result was saved for this device."}${field ? `\nReal-user CrUX data (${field.sourceLevel}): ${pretty(field.overallCategory)}; rolling 28-day data.` : ""}`;
+    }
     const scores = Object.entries({ performance: "Performance", accessibility: "Accessibility", "best-practices": "Best Practices", seo: "SEO" }).map(([key, label]) => `${label}: ${result.scores?.[key] == null ? "Not scored" : `${result.scores[key]}/100`}`).join(" · ");
     const metrics = Object.values(result.metrics || {}).map((metric) => `${metric.title || "Metric"}: ${metric.displayValue || "Not available"}`).join(" · ") || "No lab metrics returned.";
     const opportunities = (result.opportunities || []).slice(0, 3).map((item) => `- ${item.title || pretty(item.id)}${item.displayValue ? ` (${item.displayValue})` : ""}${item.description ? ` — ${item.description}` : ""}`).join("\n") || "- No improvement opportunities were returned.";
-    const field = result.fieldExperience?.url || result.fieldExperience?.origin;
+    const field = result.fieldExperience?.url || result.fieldExperience?.origin || directCruxField(crux);
     const fieldSummary = field ? `Core Web Vitals: ${pretty(field.overallCategory || "not available")}; rolling 28-day real-user data.` : "No eligible real-user Chrome UX Report data was available.";
     return `${heading}\n\n- Scores: ${scores}\n- Lab measurements: ${metrics}\n- Real-user data: ${fieldSummary}\n\n**Main opportunities**\n\n${opportunities}`;
   }).join("\n\n");
@@ -106,20 +112,24 @@ function formatPdfEvidence(value) {
     return `${label}: ${String(item)}`;
   });
 }
-function formatPageSpeedPdfSections(pageSpeed) {
-  if (!pageSpeed || !Object.values(pageSpeed).some(Boolean)) return [{ heading: "PageSpeed highlights", lines: ["PageSpeed results were not saved for this audit."] }];
+function formatPageSpeedPdfSections(pageSpeed, crux) {
+  if (!pageSpeed || !Object.values(pageSpeed).some(Boolean)) {
+    const field = directCruxField(crux);
+    return [{ heading: "PageSpeed highlights", lines: ["PageSpeed results were not saved for this audit."] }, ...(field ? [{ heading: "Real-user Chrome UX Report", lines: [`Source: ${field.source} (${field.sourceLevel})`, `Core Web Vitals: ${pretty(field.overallCategory)}`, ...Object.entries(field.metrics).map(([id, metric]) => `${fieldMetricName(id)}: ${formatCruxValue(id, metric.percentile)} (${pretty(metric.category)})`), "Rolling 28-day data from real Chrome users, measured at p75."] }] : [])];
+  }
   const labels = { performance: "Performance", accessibility: "Accessibility", "best-practices": "Best Practices", seo: "SEO" };
   const sections = [{ heading: "PageSpeed highlights", lines: ["Lighthouse scores are simulated lab results and may vary between runs. Field data, when available, reflects real Chrome users over a rolling 28-day period."] }];
   for (const device of ["mobile", "desktop"]) {
     const result = pageSpeed[device];
     const deviceLabel = device === "mobile" ? "Mobile" : "Desktop";
     if (!result || result.status !== "tested") {
-      sections.push({ heading: `${deviceLabel} results`, lines: [result?.reason || "No result was saved for this device profile."] });
+      const field = directCruxField(crux);
+      sections.push({ heading: `${deviceLabel} results`, lines: [result?.reason || "No result was saved for this device profile.", ...(field ? [`Real-user Chrome UX Report (${field.sourceLevel}): ${pretty(field.overallCategory)}`, ...Object.entries(field.metrics).map(([id, metric]) => `${fieldMetricName(id)}: ${formatCruxValue(id, metric.percentile)} (${pretty(metric.category)})`)] : [])] });
       continue;
     }
     const scoreLines = Object.entries(labels).map(([key, label]) => `${label}: ${result.scores?.[key] == null ? "Not scored" : `${result.scores[key]}/100`}`);
     const metricLines = Object.values(result.metrics || {}).slice(0, 6).map((metric) => `${metric.title || "Metric"}: ${metric.displayValue || "Not available"}`);
-    const field = result.fieldExperience?.url || result.fieldExperience?.origin;
+    const field = result.fieldExperience?.url || result.fieldExperience?.origin || directCruxField(crux);
     const fieldLines = field
       ? [`Real-user Core Web Vitals: ${pretty(field.overallCategory || "not available")}`, ...Object.entries(field.metrics || {}).slice(0, 5).map(([id, metric]) => `${pretty(id)}: ${formatCruxValue(id, metric.percentile)} (${pretty(metric.category || "unknown")})`)]
       : ["Real-user data: not available for this page or site in Chrome UX Report."];
@@ -347,8 +357,11 @@ function Metric({ label, value, detail }) {
     </div>
   );
 }
-function compactPageSpeedResult(result) {
-  if (!result) return null;
+function compactPageSpeedResult(result, crux) {
+  if (!result) {
+    const field = directCruxField(crux);
+    return field ? { status: "not_tested", fieldExperience: { url: field, origin: null } } : null;
+  }
   return {
     status: result.status,
     strategy: result.strategy,
@@ -357,7 +370,7 @@ function compactPageSpeedResult(result) {
     fetchTime: result.fetchTime,
     lighthouseVersion: result.lighthouseVersion,
     userAgent: result.userAgent,
-    fieldExperience: result.fieldExperience || null,
+    fieldExperience: result.fieldExperience?.url || result.fieldExperience?.origin ? result.fieldExperience : (() => { const field = directCruxField(crux); return field ? { url: field, origin: null } : null; })(),
     reason: result.reason || result.error,
     scores: result.scores || {},
     categories: Object.fromEntries(Object.entries(result.categories || {}).map(([key, category]) => [key, {
@@ -399,7 +412,7 @@ function compactReport(report) {
     passedChecks: accessibility ? report.passedChecks : undefined,
     testedChecks: accessibility ? report.testedChecks : undefined,
     categories: report.categoryScores || {},
-    pageSpeed: accessibility ? null : Object.fromEntries(["mobile", "desktop"].map((device) => [device, compactPageSpeedResult(report.summary?.pagespeed?.[device])])),
+    pageSpeed: accessibility ? null : Object.fromEntries(["mobile", "desktop"].map((device) => [device, compactPageSpeedResult(report.summary?.pagespeed?.[device], report.summary?.crux)])),
     aiChecks: accessibility ? [] : withoutUnavailableRenderingCheck(report.summary?.aiVisibility || {}).checks || [],
     aiCrawlerPolicies: accessibility ? [] : report.summary?.aiCrawlers || [],
     aiResources: accessibility ? [] : report.summary?.aiResources || [],
@@ -663,7 +676,31 @@ function fieldMetricState(category) {
 function fieldMetricName(id) {
   return ({ LARGEST_CONTENTFUL_PAINT_MS: "Largest Contentful Paint (LCP)", INTERACTION_TO_NEXT_PAINT: "Interaction to Next Paint (INP)", CUMULATIVE_LAYOUT_SHIFT_SCORE: "Cumulative Layout Shift (CLS)", FIRST_CONTENTFUL_PAINT_MS: "First Contentful Paint (FCP)", EXPERIMENTAL_TIME_TO_FIRST_BYTE: "Time to First Byte (TTFB)" })[id] || pretty(id).replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
-function PageSpeedPanel({ data }) {
+function directCruxField(crux) {
+  if (crux?.status !== "tested" || !crux.metrics) return null;
+  const definitions = {
+    largest_contentful_paint: { id: "LARGEST_CONTENTFUL_PAINT_MS", good: 2500000, poor: 4000000 },
+    interaction_to_next_paint: { id: "INTERACTION_TO_NEXT_PAINT", good: 200000, poor: 500000 },
+    cumulative_layout_shift: { id: "CUMULATIVE_LAYOUT_SHIFT_SCORE", good: 0.1, poor: 0.25 },
+    first_contentful_paint: { id: "FIRST_CONTENTFUL_PAINT_MS", good: 1800000, poor: 3000000 },
+    experimental_time_to_first_byte: { id: "EXPERIMENTAL_TIME_TO_FIRST_BYTE", good: 800000, poor: 1800000 },
+  };
+  const metrics = {};
+  for (const [key, definition] of Object.entries(definitions)) {
+    const raw = crux.metrics[key]?.p75;
+    if (raw == null) continue;
+    const value = Number(raw);
+    metrics[definition.id] = {
+      percentile: key === "cumulative_layout_shift" ? value * 1000 : value,
+      category: value <= definition.good ? "FAST" : value <= definition.poor ? "AVERAGE" : "SLOW",
+    };
+  }
+  if (!Object.keys(metrics).length) return null;
+  const coreMetrics = ["LARGEST_CONTENTFUL_PAINT_MS", "INTERACTION_TO_NEXT_PAINT", "CUMULATIVE_LAYOUT_SHIFT_SCORE"].map((id) => metrics[id]?.category).filter(Boolean);
+  const overallCategory = coreMetrics.length < 3 ? "AVERAGE" : coreMetrics.every((category) => category === "FAST") ? "FAST" : coreMetrics.some((category) => category === "SLOW") ? "SLOW" : "AVERAGE";
+  return { overallCategory, metrics, source: "CrUX API", sourceLevel: crux.source === "url" ? "URL-level" : "origin-level", collectionPeriod: crux.collectionPeriod || null };
+}
+function PageSpeedPanel({ data, crux }) {
   const [device, setDevice] = useState("mobile");
   const [previewImage, setPreviewImage] = useState(null);
   const [previewLoading, setPreviewLoading] = useState(false);
@@ -682,8 +719,9 @@ function PageSpeedPanel({ data }) {
   }, [device, result?.previewImage, result?.finalUrl, result?.requestedUrl, result?.status]);
   const categories = [["performance", "Performance"], ["accessibility", "Accessibility"], ["best-practices", "Best Practices"], ["seo", "SEO"]];
   const metricLabels = { "first-contentful-paint": "First Contentful Paint", "largest-contentful-paint": "Largest Contentful Paint", "speed-index": "Speed Index", "total-blocking-time": "Total Blocking Time", "cumulative-layout-shift": "Cumulative Layout Shift", "interaction-to-next-paint": "Interaction to Next Paint", "server-response-time": "Server Response Time" };
-  if (!data) return null;
-  const field = result?.fieldExperience?.url || result?.fieldExperience?.origin || null;
+  const directField = directCruxField(crux);
+  if (!data && !directField) return null;
+  const field = result?.fieldExperience?.url || result?.fieldExperience?.origin || directField || null;
   const fieldMetricOrder = ["LARGEST_CONTENTFUL_PAINT_MS", "INTERACTION_TO_NEXT_PAINT", "CUMULATIVE_LAYOUT_SHIFT_SCORE", "FIRST_CONTENTFUL_PAINT_MS", "EXPERIMENTAL_TIME_TO_FIRST_BYTE"];
   const fieldMetrics = field ? fieldMetricOrder.filter((id) => field.metrics?.[id]).map((id) => [id, field.metrics[id]]) : [];
   const performance = result?.scores?.performance;
@@ -691,6 +729,7 @@ function PageSpeedPanel({ data }) {
     <section className="card pageSpeedSection lighthouseReport">
       <div className="psiBrand"><img className="psiBrandMark" src="/pagespeed/favicon_48.png" alt="" aria-hidden="true" /> PageSpeed Insights</div>
       <div className="psiUnavailableReport"><h2>PageSpeed results aren’t available yet</h2><p>{result?.reason || result?.error || "Run an audit to retrieve mobile and desktop Lighthouse results."}</p></div>
+      {field && <section className="psiFieldSection"><div className="psiSectionTitle psiFieldTitle"><span className="psiSectionIcon"><img src="/pagespeed/icon-field.svg" alt="" aria-hidden="true" /></span><div><h3>Discover what your real users are experiencing</h3><p>Chrome UX Report data from real visitors over a rolling 28-day period.</p></div></div><div className="psiFieldCard"><div className="psiFieldAssessment"><b>Core Web Vitals Assessment: <span className={fieldMetricState(field.overallCategory)}>{String(field.overallCategory || "").toUpperCase() === "FAST" ? "Passed" : String(field.overallCategory || "").toUpperCase() === "AVERAGE" ? "Needs improvement" : "Failed"}</span></b><small>{field.source || "Chrome UX Report"} · {field.sourceLevel} · measured at p75.</small></div><div className="psiFieldMetricGrid">{fieldMetricOrder.filter((id) => field.metrics?.[id]).map((id) => <div className="psiFieldMetric" key={id}><div className="psiFieldMetricHead"><span><i className={fieldMetricState(field.metrics[id].category)} />{fieldMetricName(id)}</span><strong className={fieldMetricState(field.metrics[id].category)}>{formatCruxValue(id, field.metrics[id].percentile)}</strong></div><div className="psiThresholdTrack" aria-hidden="true"><i className={fieldMetricState(field.metrics[id].category)} /></div></div>)}</div></div></section>}
     </section>
   );
   return (
@@ -1625,7 +1664,7 @@ ${categories || "| No category scores | — |"}
 
 ## Page speed and user experience
 
-${pageSpeedQuickSummary(audit.summary?.pagespeed)}
+${pageSpeedQuickSummary(audit.summary?.pagespeed, audit.summary?.crux)}
 
 ${accessibility ? `## Accessibility findings
 
@@ -1730,7 +1769,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
         { heading: "At a glance", lines: [aiScoreExplanation(audit.summary?.aiVisibilityScore), `Overall score: ${fmt(audit.overallScore)} across the categories tested.`, `AI visibility checks: ${aiReport.testedChecks ?? 0} of ${aiReport.totalChecks ?? 0} tested (${aiReport.coveragePercent ?? 0}% coverage).`, `Pages reviewed: ${audit.summary?.crawl?.coverage?.pagesFetched ?? pages.length} · AI/SEO findings: ${issues.length} · Accessibility findings: ${accessibility?.findings?.length || 0}`] },
         { heading: "Recommended next steps", lines: prioritizedFindings(issues, 5).map((item, index) => `${index + 1}. ${pretty(item.severity)} priority — ${item.title}: ${item.recommendation || item.description || "Review the evidence and decide on a fix."}`).concat(issues.length ? [] : ["No findings were recorded. Re-run after meaningful site changes."]) },
         { heading: "Scores by area", lines: categoryScores.length ? categoryScores : ["No category scores were recorded."] },
-        ...formatPageSpeedPdfSections(audit.summary?.pagespeed),
+        ...formatPageSpeedPdfSections(audit.summary?.pagespeed, audit.summary?.crux),
         ...(accessibility ? [{ heading: "Accessibility findings", lines: [
           `Automated score: ${fmt(accessibility.score)} · ${accessibility.testedChecks ?? 0} checks tested · ${accessibility.findings?.length || 0} findings.`,
           "Automated check, not a guarantee. Some problems can only be found by people using the site.",
@@ -2107,7 +2146,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
                 <p>{ai?.note}</p>
               </section>
               <AIGeneratorPanel audit={audit} pages={pages} />
-              <PageSpeedPanel data={audit.summary?.pagespeed} />
+              <PageSpeedPanel data={audit.summary?.pagespeed} crux={audit.summary?.crux} />
               <TechnicalSeoPanel data={audit.summary?.technicalSeo} crawledPages={pages} />
               <section className="card" id="ai-priority-plan">
                 <h2>Priority AI visibility improvement plan</h2>
