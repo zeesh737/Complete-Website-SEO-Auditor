@@ -205,7 +205,14 @@ function formatPageSpeedPdfSections(pageSpeed, crux) {
 function formatCruxValue(id, value) {
   if (value == null) return "Not available";
   if (id.includes("CUMULATIVE_LAYOUT_SHIFT")) return (Number(value) / 1000).toFixed(3);
-  if (id === "INTERACTION_TO_NEXT_PAINT") return `${Math.round(Number(value) / 1000)} ms`;
+  if (id === "INTERACTION_TO_NEXT_PAINT") {
+    const milliseconds = Number(value) / 1000;
+    return milliseconds > 0 && milliseconds < 1 ? "<1 ms" : `${Math.round(milliseconds)} ms`;
+  }
+  if (id === "EXPERIMENTAL_TIME_TO_FIRST_BYTE") {
+    const milliseconds = Number(value) / 1000;
+    return milliseconds >= 1000 ? `${(milliseconds / 1000).toFixed(2)} s` : `${Math.round(milliseconds)} ms`;
+  }
   if (id.endsWith("_MS")) return Number(value) >= 1000 ? `${(Number(value) / 1000).toFixed(2)} s` : `${Math.round(value)} ms`;
   return String(value);
 }
@@ -791,11 +798,11 @@ function PageSpeedPanel({ data, crux }) {
   const fieldMetricOrder = ["LARGEST_CONTENTFUL_PAINT_MS", "INTERACTION_TO_NEXT_PAINT", "CUMULATIVE_LAYOUT_SHIFT_SCORE", "FIRST_CONTENTFUL_PAINT_MS", "EXPERIMENTAL_TIME_TO_FIRST_BYTE"];
   const fieldMetrics = field ? fieldMetricOrder.filter((id) => field.metrics?.[id]).map((id) => [id, field.metrics[id]]) : [];
   const performance = result?.scores?.performance;
+  const labTimedOut = /timeout|timed out/i.test(String(result?.reason || result?.error || ""));
   if (!result || result.status !== "tested") return (
     <section className="card pageSpeedSection lighthouseReport">
       <div className="psiBrand"><img className="psiBrandMark" src="/pagespeed/favicon_48.png" alt="" aria-hidden="true" /> PageSpeed Insights</div>
-      <div className="psiUnavailableReport"><h2>PageSpeed results aren’t available yet</h2><p>{result?.reason || result?.error || "Run an audit to retrieve mobile and desktop Lighthouse results."}</p></div>
-      {field && <section className="psiFieldSection"><div className="psiSectionTitle psiFieldTitle"><span className="psiSectionIcon"><img src="/pagespeed/icon-field.svg" alt="" aria-hidden="true" /></span><div><h3>Discover what your real users are experiencing</h3><p>Chrome UX Report data from real visitors over a rolling 28-day period.</p></div></div><div className="psiFieldCard"><div className="psiFieldAssessment"><b>Core Web Vitals Assessment: <span className={fieldMetricState(field.overallCategory)}>{String(field.overallCategory || "").toUpperCase() === "FAST" ? "Passed" : String(field.overallCategory || "").toUpperCase() === "AVERAGE" ? "Needs improvement" : "Failed"}</span></b><small>{field.source || "Chrome UX Report"} · {field.sourceLevel} · measured at p75.</small></div><div className="psiFieldMetricGrid">{fieldMetricOrder.filter((id) => field.metrics?.[id]).map((id) => <div className="psiFieldMetric" key={id}><div className="psiFieldMetricHead"><span><i className={fieldMetricState(field.metrics[id].category)} />{fieldMetricName(id)}</span><strong className={fieldMetricState(field.metrics[id].category)}>{formatCruxValue(id, field.metrics[id].percentile)}</strong></div><div className="psiThresholdTrack" aria-hidden="true"><i className={fieldMetricState(field.metrics[id].category)} /></div></div>)}</div></div></section>}
+      <div className="psiUnavailableReport"><h2>{labTimedOut ? "Lighthouse lab test timed out" : "PageSpeed results aren’t available yet"}</h2><p>{labTimedOut ? `The simulated lab run did not finish in time.${field ? " Real-user field data is shown below." : " Run another audit to try the lab test again."}` : result?.reason || result?.error || "Run an audit to retrieve mobile and desktop Lighthouse results."}</p></div>
       {field && <section className="psiFieldSection"><div className="psiSectionTitle psiFieldTitle"><span className="psiSectionIcon"><img src="/pagespeed/icon-field.svg" alt="" aria-hidden="true" /></span><div><h3>Discover what your real users are experiencing</h3><p>Chrome UX Report data from real visitors over a rolling 28-day period.</p></div></div><div className="psiFieldCard"><div className="psiFieldAssessment"><b>Core Web Vitals Assessment: <span className={fieldMetricState(field.overallCategory)}>{String(field.overallCategory || "").toUpperCase() === "FAST" ? "Passed" : String(field.overallCategory || "").toUpperCase() === "AVERAGE" ? "Needs improvement" : "Failed"}</span></b><small>{field.source || "Chrome UX Report"} · {field.sourceLevel} · measured at p75.</small></div><div className="psiFieldMetricGrid">{fieldMetricOrder.filter((id) => field.metrics?.[id]).map((id) => <div className="psiFieldMetric" key={id}><div className="psiFieldMetricHead"><span><i className={fieldMetricState(field.metrics[id].category)} />{fieldMetricName(id)}</span><strong className={fieldMetricState(field.metrics[id].category)}>{formatCruxValue(id, field.metrics[id].percentile)}</strong></div><div className="psiThresholdTrack" aria-hidden="true"><i className={fieldMetricState(field.metrics[id].category)} /></div></div>)}</div></div></section>}
       <CruxHistoryTrend history={crux?.history} />
     </section>
