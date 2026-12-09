@@ -4,7 +4,7 @@ import { validateURL, sameHost } from "./security.js";
 import { robots, sitemaps, botChecks } from "./discovery.js";
 import { crawl } from "./crawler.js";
 import { schemas, aiResources, contentEntity, issuesFor } from "./analysis.js";
-import { pageSpeed, brandMentions } from "./external.js";
+import { pageSpeed, brandMentions, chromeUxReport } from "./external.js";
 import { score } from "./scoring.js";
 import { evaluateAIVisibility } from "./aiVisibility.js";
 import { analyzeTechnicalSeo, technicalSeoIssues } from "./seoIntelligence.js";
@@ -147,10 +147,11 @@ export async function runAudit(id, input, options = {}) {
     const renderingDiff = await compareRenderedPage(url, p.find((page) => page.fetchStatus === "success") || null);
 
     await progress(id, "external_checks", 78, "Running PageSpeed and external brand checks");
-    const [mobile, desktop, mentions] = await Promise.all([
+    const [mobile, desktop, mentions, crux] = await Promise.all([
       pageSpeed(url, "mobile"),
       pageSpeed(url, "desktop"),
       brandMentions(host),
+      chromeUxReport(url),
     ]);
 
     await progress(id, "scoring", 88, "Calculating AI visibility and SEO scores");
@@ -283,6 +284,7 @@ export async function runAudit(id, input, options = {}) {
       aiResources: ai,
       renderingDiff,
       pagespeed: { mobile, desktop },
+      crux,
       contentEntity: ce,
       externalMentions: mentions,
       aiVisibility,

@@ -182,6 +182,43 @@ export async function pageSpeed(url, strategy) {
   }
 }
 
+const cruxMetricIds = {
+  largest_contentful_paint: "Largest Contentful Paint",
+  interaction_to_next_paint: "Interaction to Next Paint",
+  cumulative_layout_shift: "Cumulative Layout Shift",
+  first_contentful_paint: "First Contentful Paint",
+  experimental_time_to_first_byte: "Time to First Byte",
+};
+
+export async function chromeUxReport(url) {
+  if (!cfg.crux) return { status: "not_tested", reason: "CRUX_API_KEY is not configured" };
+  const origin = new URL(url).origin;
+  const endpoint = "https://chromeuxreport.googleapis.com/v1/records:queryRecord";
+  let data;
+  let source = "url";
+  try {
+    const response = await axios.post(endpoint, { url }, { timeout: 15000, params: { key: cfg.crux } });
+    data = response.data;
+    if (!data.record) throw Error("No URL-level CrUX data is available.");
+  } catch (urlError) {
+    try {
+      const response = await axios.post(endpoint, { origin }, { timeout: 15000, params: { key: cfg.crux } });
+      data = response.data;
+      if (!data.record) throw Error("No URL or origin CrUX data is available for this site.");
+      source = "origin";
+    } catch (originError) {
+      return { status: "not_available", reason: originError.response?.data?.error?.message || urlError.response?.data?.error?.message || originError.message };
+    }
+  }
+  const record = data.record || {};
+  const metrics = Object.fromEntries(Object.entries(record.metrics || {}).map(([id, metric]) => {
+    const p75 = metric.percentiles?.p75 ?? null;
+    const good = p75 == null ? null : id === "cumulative_layout_shift" ? p75 <= 0.1 : id === "interaction_to_next_paint" ? p75 <= 200_000 : id === "largest_contentful_paint" ? p75 <= 2_500_000 : id === "first_contentful_paint" ? p75 <= 1_800_000 : id === "experimental_time_to_first_byte" ? p75 <= 800_000 : null;
+    return [id, { id, label: cruxMetricIds[id] || id.replaceAll("_", " "), p75, good, histogram: (metric.histogram || []).map((bin) => ({ start: bin.start ?? null, end: bin.end ?? null, density: bin.density ?? 0 })) }];
+  }));
+  return { status: "tested", source, requestedUrl: url, effectiveUrl: record.key?.url || null, effectiveOrigin: record.key?.origin || origin, collectionPeriod: data.collectionPeriod || null, metrics, attribution: "Chrome UX Report field data from real Chrome users; values are 75th-percentile measurements over the collection period." };
+}
+
 export async function brandMentions(host) {
   if (!cfg.searchUrl || !cfg.searchKey) {
     return {
