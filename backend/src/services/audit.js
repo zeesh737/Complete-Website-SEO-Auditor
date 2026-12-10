@@ -189,7 +189,11 @@ export async function runAudit(id, input, options = {}) {
     for (const result of [mobile, desktop]) {
       const performanceScore = result.scores?.performance;
       const performanceWasTested = result.status === "tested" && Number.isFinite(performanceScore);
-      add("performance", performanceWasTested && performanceScore >= 80, performanceWasTested);
+      checks.push({
+        category: "performance",
+        value: performanceWasTested ? performanceScore / 100 : null,
+        tested: performanceWasTested,
+      });
     }
 
     for (const type of [
