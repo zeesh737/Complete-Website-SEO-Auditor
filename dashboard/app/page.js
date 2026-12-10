@@ -424,11 +424,11 @@ async function call(path, opts = {}) {
 }
 function Metric({ label, value, detail }) {
   return (
-    <div className="card">
-      <div className="muted">{label}</div>
-      <div className="metric">{value ?? "—"}</div>
+    <section className="card metricCard" aria-label={label}>
+      <h3 className="metricLabel">{label}</h3>
+      <p className="metric">{value ?? "—"}</p>
       {detail && <small className="muted">{detail}</small>}
-    </div>
+    </section>
   );
 }
 function compactPageSpeedResult(result, crux) {
@@ -738,12 +738,14 @@ function ScoreTrend({ audits }) {
   const x = (i) => rows.length < 2 ? width / 2 : pad.left + (i * (width - pad.left - pad.right)) / (rows.length - 1);
   const y = (value) => pad.top + ((100 - value) / 100) * (height - pad.top - pad.bottom);
   const line = (key) => rows.map((a, i) => a[key] == null ? null : {i, value:a[key]}).filter(Boolean).map((point, index) => `${index ? "L" : "M"}${x(point.i)},${y(point.value)}`).join(" ");
-  return <div className="trendChartWrap"><svg className="trendChart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="AI visibility and overall score trend over completed audits">
+  return <div className="trendChartWrap"><svg className="trendChart" viewBox={`0 0 ${width} ${height}`} role="img" aria-labelledby="trend-chart-title trend-chart-description">
+    <title id="trend-chart-title">Audit score trend</title>
+    <desc id="trend-chart-description">Line chart showing AI visibility and overall scores for completed audits. The underlying values are also listed in an accessible table.</desc>
     {[0, 25, 50, 75, 100].map((value) => <g key={value}><line x1={pad.left} x2={width - pad.right} y1={y(value)} y2={y(value)} className="chartGridline"/><text x={pad.left - 8} y={y(value) + 4} textAnchor="end" className="chartAxisLabel">{value}</text></g>)}
     <path d={line("overallScore")} className="chartLine chartOverall"/><path d={line("aiVisibilityScore")} className="chartLine chartAi"/>
     {rows.map((a, i) => <g key={a.id}><title>{new Date(a.startedAt).toLocaleDateString()} · Overall {a.overallScore ?? "not tested"} · AI {a.aiVisibilityScore ?? "not tested"}</title>{a.overallScore != null && <circle cx={x(i)} cy={y(a.overallScore)} r="4" className="chartDot chartOverallDot"/>}{a.aiVisibilityScore != null && <circle cx={x(i)} cy={y(a.aiVisibilityScore)} r="4" className="chartDot chartAiDot"/>}</g>)}
     {rows.map((a, i) => <text key={`${a.id}-date`} x={x(i)} y={height - 6} textAnchor="middle" className="chartAxisLabel">{new Date(a.startedAt).toLocaleDateString(undefined, {month:"short",day:"numeric"})}</text>)}
-  </svg><div className="trendLegend"><span><i className="legendAi"/>AI visibility</span><span><i className="legendOverall"/>Overall</span><small>{rows.length} completed audit{rows.length === 1 ? "" : "s"}</small></div></div>;
+  </svg><div className="trendLegend"><span><i className="legendAi" aria-hidden="true"/>AI visibility</span><span><i className="legendOverall" aria-hidden="true"/>Overall</span><small>{rows.length} completed audit{rows.length === 1 ? "" : "s"}</small></div><div className="tableWrap"><table className="visuallyHiddenTable"><caption>Score values used in the audit trend chart</caption><thead><tr><th scope="col">Audit date</th><th scope="col">AI visibility score</th><th scope="col">Overall score</th></tr></thead><tbody>{rows.map((a) => <tr key={`trend-${a.id}`}><th scope="row">{new Date(a.startedAt).toLocaleDateString()}</th><td>{a.aiVisibilityScore ?? "Not tested"}</td><td>{a.overallScore ?? "Not tested"}</td></tr>)}</tbody></table></div></div>;
 }
 function fieldMetricState(category) {
   const value = String(category || "").toUpperCase();
@@ -1419,11 +1421,12 @@ function AccessibilityHistoryPanel() {
         {error && <p className="error" role="alert">{error}</p>}
         {!busy && <AccessibilityComparePanel audits={audits}/>}
         {busy ? <p className="muted" role="status">Loading saved accessibility audits…</p> : audits.length === 0 ? <div className="emptyState"><b>No accessibility audits saved yet.</b><p>Run a page accessibility audit and it will appear here automatically.</p></div> : (
-          <div className="tableWrap accessibilityHistoryTable">
+          <div className="tableWrap accessibilityHistoryTable" tabIndex={0} role="region" aria-label="Saved accessibility audits table">
             <table>
-              <thead><tr><th>Page</th><th>Audited</th><th>Device</th><th>Score</th><th>Issues</th><th></th></tr></thead>
+              <caption className="visuallyHidden">Saved accessibility page audits</caption>
+              <thead><tr><th scope="col">Page</th><th scope="col">Audited</th><th scope="col">Device</th><th scope="col">Score</th><th scope="col">Issues</th><th scope="col">Actions</th></tr></thead>
               <tbody>{audits.map((audit) => <tr key={audit.id}>
-                <td><a href={audit.finalUrl || audit.requestedUrl} target="_blank" rel="noreferrer">{audit.requestedUrl}</a><small>{audit.engine}</small>{audit.userNeedsSummary && <small className="historyNeedsBadge">Accessibility by user needs included</small>}</td>
+                <th scope="row"><a href={audit.finalUrl || audit.requestedUrl} target="_blank" rel="noreferrer">{audit.requestedUrl}</a><small>{audit.engine}</small>{audit.userNeedsSummary && <small className="historyNeedsBadge">Accessibility by user needs included</small>}</th>
                 <td>{new Date(audit.createdAt).toLocaleString()}</td>
                 <td>{pretty(audit.strategy)}</td>
                 <td>{audit.score == null ? 'Not scored' : `${audit.score}/100`}</td>
@@ -2011,16 +2014,18 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
   if (sharedReport) return <ClientReportView report={sharedReport}/>;
   if (sharedReportError) return <main className="clientReportPage"><section className="card"><p className="eyebrow">SHARED CLIENT REPORT</p><h1>Report unavailable</h1><p className="muted">{sharedReportError}</p><a href={window.location.pathname}>Open audit tool</a></section></main>;
   return (
-    <main>
+    <>
+    <a className="skipLink" href="#main-content">Skip to main content</a>
+    <main id="main-content" tabIndex={-1}>
       <header className="hero">
         <div>
           <p className="eyebrow">WEBSITE DISCOVERY & ACCESSIBILITY WORKSPACE</p>
-          <h1>Website SEO, AI Visibility & Accessibility Auditor</h1>
+          <h1>Understand how people and AI systems find your website</h1>
           <p className="muted">
-            Understand how your website is found, experienced and served.
+            Review search visibility, page accessibility, and useful next steps in one workspace.
           </p>
         </div>
-        {!showHome && <button className="heroHomeButton" onClick={() => setShowHome(true)}>← Overview</button>}
+        {!showHome && <button type="button" className="heroHomeButton" onClick={() => setShowHome(true)}>← Overview</button>}
       </header>
       {showHome && <section className="landingPage">
         <div className="landingHero">
@@ -2031,18 +2036,18 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
             <h2>Be discoverable.<br/><span>Be accessible.</span></h2>
             <p>One practical workspace to understand how search engines and AI systems discover your site and how people experience your pages.</p>
             <div className="landingActions">
-              <button onClick={() => { setTab("ai"); setAiSection("audit"); setShowHome(false); }}>Start an AI visibility audit <span aria-hidden="true">→</span></button>
-              <button className="landingSecondary" onClick={() => { setTab("accessibility"); setAccessibilitySection("page"); setShowHome(false); }}>Check page accessibility <span aria-hidden="true">→</span></button>
+              <button type="button" onClick={() => { setTab("ai"); setAiSection("audit"); setShowHome(false); }}>Start an AI visibility audit <span aria-hidden="true">→</span></button>
+              <button type="button" className="landingSecondary" onClick={() => { setTab("accessibility"); setAccessibilitySection("page"); setShowHome(false); }}>Check page accessibility <span aria-hidden="true">→</span></button>
             </div>
             <div className="landingTrust"><span>✓ Evidence-led findings</span><span>✓ Clear next steps</span><span>✓ Saved audit history</span></div>
           </div>
-          <div className={`landingVisual ${heroLens === "discovery" ? "discoveryLens" : "accessibilityLens"}`} aria-label="Interactive audit preview">
+          <div className={`landingVisual ${heroLens === "discovery" ? "discoveryLens" : "accessibilityLens"}`} role="group" aria-label="Interactive audit preview">
             <div className="visualGlow" />
             <div className="orbit orbitOne"/><div className="orbit orbitTwo"/>
             <div className="visualEyebrow"><span className="livePulse"/> EXPLORE AN AUDIT LENS</div>
             <div className="lensSwitch" role="group" aria-label="Choose an audit preview">
-              <button className={heroLens === "discovery" ? "selected" : ""} onClick={() => setHeroLens("discovery")} aria-pressed={heroLens === "discovery"}><span>✦</span> AI & SEO</button>
-              <button className={heroLens === "accessibility" ? "selected" : ""} onClick={() => setHeroLens("accessibility")} aria-pressed={heroLens === "accessibility"}><span>◉</span> Access</button>
+              <button type="button" className={heroLens === "discovery" ? "selected" : ""} onClick={() => setHeroLens("discovery")} aria-pressed={heroLens === "discovery"}><span aria-hidden="true">✦</span> AI & SEO</button>
+              <button type="button" className={heroLens === "accessibility" ? "selected" : ""} onClick={() => setHeroLens("accessibility")} aria-pressed={heroLens === "accessibility"}><span aria-hidden="true">◉</span> Access</button>
             </div>
             <div className="floatingTag tagSearch"><span>⌕</span> Discover</div>
             <div className="floatingTag tagAi"><span>✦</span> AI ready</div>
@@ -2061,34 +2066,38 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
         </div>
         <div className="landingIntro"><div><p className="eyebrow">WHAT YOU CAN DO</p><h2>Make every part of your site work better.</h2><p>Choose a focused audit to find issues, understand their impact and decide what to fix next.</p></div></div>
         <div className="landingCards">
-          <button className="landingCard aiCard" onClick={() => { setTab("ai"); setAiSection("audit"); setShowHome(false); }}><span className="landingCardIcon">✦</span><span className="landingCardLabel">01 · DISCOVERY</span><h3>AI visibility & SEO</h3><p>Check crawl access, AI-readable resources, structured data, useful content and brand signals.</p><span className="landingCardLink">Explore visibility audit <b>→</b></span></button>
-          <button className="landingCard accessCard" onClick={() => { setTab("accessibility"); setAccessibilitySection("page"); setShowHome(false); }}><span className="landingCardIcon">◉</span><span className="landingCardLabel">02 · INCLUSION</span><h3>Page accessibility</h3><p>Inspect a page for accessibility barriers, review affected elements and get practical code suggestions.</p><span className="landingCardLink">Explore accessibility audit <b>→</b></span></button>
+          <article className="landingCard aiCard"><span className="landingCardIcon" aria-hidden="true">✦</span><span className="landingCardLabel">01 · DISCOVERY</span><h3>AI visibility & SEO</h3><p>Check crawler access, AI-readable resources, structured data, useful content, and independent brand references.</p><button type="button" className="landingCardAction" onClick={() => { setTab("ai"); setAiSection("audit"); setShowHome(false); }}>Explore visibility audit <span aria-hidden="true">→</span></button></article>
+          <article className="landingCard accessCard"><span className="landingCardIcon" aria-hidden="true">◉</span><span className="landingCardLabel">02 · INCLUSION</span><h3>Page accessibility</h3><p>Check a page for accessibility barriers, review affected elements, and get practical code suggestions.</p><button type="button" className="landingCardAction" onClick={() => { setTab("accessibility"); setAccessibilitySection("page"); setShowHome(false); }}>Explore accessibility audit <span aria-hidden="true">→</span></button></article>
         </div>
-        <div className="landingBottom"><span className="bottomSpark">✳</span><div><b>Better websites start with knowing what to improve.</b><p>Run an audit to get a clear, evidence-based starting point.</p></div><button onClick={() => { setTab("ai"); setAiSection("audit"); setShowHome(false); }}>Run your first audit <span aria-hidden="true">→</span></button></div>
-        <p className="landingNote">Audit scores are evidence-based signals, not guarantees of search rankings, AI citations or full legal compliance.</p>
+        <div className="landingBottom"><span className="bottomSpark" aria-hidden="true">✳</span><div><b>Better websites start with knowing what to improve.</b><p>Run an audit to get practical recommendations grounded in what it can check.</p></div><button type="button" onClick={() => { setTab("ai"); setAiSection("audit"); setShowHome(false); }}>Run your first audit <span aria-hidden="true">→</span></button></div>
+        <p className="landingNote">Audit results are automated signals, not guarantees of search rankings, AI citations, legal compliance, or full accessibility.</p>
       </section>}
       {!showHome && <>
-      <nav className="tabs">
+      <nav className="tabs" aria-label="Main audit areas">
         <button
+          type="button"
           className={tab === "ai" ? "active" : ""}
+          aria-pressed={tab === "ai"}
           onClick={() => { setTab("ai"); setAiSection("audit"); }}
         >
           AI Visibility
         </button>
         <button
+          type="button"
           className={tab === "accessibility" ? "active" : ""}
+          aria-pressed={tab === "accessibility"}
           onClick={() => { setTab("accessibility"); setAccessibilitySection("page"); }}
         >
           Accessibility Audit
         </button>
       </nav>
       {tab === "ai" && <nav className="tabs secondaryTabs" aria-label="AI visibility views">
-        <button className={aiSection === "audit" ? "active" : ""} aria-current={aiSection === "audit" ? "page" : undefined} onClick={() => setAiSection("audit")}>AI Visibility Audit</button>
-        <button className={aiSection === "history" ? "active" : ""} aria-current={aiSection === "history" ? "page" : undefined} onClick={() => setAiSection("history")}>Audit History</button>
+        <button type="button" className={aiSection === "audit" ? "active" : ""} aria-pressed={aiSection === "audit"} onClick={() => setAiSection("audit")}>AI Visibility Audit</button>
+        <button type="button" className={aiSection === "history" ? "active" : ""} aria-pressed={aiSection === "history"} onClick={() => setAiSection("history")}>Audit History</button>
       </nav>}
       {tab === "accessibility" && <nav className="tabs secondaryTabs" aria-label="Accessibility views">
-        <button className={accessibilitySection === "page" ? "active" : ""} aria-current={accessibilitySection === "page" ? "page" : undefined} onClick={() => setAccessibilitySection("page")}>Accessibility Audit</button>
-        <button className={accessibilitySection === "history" ? "active" : ""} aria-current={accessibilitySection === "history" ? "page" : undefined} onClick={() => setAccessibilitySection("history")}>Accessibility History</button>
+        <button type="button" className={accessibilitySection === "page" ? "active" : ""} aria-pressed={accessibilitySection === "page"} onClick={() => setAccessibilitySection("page")}>Accessibility Audit</button>
+        <button type="button" className={accessibilitySection === "history" ? "active" : ""} aria-pressed={accessibilitySection === "history"} onClick={() => setAccessibilitySection("history")}>Accessibility History</button>
       </nav>}
       {tab === "accessibility" && accessibilitySection === "page" && <AccessibilityAuditPanel onViewHistory={() => setAccessibilitySection("history")} />}
       {tab === "accessibility" && accessibilitySection === "history" && <AccessibilityHistoryPanel />}
@@ -2097,19 +2106,24 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
           <section className="card">
             <h2>Run an AI visibility audit</h2>
             <p className="muted">
-              Evaluates crawl access, AI-readable resources, entity signals,
-              structured data, content usefulness and independent brand
-              references.
+              See how well your public website supports search crawlers and AI assistants. Review crawl access, structured data, useful content, and independent brand references, then get practical next steps.
             </p>
             <form onSubmit={submit}>
-              <input
-                type="url"
-                required
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
-                placeholder="https://yourwebsite.com"
-              />
-              <button disabled={busy || !url.trim()}>
+              <div className="auditFormField">
+                <label className="auditUrlLabel" htmlFor="audit-website-url">Website URL</label>
+                <input
+                  id="audit-website-url"
+                  type="url"
+                  required
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                  autoComplete="url"
+                  aria-describedby="audit-url-help"
+                  placeholder="https://example.com"
+                />
+                <small id="audit-url-help" className="auditUrlHelp">Enter the full public URL, including https://.</small>
+              </div>
+              <button type="submit" disabled={busy || !url.trim()}>
                 {busy ? "Audit running…" : "Run AI visibility audit"}
               </button>
               <button type="button" className="secondaryButton" onClick={resetAudit}>
@@ -2118,7 +2132,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
             </form>
             <label className="lensSelector"><input type="checkbox" checked={includeAccessibilityLens} onChange={(event) => setIncludeAccessibilityLens(event.target.checked)} /><span><b>Include Accessibility Buddy checks</b><small>Review accessibility across the same crawl. Findings, evidence and fix suggestions are added to the saved audit, PDF, downloads and client report link.</small></span></label>
             {showNamePrompt && <NamePrompt initialName={visitorName} onContinue={continueWithName} onCancel={() => setShowNamePrompt(false)} />}
-            {error && <p className="error">{error}</p>}
+            {error && <p className="error" role="alert">{error}</p>}
           </section>
           {audit && (
             <>
@@ -2287,19 +2301,20 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
               </section>
               <section className="card aiVisibilityChecks">
                 <h2>AI visibility checks</h2>
-                <div className="tableWrap">
+                <div className="tableWrap" tabIndex={0} role="region" aria-label="AI visibility checks table">
                   <table>
+                    <caption className="visuallyHidden">AI visibility checks and their evidence</caption>
                     <thead>
                       <tr>
-                        <th>Check</th>
-                        <th>Result</th>
-                        <th>Evidence</th>
+                        <th scope="col">Check</th>
+                        <th scope="col">Result</th>
+                        <th scope="col">Evidence</th>
                       </tr>
                     </thead>
                     <tbody>
                       {(ai?.checks || []).map((c) => (
                         <tr key={c.name}>
-                          <td>{c.name}</td>
+                          <th scope="row">{c.name}</th>
                           <td>
                             <Status
                               value={
@@ -2380,7 +2395,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
           {comparison && <section className="comparisonPanel">
             <div className="rowBetween"><div><h3>Change summary</h3><p className="muted">{comparison.older.websiteUrl} · {new Date(comparison.older.startedAt).toLocaleDateString()} → {new Date(comparison.newer.startedAt).toLocaleDateString()}</p></div><button className="secondaryButton" onClick={() => setComparison(null)}>Clear comparison</button></div>
             <div className="comparisonStats"><div><small>Overall score</small><b>{fmt(comparison.older.overallScore)} → {fmt(comparison.newer.overallScore)} <span className="delta">{comparison.older.overallScore != null && comparison.newer.overallScore != null ? `${comparison.newer.overallScore - comparison.older.overallScore > 0 ? "+" : ""}${comparison.newer.overallScore - comparison.older.overallScore}` : "—"}</span></b></div><div><small>AI visibility</small><b>{fmt(comparison.older.aiVisibilityScore)} → {fmt(comparison.newer.aiVisibilityScore)} <span className="delta">{comparison.older.aiVisibilityScore != null && comparison.newer.aiVisibilityScore != null ? `${comparison.newer.aiVisibilityScore - comparison.older.aiVisibilityScore > 0 ? "+" : ""}${comparison.newer.aiVisibilityScore - comparison.older.aiVisibilityScore}` : "—"}</span></b></div><div><small>Pages crawled</small><b>{comparison.older.summary?.crawl?.coverage?.pagesFetched ?? "—"} → {comparison.newer.summary?.crawl?.coverage?.pagesFetched ?? "—"}</b></div><div><small>Issues added</small><b>{comparison.added.length}</b></div><div><small>No longer detected</small><b>{comparison.resolved.length}</b></div></div>
-            <div className="tableWrap"><table><thead><tr><th>Score category</th><th>Earlier</th><th>Later</th><th>Change</th></tr></thead><tbody>{[...new Set([...Object.keys(comparison.older.categoryScores || {}), ...Object.keys(comparison.newer.categoryScores || {})])].map((c) => { const before = comparison.older.categoryScores?.[c], after = comparison.newer.categoryScores?.[c]; return <tr key={c}><td>{pretty(c)}</td><td>{fmt(before)}</td><td>{fmt(after)}</td><td>{before != null && after != null ? `${after - before > 0 ? "+" : ""}${after - before}` : "—"}</td></tr>; })}</tbody></table></div>
+            <div className="tableWrap" tabIndex={0} role="region" aria-label="Audit score comparison table"><table><caption className="visuallyHidden">Score differences between selected audits</caption><thead><tr><th scope="col">Score category</th><th scope="col">Earlier</th><th scope="col">Later</th><th scope="col">Change</th></tr></thead><tbody>{[...new Set([...Object.keys(comparison.older.categoryScores || {}), ...Object.keys(comparison.newer.categoryScores || {})])].map((c) => { const before = comparison.older.categoryScores?.[c], after = comparison.newer.categoryScores?.[c]; return <tr key={c}><th scope="row">{pretty(c)}</th><td>{fmt(before)}</td><td>{fmt(after)}</td><td>{before != null && after != null ? `${after - before > 0 ? "+" : ""}${after - before}` : "—"}</td></tr>; })}</tbody></table></div>
             <div className="comparisonIssues"><div><b>New issues ({comparison.added.length})</b>{comparison.added.length ? <ul>{comparison.added.map((i) => <li key={i._id}>{i.title} <span className={`severity ${i.severity}`}>{i.severity}</span></li>)}</ul> : <p className="muted">No new issues found.</p>}</div><div><b>No longer detected ({comparison.resolved.length})</b>{comparison.resolved.length ? <ul>{comparison.resolved.map((i) => <li key={i._id}>{i.title}</li>)}</ul> : <p className="muted">No earlier issues were absent from the later scan.</p>}</div></div>
             {(comparison.verifiedFixed.length > 0 || comparison.stillDetectedFixed.length > 0) && <div className="verificationSummary"><b>Follow-up on items marked fixed in the earlier audit</b><p>{comparison.verifiedFixed.length} were not detected in this scan · {comparison.stillDetectedFixed.length} are still detected and may need another review.</p><small>“Not detected” is scan evidence, not proof of a complete fix. Confirm important changes manually.</small></div>}
             <p className="generatorNote">Scan results can vary with crawl coverage and website changes. “No longer detected” means the later audit did not report that finding.</p>
@@ -2389,22 +2404,23 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
             <div className="historyEmpty"><h3>Your audit history will appear here</h3><p>Run an audit to start tracking your website’s scores and findings over time.</p><button onClick={() => setAiSection("audit")}>Run an audit</button></div>
           ) : (
             <><div className="historyFilters"><input type="search" aria-label="Search websites in audit history" placeholder="Search websites" value={historyQuery} onChange={(e) => setHistoryQuery(e.target.value)}/><select aria-label="Filter history by website" value={historySite} onChange={(e) => setHistorySite(e.target.value)}><option value="all">All websites</option>{historySites.map(([host]) => <option key={host} value={host}>{host}</option>)}</select><select aria-label="Filter history by status" value={historyStatus} onChange={(e) => setHistoryStatus(e.target.value)}><option value="all">All statuses</option>{["completed","running","queued","failed"].map((s) => <option key={s} value={s}>{pretty(s)}</option>)}</select><span className="muted">Showing {historyFiltered.length} of {history.length}</span></div>
-            {historyFiltered.length === 0 ? <div className="emptyState">No saved audits match these filters.</div> : <div className="tableWrap">
+            {historyFiltered.length === 0 ? <div className="emptyState">No saved audits match these filters.</div> : <div className="tableWrap" tabIndex={0} role="region" aria-label="Saved website audits table">
               <table>
+                <caption className="visuallyHidden">Saved website audits</caption>
                 <thead>
                   <tr>
-                    <th>Website</th>
-                    <th>Status</th>
-                    <th>AI score</th>
-                    <th>Overall</th>
-                    <th>Started</th>
-                    <th></th>
+                    <th scope="col">Website</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">AI score</th>
+                    <th scope="col">Overall</th>
+                    <th scope="col">Started</th>
+                    <th scope="col">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
                   {historyFiltered.map((a) => (
                     <tr key={a.id}>
-                      <td>{a.websiteUrl}</td>
+                      <th scope="row">{a.websiteUrl}</th>
                       <td>
                         <div>{a.status}</div>
                         {["queued", "running"].includes(a.status) && (
@@ -2449,5 +2465,6 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
         systems.
       </p>
     </main>
+    </>
   );
 }
