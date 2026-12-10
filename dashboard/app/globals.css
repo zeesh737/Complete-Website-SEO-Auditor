@@ -1080,3 +1080,4 @@ button.landingCardAction:hover:not(:disabled){background:transparent!important;b
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
 /* Row headers carry screen-reader context but should read like table data. */
 tbody th[scope="row"]{background:transparent;color:var(--ink);font-family:Manrope,"Avenir Next",sans-serif;font-size:inherit;font-weight:650;letter-spacing:normal;text-transform:none;overflow-wrap:anywhere}
+.performanceScoreNote{margin:12px 0 6px;font-size:12px;line-height:1.5}
