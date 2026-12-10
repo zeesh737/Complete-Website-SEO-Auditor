@@ -2307,6 +2307,23 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
                   ))
                 )}
               </section>
+              <section className="card">
+                <h2>SEO & technical issues</h2>
+                <div className="grid">
+                  {Object.entries(counts).map(([s, n]) => (
+                    <Metric key={s} label={s.toUpperCase()} value={n} />
+                  ))}
+                </div>
+                {visibleIssues("technical").map((i) => (
+                  <article className="recommendation" key={i._id}>
+                    <div className="rowBetween"><h3>{i.title} <span className={`severity ${i.severity}`}>{i.severity}</span></h3><select aria-label={`Status for ${i.title}`} value={i.status || "open"} onChange={(e) => updateIssueStatus(i, e.target.value)}><option value="open">Open</option><option value="fixed">Fixed</option><option value="ignored">Ignored</option></select></div>
+                    <p>{i.description}</p>
+                    <p>
+                      <b>Fix:</b> {i.recommendation}
+                    </p>
+                  </article>
+                ))}
+              </section>
               <section className="card aiVisibilityChecks">
                 <h2>AI visibility checks</h2>
                 <div className="tableWrap" tabIndex={0} role="region" aria-label="AI visibility checks table">
@@ -2342,23 +2359,6 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
                     </tbody>
                   </table>
                 </div>
-              </section>
-              <section className="card">
-                <h2>SEO & technical issues</h2>
-                <div className="grid">
-                  {Object.entries(counts).map(([s, n]) => (
-                    <Metric key={s} label={s.toUpperCase()} value={n} />
-                  ))}
-                </div>
-                {visibleIssues("technical").map((i) => (
-                    <article className="recommendation" key={i._id}>
-                      <div className="rowBetween"><h3>{i.title} <span className={`severity ${i.severity}`}>{i.severity}</span></h3><select aria-label={`Status for ${i.title}`} value={i.status || "open"} onChange={(e) => updateIssueStatus(i, e.target.value)}><option value="open">Open</option><option value="fixed">Fixed</option><option value="ignored">Ignored</option></select></div>
-                      <p>{i.description}</p>
-                      <p>
-                        <b>Fix:</b> {i.recommendation}
-                      </p>
-                    </article>
-                  ))}
               </section>
               <section className="card">
                 <h2>Audit evidence</h2>
