@@ -186,8 +186,11 @@ export async function runAudit(id, input, options = {}) {
     ai.forEach((x) =>
       add("ai_discovery", x.found === true, x.status === "tested"),
     );
-    add("performance", (mobile.scores?.performance ?? 0) >= 80, mobile.status === "tested");
-    add("performance", (desktop.scores?.performance ?? 0) >= 80, desktop.status === "tested");
+    for (const result of [mobile, desktop]) {
+      const performanceScore = result.scores?.performance;
+      const performanceWasTested = result.status === "tested" && Number.isFinite(performanceScore);
+      add("performance", performanceWasTested && performanceScore >= 80, performanceWasTested);
+    }
 
     for (const type of [
       "Organization", "WebSite", "SoftwareApplication",
