@@ -1,4 +1,6 @@
 import './globals.css';
+import { GeistSans } from 'geist/font/sans';
+import { GeistMono } from 'geist/font/mono';
 
 export const metadata = {
   title: 'Website SEO, AI Visibility & Accessibility Audit',
@@ -6,7 +8,7 @@ export const metadata = {
 };
 
 export default function RootLayout({ children }) {
-  return <html lang="en"><body>{children}
+  return <html lang="en"><body className={`${GeistSans.variable} ${GeistMono.variable}`}>{children}
     <footer className="siteFooter">
       <div className="siteFooterInner">
         <div className="siteFooterBrand">
