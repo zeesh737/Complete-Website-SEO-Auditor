@@ -219,7 +219,7 @@ docker compose up --build -d
 
 Keep source changes in this repository. Docker Compose builds the dashboard, API and worker locally and stores audits in the MongoDB volume. After committing changes, push the current branch with `git push origin <branch-name>`. The local Docker deployment is independent from GitHub; Git is used to share and version the source.
 
-For production, the Vercel Daemon declaration has been removed. Deploy the queue worker separately on Render using [render-worker.yaml](render-worker.yaml) and the [Render worker deployment guide](DEPLOY_RENDER_WORKER.md). Keep `ENABLE_EMBEDDED_WORKER` unset or false on the API, and configure the worker to use the same MongoDB database as the API.
+For production, Vercel hosts the dashboard and Render hosts the API as a free web service. The API runs the MongoDB queue consumer in the same process, so no paid Render Background Worker is needed. See [render-worker.yaml](render-worker.yaml) and the [free Render deployment guide](DEPLOY_RENDER_WORKER.md). Render free services can sleep after inactivity, so the first request may be slow and an audit can pause if the dashboard stops polling for a long time.
 
 Keep secrets in the ignored `.env` file or a hosting provider's secret settings. Never commit `.env`.
 
