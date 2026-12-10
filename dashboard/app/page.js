@@ -15,13 +15,13 @@ const cats = [
 ];
 const fmt = (v) => (v == null ? "Not Tested" : `${v}/100`);
 const pretty = (v) => String(v ?? "—").replaceAll("_", " ");
-const scoreCategoryLabel = (category) => category === "performance" ? "PageSpeed pass rate" : pretty(category);
+const scoreCategoryLabel = (category) => pretty(category);
 function scoreCategoryValue(audit, category) {
   if (category !== "performance") return audit.categoryScores?.[category] ?? null;
   const deviceScores = [audit.summary?.pagespeed?.mobile, audit.summary?.pagespeed?.desktop]
     .filter((result) => result?.status === "tested" && Number.isFinite(result.scores?.performance));
   if (!deviceScores.length) return null;
-  return Math.round(deviceScores.filter((result) => result.scores.performance >= 80).length / deviceScores.length * 1000) / 10;
+  return Math.round(deviceScores.reduce((sum, result) => sum + result.scores.performance, 0) / deviceScores.length * 10) / 10;
 }
 const domainOf = (value) => { try { return new URL(value).hostname.toLowerCase(); } catch { return ""; } };
 function schemaTypeNames(value, output = []) {
@@ -2221,7 +2221,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
               <section className="card">
                 <h2>AI visibility score breakdown</h2>
                 <p className="muted">
-                  AI visibility is the dominant scoring component. Not-tested checks are excluded. PageSpeed pass rate counts mobile and desktop lab checks scoring 80 or higher. Device scores are listed below.
+                  AI visibility is the dominant scoring component. Not-tested checks are excluded. Performance is the average of the available mobile and desktop PageSpeed lab scores.
                 </p>
                 <div className="scoreGrid">
                   {cats.map((c) => (
@@ -2240,7 +2240,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
                     </div>
                   ))}
                 </div>
-                <p className="muted performanceScoreNote">Mobile: {fmt(audit.summary?.pagespeed?.mobile?.scores?.performance)} · Desktop: {fmt(audit.summary?.pagespeed?.desktop?.scores?.performance)} · Each must reach 80/100 to pass.</p>
+                <p className="muted performanceScoreNote">Mobile: {fmt(audit.summary?.pagespeed?.mobile?.scores?.performance)} · Desktop: {fmt(audit.summary?.pagespeed?.desktop?.scores?.performance)} · The performance score is their average; unavailable device results are excluded.</p>
                 <p>{ai?.note}</p>
               </section>
               <AIGeneratorPanel audit={audit} pages={pages} />
