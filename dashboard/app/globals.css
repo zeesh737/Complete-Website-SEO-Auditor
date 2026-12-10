@@ -1078,3 +1078,5 @@ button.landingCardAction:hover:not(:disabled){background:transparent!important;b
 .tableWrap:focus-visible{outline:3px solid #155eef;outline-offset:2px}
 @media(max-width:600px){.auditFormField{flex-basis:100%}.landingCardAction{min-height:44px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
+/* Row headers carry screen-reader context but should read like table data. */
+tbody th[scope="row"]{background:transparent;color:var(--ink);font-family:Manrope,"Avenir Next",sans-serif;font-size:inherit;font-weight:650;letter-spacing:normal;text-transform:none;overflow-wrap:anywhere}
