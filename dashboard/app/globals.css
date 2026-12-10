@@ -1092,6 +1092,7 @@ button.landingCardAction:hover:not(:disabled){background:transparent!important;b
 /* Geist is self-hosted through next/font so the app avoids a runtime font CDN. */
 body,body *{font-family:var(--font-geist-sans),system-ui,sans-serif!important}
 pre,code{font-family:var(--font-geist-mono),ui-monospace,monospace!important}
+.landingCopy h2{letter-spacing:-.035em}
 /* Row headers carry screen-reader context but should read like table data. */
 tbody th[scope="row"]{background:transparent;color:var(--ink);font-family:Manrope,"Avenir Next",sans-serif;font-size:inherit;font-weight:650;letter-spacing:normal;text-transform:none;overflow-wrap:anywhere}
 .performanceScoreNote{margin:12px 0 6px;font-size:12px;line-height:1.5}
