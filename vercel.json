@@ -1,11 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "services": {
-    "backend": { "root": "backend", "framework": "express" },
     "dashboard": {
       "root": "dashboard",
-      "framework": "nextjs",
-      "bindings": [{ "type": "service", "service": "backend", "format": "url", "env": "BACKEND_SERVICE_URL" }]
+      "framework": "nextjs"
     }
   },
   "rewrites": [{ "source": "/(.*)", "destination": { "service": "dashboard" } }]

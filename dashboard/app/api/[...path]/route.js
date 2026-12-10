@@ -1,4 +1,4 @@
-const configuredBackend = process.env.BACKEND_SERVICE_URL || process.env.API_INTERNAL_URL;
+const configuredBackend = process.env.API_INTERNAL_URL || process.env.BACKEND_SERVICE_URL;
 const backendBase = (configuredBackend || (process.env.NODE_ENV === "development" ? "http://localhost:8000" : "")).replace(/\/+$/, "");
 const apiToken = process.env.INTERNAL_API_TOKEN || (process.env.NODE_ENV === "development" ? "dev-token" : "");
 const identityCookie = "audit_user";
@@ -22,7 +22,7 @@ async function proxy(request, context) {
   const responseHeaders = new Headers({ "cache-control": "no-store" });
   if (visitor.setCookie) responseHeaders.set("set-cookie", visitor.setCookie);
   if (!backendBase) {
-    return Response.json({ error: "The backend service URL is not configured. Check the backend service binding or API_INTERNAL_URL, then redeploy." }, { status: 503, headers: responseHeaders });
+    return Response.json({ error: "The backend service URL is not configured. Set API_INTERNAL_URL to the Render API URL, then redeploy." }, { status: 503, headers: responseHeaders });
   }
   if (!apiToken) {
     return Response.json({ error: "INTERNAL_API_TOKEN is not configured for the dashboard. Set the same secret used by the backend, then redeploy." }, { status: 503, headers: responseHeaders });

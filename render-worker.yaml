@@ -1,17 +1,22 @@
 services:
-  - type: worker
-    name: website-seo-ai-audit-worker
+  - type: web
+    name: website-seo-ai-audit-free-api
     runtime: node
     rootDir: backend
     region: singapore
-    plan: 0.5c-512mb
+    plan: free
     buildCommand: npm install
-    startCommand: npm run worker
+    startCommand: npm start
+    healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
         value: production
       - key: MONGODB_URI
         sync: false
+      - key: INTERNAL_API_TOKEN
+        sync: false
+      - key: ENABLE_EMBEDDED_WORKER
+        value: "true"
       - key: WORKER_POLL_INTERVAL_MS
         value: "1500"
       - key: AUDIT_JOB_LEASE_MS
@@ -23,20 +28,10 @@ services:
       - key: CRAWL_DELAY_MS
         value: "250"
       - key: CRAWL_CONCURRENCY
-        value: "5"
+        value: "2"
       - key: CRAWLER_USER_AGENT
         value: WebsiteSEOAIAuditBot/1.0
       - key: PAGESPEED_API_KEY
         sync: false
       - key: CRUX_API_KEY
         sync: false
-      - key: SEARCH_API_URL
-        sync: false
-      - key: SEARCH_API_KEY
-        sync: false
-      - key: ACCESSIBILITY_BROWSER_WS_ENDPOINT
-        sync: false
-      - key: ANTHROPIC_API_KEY
-        sync: false
-      - key: ANTHROPIC_MODEL
-        value: claude-haiku-4-5-20251001
