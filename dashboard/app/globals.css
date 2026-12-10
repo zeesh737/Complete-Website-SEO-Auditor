@@ -549,6 +549,16 @@ form input{min-height:48px}
 .auditComplete{border:1px solid #bcd7bd!important;border-radius:16px!important;background:#eaf3e6!important;box-shadow:0 8px 22px rgba(31,81,48,.07)}
 .startHerePanel{border-color:#d7e4ba;background:linear-gradient(110deg,#f7f9ed,#fffefa)}
 .issueToolbar{background:#f0f3eb}
+.issueSeverityCounts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 18px}
+.severityCount{display:grid;gap:12px;min-height:112px;padding:17px 20px;border:1px solid #dfe5db;border-radius:14px;background:#fffefa;color:#52645a}
+.severityCount span{font-family:"DM Mono",monospace;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.severityCount b{color:#203b2d;font-size:26px;line-height:1}
+.severityCount.critical{border-color:#efc9c2;background:#fff8f6}.severityCount.critical b{color:#a7352b}
+.severityCount.high{border-color:#f0d4be;background:#fffaf6}.severityCount.high b{color:#aa4a16}
+.severityCount.medium{border-color:#eadcae;background:#fffdf5}.severityCount.medium b{color:#855d12}
+.severityCount.low{border-color:#d7e1ef;background:#f9fbff}.severityCount.low b{color:#315f9a}
+.planSubheading{margin:26px 0 12px;padding-top:20px;border-top:1px solid #dfe5db;color:#203b2d;font-size:17px;letter-spacing:-.02em}
+.technicalPlanSection .recommendation h4{margin:0;font-size:16px}
 .tableWrap{border:1px solid #dfe5dc;border-radius:13px;background:#fffefa}
 table{border-collapse:collapse}
 th{background:#f1f3ec;color:#59695d;font-family:"DM Mono",monospace;font-size:10px;letter-spacing:.06em;text-transform:uppercase}
@@ -1081,3 +1091,4 @@ button.landingCardAction:hover:not(:disabled){background:transparent!important;b
 /* Row headers carry screen-reader context but should read like table data. */
 tbody th[scope="row"]{background:transparent;color:var(--ink);font-family:Manrope,"Avenir Next",sans-serif;font-size:inherit;font-weight:650;letter-spacing:normal;text-transform:none;overflow-wrap:anywhere}
 .performanceScoreNote{margin:12px 0 6px;font-size:12px;line-height:1.5}
+@media(max-width:650px){.issueSeverityCounts{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.severityCount{min-height:92px;padding:14px}}

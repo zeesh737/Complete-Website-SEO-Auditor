@@ -2004,6 +2004,8 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
     const matchesText = !issueQuery || `${i.title} ${i.description} ${i.category}`.toLowerCase().includes(issueQuery.toLowerCase());
     return matchesCategory && matchesText && (issueSeverity === "all" || i.severity === issueSeverity) && (issueStatus === "all" || (i.status || "open") === issueStatus);
   });
+  const visibleAiIssues = visibleIssues("ai");
+  const visibleTechnicalIssues = visibleIssues("technical");
   const priorityIssues = issues.filter((issue) => (issue.status || "open") === "open").slice().sort((a, b) => {
     const severity = { critical: 4, high: 3, medium: 2, low: 1 };
     return (severity[b.severity] || 0) - (severity[a.severity] || 0) || (b.scoreImpact || 0) - (a.scoreImpact || 0);
@@ -2249,16 +2251,17 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
               {audit.status === "completed" && pages.length > 0 && <section className="card pageIssueSection"><details><summary>Page-by-page audit findings <span className="countBadge">{pages.length} pages</span></summary><p className="muted">Findings are matched to pages when the audit identified affected URLs. Site-wide findings may not be listed against an individual page.</p><div className="tableWrap"><table><thead><tr><th>Page</th><th>HTTP</th><th>Content</th><th>Issues</th><th>Next step</th></tr></thead><tbody>{pageIssueRows.map(({page,issues:pageFindings},index)=><tr key={page._id || page.url || index}><td><a href={page.url} target="_blank" rel="noreferrer">{page.title || page.url}</a><small>{page.url}</small></td><td>{page.statusCode ?? page.fetchStatus ?? "—"}</td><td>{page.wordCount == null ? "—" : `${page.wordCount} words`}</td><td>{pageFindings.length ? <>{pageFindings.length} issue{pageFindings.length===1?"":"s"}<small>{pageFindings.map((item)=>item.title).join(" · ")}</small></> : <span className="status good">No linked findings</span>}</td><td>{pageFindings[0]?.recommendation || (pageFindings.length ? "Review findings" : "No page-specific fix listed")}</td></tr>)}</tbody></table></div></details></section>}
               {issues.length > 0 && <section className="card issueToolbar">
                 <div className="sectionHeading"><div><p className="eyebrow">FINDINGS WORKSPACE</p><h2>Track audit findings</h2><p className="muted">Search findings, filter by severity or status, and update each item as you work.</p></div><div className="issueStatusCounts">{["open","fixed","ignored"].map((s) => <span key={s} className={`issueCount ${s}`}><b>{issueCounts[s]}</b> {pretty(s)}</span>)}</div></div>
+                <div className="issueSeverityCounts" role="group" aria-label="Findings by severity">{["critical","high","medium","low"].map((s) => <div key={s} className={`severityCount ${s}`}><span>{pretty(s)}</span><b>{counts[s]}</b></div>)}</div>
                 <div className="issueFilters"><input type="search" value={issueQuery} onChange={(e) => setIssueQuery(e.target.value)} placeholder="Search findings or categories" aria-label="Search findings"/><select value={issueSeverity} onChange={(e) => setIssueSeverity(e.target.value)} aria-label="Filter findings by severity"><option value="all">All severities</option>{["critical","high","medium","low"].map((s) => <option key={s} value={s}>{pretty(s)}</option>)}</select><select value={issueStatus} onChange={(e) => setIssueStatus(e.target.value)} aria-label="Filter findings by status"><option value="all">All statuses</option>{["open","fixed","ignored"].map((s) => <option key={s} value={s}>{pretty(s)}</option>)}</select><button className="secondaryButton" onClick={() => {setIssueQuery("");setIssueSeverity("all");setIssueStatus("all");}}>Clear filters</button></div>
               </section>}
               <section className="card" id="ai-priority-plan">
                 <h2>Priority AI visibility improvement plan</h2>
-                {visibleIssues("ai").length === 0 ? (
+                {visibleAiIssues.length === 0 ? (
                   <p>
                     {recs.length === 0 ? "No AI visibility recommendations were generated from the tested signals. Review test coverage before concluding the site is fully optimized." : "No AI findings match these filters. Clear filters to see all AI findings."}
                   </p>
                 ) : (
-                  visibleIssues("ai").map((r, i) => (
+                  visibleAiIssues.map((r, i) => (
                     <article className="recommendation" key={r._id || i}>
                       <div className="rowBetween">
                         <h3>
@@ -2306,23 +2309,20 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
                     </article>
                   ))
                 )}
-              </section>
-              <section className="card">
-                <h2>SEO & technical issues</h2>
-                <div className="grid">
-                  {Object.entries(counts).map(([s, n]) => (
-                    <Metric key={s} label={s.toUpperCase()} value={n} />
-                  ))}
-                </div>
-                {visibleIssues("technical").map((i) => (
-                  <article className="recommendation" key={i._id}>
-                    <div className="rowBetween"><h3>{i.title} <span className={`severity ${i.severity}`}>{i.severity}</span></h3><select aria-label={`Status for ${i.title}`} value={i.status || "open"} onChange={(e) => updateIssueStatus(i, e.target.value)}><option value="open">Open</option><option value="fixed">Fixed</option><option value="ignored">Ignored</option></select></div>
-                    <p>{i.description}</p>
-                    <p>
-                      <b>Fix:</b> {i.recommendation}
-                    </p>
-                  </article>
-                ))}
+              <div className="technicalPlanSection" aria-labelledby="technical-plan-heading">
+                <h3 id="technical-plan-heading" className="planSubheading">SEO &amp; technical issues</h3>
+                {visibleTechnicalIssues.length === 0 ? (
+                  <p className="muted">No technical findings match these filters.</p>
+                ) : (
+                  visibleTechnicalIssues.map((issue, index) => (
+                    <article className="recommendation" key={issue._id || issue.title}>
+                      <div className="rowBetween"><h4>{visibleAiIssues.length + index + 1}. {issue.title} <span className={`severity ${issue.severity}`}>{pretty(issue.severity)}</span></h4><select aria-label={`Status for ${issue.title}`} value={issue.status || "open"} onChange={(e) => updateIssueStatus(issue, e.target.value)}><option value="open">Open</option><option value="fixed">Fixed</option><option value="ignored">Ignored</option></select></div>
+                      <p>{issue.description}</p>
+                      <p><b>Recommended fix:</b> {issue.recommendation}</p>
+                    </article>
+                  ))
+                )}
+              </div>
               </section>
               <section className="card aiVisibilityChecks">
                 <h2>AI visibility checks</h2>
