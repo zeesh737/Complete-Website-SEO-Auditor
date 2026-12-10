@@ -15,6 +15,14 @@ const cats = [
 ];
 const fmt = (v) => (v == null ? "Not Tested" : `${v}/100`);
 const pretty = (v) => String(v ?? "—").replaceAll("_", " ");
+const scoreCategoryLabel = (category) => category === "performance" ? "PageSpeed checks passing 80+" : pretty(category);
+function scoreCategoryValue(audit, category) {
+  if (category !== "performance") return audit.categoryScores?.[category] ?? null;
+  const deviceScores = [audit.summary?.pagespeed?.mobile, audit.summary?.pagespeed?.desktop]
+    .filter((result) => result?.status === "tested" && Number.isFinite(result.scores?.performance));
+  if (!deviceScores.length) return null;
+  return Math.round(deviceScores.filter((result) => result.scores.performance >= 80).length / deviceScores.length * 1000) / 10;
+}
 const domainOf = (value) => { try { return new URL(value).hostname.toLowerCase(); } catch { return ""; } };
 function schemaTypeNames(value, output = []) {
   if (Array.isArray(value)) value.forEach((item) => schemaTypeNames(item, output));
@@ -1705,7 +1713,7 @@ export default function Home() {
       const aiReport = withoutUnavailableRenderingCheck(audit.summary?.aiVisibility);
       const checks = aiReport.checks || [];
       const technical = audit.summary?.technicalSeo;
-      const categories = Object.entries(audit.categoryScores || {}).map(([name, score]) => `| ${pretty(name).replace(/\b\w/g, (letter) => letter.toUpperCase())} | ${fmt(score)} |`).join("\n");
+      const categories = Object.entries(audit.categoryScores || {}).map(([name, score]) => `| ${scoreCategoryLabel(name).replace(/\b\w/g, (letter) => letter.toUpperCase())} | ${fmt(name === "performance" ? scoreCategoryValue(audit, name) : score)} |`).join("\n");
       const conciseFindings = prioritizedFindings(issues, 8).map((item, index) => `${index + 1}. **${item.title}** (${pretty(item.severity)}) — ${item.recommendation || item.description || "Review this item."}`).join("\n") || "No findings were recorded.";
       const checkSummary = checks.map((check) => `- ${check.tested ? (check.passed ? "Passed" : "Needs attention") : "Not tested"}: ${check.name || check.id}`).join("\n") || "- No AI visibility checks were recorded.";
       const schemaSummary = Object.entries(audit.summary?.schemas?.types || {}).map(([type, value]) => `- ${type}: ${value.found ? `found on ${value.urls?.length || 0} page(s)` : "not found"}`).join("\n") || "- Structured data results were not available.";
@@ -1810,7 +1818,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
     const aiReport = withoutUnavailableRenderingCheck(audit.summary?.aiVisibility);
     const checks = aiReport.checks || [];
     const technical = audit.summary?.technicalSeo;
-    const categoryScores = Object.entries(audit.categoryScores || {}).map(([name, score]) => `${pretty(name)}: ${fmt(score)}`);
+    const categoryScores = Object.entries(audit.categoryScores || {}).map(([name, score]) => `${scoreCategoryLabel(name)}: ${fmt(name === "performance" ? scoreCategoryValue(audit, name) : score)}`);
     const accessibility = audit.summary?.accessibility;
     const issueSections = prioritizedFindings(issues, 5).map((item) => ({
       heading: item.title || "Audit finding",
@@ -2213,23 +2221,23 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
               <section className="card">
                 <h2>AI visibility score breakdown</h2>
                 <p className="muted">
-                  AI visibility is the dominant scoring component. Not-tested
-                  checks are excluded rather than treated as passing.
+                  AI visibility is the dominant scoring component. Not-tested checks are excluded. PageSpeed shows the share of mobile and desktop lab checks scoring 80 or higher; the actual device scores are listed with it.
                 </p>
                 <div className="scoreGrid">
                   {cats.map((c) => (
                     <div key={c} className="scoreItem">
                       <div className="rowBetween">
-                        <b>{pretty(c)}</b>
-                        <b>{fmt(audit.categoryScores?.[c])}</b>
+                        <b>{scoreCategoryLabel(c)}</b>
+                        <b>{fmt(scoreCategoryValue(audit, c))}</b>
                       </div>
                       <div className="bar">
                         <span
                           style={{
-                            width: `${audit.categoryScores?.[c] ?? 0}%`,
+                            width: `${scoreCategoryValue(audit, c) ?? 0}%`,
                           }}
                         />
                       </div>
+                      {c === "performance" && <small className="muted">Mobile: {fmt(audit.summary?.pagespeed?.mobile?.scores?.performance)} · Desktop: {fmt(audit.summary?.pagespeed?.desktop?.scores?.performance)} · Each must reach 80/100 to pass.</small>}
                     </div>
                   ))}
                 </div>
@@ -2395,7 +2403,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
           {comparison && <section className="comparisonPanel">
             <div className="rowBetween"><div><h3>Change summary</h3><p className="muted">{comparison.older.websiteUrl} · {new Date(comparison.older.startedAt).toLocaleDateString()} → {new Date(comparison.newer.startedAt).toLocaleDateString()}</p></div><button className="secondaryButton" onClick={() => setComparison(null)}>Clear comparison</button></div>
             <div className="comparisonStats"><div><small>Overall score</small><b>{fmt(comparison.older.overallScore)} → {fmt(comparison.newer.overallScore)} <span className="delta">{comparison.older.overallScore != null && comparison.newer.overallScore != null ? `${comparison.newer.overallScore - comparison.older.overallScore > 0 ? "+" : ""}${comparison.newer.overallScore - comparison.older.overallScore}` : "—"}</span></b></div><div><small>AI visibility</small><b>{fmt(comparison.older.aiVisibilityScore)} → {fmt(comparison.newer.aiVisibilityScore)} <span className="delta">{comparison.older.aiVisibilityScore != null && comparison.newer.aiVisibilityScore != null ? `${comparison.newer.aiVisibilityScore - comparison.older.aiVisibilityScore > 0 ? "+" : ""}${comparison.newer.aiVisibilityScore - comparison.older.aiVisibilityScore}` : "—"}</span></b></div><div><small>Pages crawled</small><b>{comparison.older.summary?.crawl?.coverage?.pagesFetched ?? "—"} → {comparison.newer.summary?.crawl?.coverage?.pagesFetched ?? "—"}</b></div><div><small>Issues added</small><b>{comparison.added.length}</b></div><div><small>No longer detected</small><b>{comparison.resolved.length}</b></div></div>
-            <div className="tableWrap" tabIndex={0} role="region" aria-label="Audit score comparison table"><table><caption className="visuallyHidden">Score differences between selected audits</caption><thead><tr><th scope="col">Score category</th><th scope="col">Earlier</th><th scope="col">Later</th><th scope="col">Change</th></tr></thead><tbody>{[...new Set([...Object.keys(comparison.older.categoryScores || {}), ...Object.keys(comparison.newer.categoryScores || {})])].map((c) => { const before = comparison.older.categoryScores?.[c], after = comparison.newer.categoryScores?.[c]; return <tr key={c}><th scope="row">{pretty(c)}</th><td>{fmt(before)}</td><td>{fmt(after)}</td><td>{before != null && after != null ? `${after - before > 0 ? "+" : ""}${after - before}` : "—"}</td></tr>; })}</tbody></table></div>
+            <div className="tableWrap" tabIndex={0} role="region" aria-label="Audit score comparison table"><table><caption className="visuallyHidden">Score differences between selected audits</caption><thead><tr><th scope="col">Score category</th><th scope="col">Earlier</th><th scope="col">Later</th><th scope="col">Change</th></tr></thead><tbody>{[...new Set([...Object.keys(comparison.older.categoryScores || {}), ...Object.keys(comparison.newer.categoryScores || {})])].map((c) => { const before = c === "performance" ? scoreCategoryValue(comparison.older, c) : comparison.older.categoryScores?.[c], after = c === "performance" ? scoreCategoryValue(comparison.newer, c) : comparison.newer.categoryScores?.[c]; return <tr key={c}><th scope="row">{scoreCategoryLabel(c)}</th><td>{fmt(before)}</td><td>{fmt(after)}</td><td>{before != null && after != null ? `${after - before > 0 ? "+" : ""}${after - before}` : "—"}</td></tr>; })}</tbody></table></div>
             <div className="comparisonIssues"><div><b>New issues ({comparison.added.length})</b>{comparison.added.length ? <ul>{comparison.added.map((i) => <li key={i._id}>{i.title} <span className={`severity ${i.severity}`}>{i.severity}</span></li>)}</ul> : <p className="muted">No new issues found.</p>}</div><div><b>No longer detected ({comparison.resolved.length})</b>{comparison.resolved.length ? <ul>{comparison.resolved.map((i) => <li key={i._id}>{i.title}</li>)}</ul> : <p className="muted">No earlier issues were absent from the later scan.</p>}</div></div>
             {(comparison.verifiedFixed.length > 0 || comparison.stillDetectedFixed.length > 0) && <div className="verificationSummary"><b>Follow-up on items marked fixed in the earlier audit</b><p>{comparison.verifiedFixed.length} were not detected in this scan · {comparison.stillDetectedFixed.length} are still detected and may need another review.</p><small>“Not detected” is scan evidence, not proof of a complete fix. Confirm important changes manually.</small></div>}
             <p className="generatorNote">Scan results can vary with crawl coverage and website changes. “No longer detected” means the later audit did not report that finding.</p>
