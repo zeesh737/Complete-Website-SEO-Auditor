@@ -2125,7 +2125,10 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
           </div>
         </section>
         <div className="landingBottom"><span className="bottomSpark" aria-hidden="true">✳</span><div><b>Better websites start with knowing what to improve.</b><p>Run an audit to get practical recommendations grounded in what it can check.</p></div><button type="button" onClick={() => { setTab("ai"); setAiSection("audit"); setShowHome(false); }}>Run your first audit <span aria-hidden="true">→</span></button></div>
-        <p className="landingNote">Audit results are automated signals, not guarantees of search rankings, AI citations, legal compliance, or full accessibility.</p>
+        <div className="homeDisclaimers" aria-label="Audit limitations">
+          <p><span className="homeDisclaimerLabel">AUDIT SCOPE</span><span>Automated findings are signals to guide review, not guarantees of rankings, citations, legal compliance, or full accessibility.</span></p>
+          <p><span className="homeDisclaimerLabel">AI VISIBILITY</span><span>Scores reflect observable site signals; they do not measure citations or rankings in ChatGPT, Gemini, Claude, Perplexity, or other AI systems.</span></p>
+        </div>
       </section>}
       {!showHome && <>
       <nav className="tabs" aria-label="Main audit areas">
@@ -2512,11 +2515,11 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
         </section>
       )}
       </>}
-      <p className="auditDisclaimer muted">
+      {!showHome && <p className="auditDisclaimer muted">
         AI visibility scores are evidence-based heuristics, not guarantees of
         citations or ranking in ChatGPT, Gemini, Claude, Perplexity or other AI
         systems.
-      </p>
+      </p>}
     </main>
     </>
   );
