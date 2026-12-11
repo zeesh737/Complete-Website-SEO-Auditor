@@ -1076,8 +1076,9 @@ button,summary,select{min-height:44px}
 input,select,textarea{color:#101828;background-color:#fff}
 input::placeholder{color:#667085;opacity:1}
 .landingCardAction{display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:auto;padding:20px 0 0;border:0;border-radius:0;background:transparent!important;color:#174f95!important;box-shadow:none!important;text-align:left;font-size:14px;font-weight:750}
-button.landingCardAction:hover:not(:disabled){background:transparent!important;border-color:transparent!important;color:#123569!important;box-shadow:none!important;text-decoration:underline}
-.landingCardAction span{font-size:20px}
+button.landingCardAction:hover:not(:disabled){background:transparent!important;border-color:transparent!important;color:#315f36!important;box-shadow:none!important;text-decoration:none;transform:none}
+.landingCardAction span{font-size:20px;transition:transform .18s ease}
+.landingCardAction:is(:hover,:focus-visible) span{transform:translateX(4px)}
 .landingCard p,.landingIntro p:not(.eyebrow),.landingBottom p,.landingNote{color:#526078}
 .landingNote{font-size:12px}
 .metricCard{min-width:0}
@@ -1140,7 +1141,7 @@ button.landingCardAction:hover:not(:disabled){background:transparent!important;b
 .homeCapabilities .landingCard{min-height:315px;padding:22px;border-color:#e0dee5;border-radius:14px;background:linear-gradient(155deg,#fff 0%,#fff 70%,#f8f7f3 100%);box-shadow:0 10px 26px #28233008;transition:transform .26s cubic-bezier(.22,1,.36,1),border-color .2s,box-shadow .2s}
 .homeCapabilities .landingCard:before{height:3px;background:linear-gradient(90deg,#718e3a,#d5ff59,#9881dc)}
 .homeCapabilities .landingCard:after{position:absolute;top:0;right:0;width:135px;height:135px;border-radius:0 14px 0 100%;background:radial-gradient(circle at top right,#d5ff5915,transparent 72%);content:"";pointer-events:none}
-.homeCapabilities .landingCard:hover{border-color:#c9d8a2;box-shadow:0 18px 38px #28233013;transform:translateY(-4px)}
+.homeCapabilities .landingCard:hover{border-color:#d4d1dc;box-shadow:0 16px 34px #28233010;transform:translateY(-4px)}
 .homeCapabilities .landingCardIcon{width:42px;height:42px;margin-bottom:6px;border-radius:11px;background:#f0f5e7;color:#64852f}
 .homeCapabilities .performanceCard .landingCardIcon{background:#f0edfa;color:#7058b6}
 .homeCapabilities .landingCardLabel{margin-top:14px;color:#727482;font-size:9px}
@@ -1151,7 +1152,11 @@ button.landingCardAction:hover:not(:disabled){background:transparent!important;b
 .homeCardSignals span:before{width:5px;height:5px;border-radius:50%;background:#9ab749;content:""}
 .performanceCard .homeCardSignals span:before{background:#9078d1}
 .homeCapabilities .landingCardAction,.homeCapabilities a.landingCardAction{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:44px;margin-top:auto;padding:16px 0 0;border:0;border-radius:0;background:transparent!important;color:#4f6b2c!important;text-decoration:none;font-size:11px;font-weight:750}
-.homeCapabilities a.landingCardAction:hover{text-decoration:underline}
+.homeCapabilities a.landingCardAction{transition:color .18s ease}
+.homeCapabilities a.landingCardAction span{transition:transform .18s ease}
+.homeCapabilities a.landingCardAction:hover,.homeCapabilities a.landingCardAction:focus-visible{background:transparent!important;color:#315f36!important;text-decoration:none!important;box-shadow:none!important;transform:none}
+.homeCapabilities a.landingCardAction:hover span,.homeCapabilities a.landingCardAction:focus-visible span{transform:translateX(4px)}
+.homeCapabilities .landingCard button.landingCardAction:hover:not(:disabled){background:transparent!important;background-color:transparent!important;border-color:transparent!important;color:#315f36!important;text-decoration:none!important;box-shadow:none!important;transform:none}
 .homeSignalExplorer{overflow:hidden;border:1px solid #dfdde5;border-radius:16px;background:#fff;box-shadow:0 18px 42px #2723300b}
 .homeSignalTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:14px 16px;background:#f0eef4;border-bottom:1px solid #e2dfe7}
 .homeSignalTabs button{display:grid;grid-template-columns:28px minmax(0,1fr) 18px;align-items:center;gap:10px;min-height:58px;padding:9px 12px;border:1px solid transparent;border-radius:10px;background:transparent;color:#626473;text-align:left;font-size:11px;font-weight:700;transition:background .2s,border-color .2s,color .2s,transform .2s}
