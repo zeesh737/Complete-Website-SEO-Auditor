@@ -2083,7 +2083,8 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
           </div>
         </div>
         <div className="homeTicker" aria-label="Signals covered by this workspace">
-          <div className="homeTickerTrack">{[0,1].map((copy) => <div className="homeTickerGroup" key={copy} aria-hidden={copy === 1 ? "true" : undefined}>{[["01","Robots & sitemaps"],["02","AI crawler access"],["03","Structured data"],["04","PageSpeed lab checks"],["05","Keyboard & labels"],["06","Real user data"]].map(([number,label]) => <span className="homeTickerItem" key={number}><i aria-hidden="true">✳</i>{label}<small>{number}</small></span>)}</div>)}</div>
+          <div className="homeTickerIntro"><span className="homeTickerLive" aria-hidden="true" /><span>Signals in focus</span><small>WHAT YOUR AUDIT CAN CHECK</small></div>
+          <div className="homeTickerViewport"><div className="homeTickerTrack">{[0,1].map((copy) => <div className="homeTickerGroup" key={copy} aria-hidden={copy === 1 ? "true" : undefined}>{[["01","Robots & sitemaps"],["02","AI crawler access"],["03","Structured data"],["04","PageSpeed lab checks"],["05","Keyboard & labels"],["06","Real user data"]].map(([number,label]) => <span className="homeTickerItem" key={number}><i aria-hidden="true">✳</i><span>{label}</span><small>{number}</small></span>)}</div>)}</div></div>
         </div>
         <section className="homeSection homeCapabilities" id="capabilities" aria-labelledby="home-capabilities-title">
           <div className="homeSectionIntro"><div><p className="homeEyebrow">ONE PRACTICAL WORKSPACE</p><h2 id="home-capabilities-title">One workspace. Three useful lenses.</h2><p>See how your site is discovered, experienced, and performing—then decide what deserves attention first.</p></div><span className="homeSectionBadge"><i aria-hidden="true">✳</i> THREE AUDIT LENSES</span></div>
