@@ -12,7 +12,7 @@ export default function RootLayout({ children }) {
     <footer className="siteFooter">
       <div className="siteFooterInner">
         <div className="siteFooterBrand">
-          <span className="siteFooterMonogram" aria-hidden="true">Z</span>
+          <span className="siteFooterMonogram siteBrandMark" aria-hidden="true"><span className="brandMarkLetter">Z</span></span>
           <div><p className="siteFooterEyebrow">WEBSITE DISCOVERY & ACCESSIBILITY</p><h2>Built by Zeeshan Khan</h2><p className="siteFooterDesignation">Node.js &amp; Scalable Backend Solutions Expert</p><p className="siteFooterContactNote">Questions about the audit? Get in touch.</p></div>
         </div>
         <div className="siteFooterLinks">
