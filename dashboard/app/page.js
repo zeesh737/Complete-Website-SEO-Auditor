@@ -2040,7 +2040,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
     </header>}
       {showHome && <section className="landingPage">
         <nav className="homeNav" aria-label="Homepage">
-          <a className="homeNavBrand" href="#top" aria-label="Website Audit home"><span aria-hidden="true">◈</span><b>WEBSITE <i>/</i> AUDIT</b></a>
+          <a className="homeNavBrand" href="#top" aria-label="Audit Studio home"><span className="siteFooterMonogram siteBrandMark homeBrandMark" aria-hidden="true"><span className="brandMarkLetter">Z</span></span><b>AUDIT STUDIO</b></a>
           <div className="homeNavLinks">
             <a href="#capabilities">Capabilities</a><a href="#signals">What we check</a><a href="#how-it-works">How it works</a><a href="#faq">FAQ</a>
           </div>
@@ -2072,7 +2072,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
             <div className="floatingTag tagAccess"><span>✓</span> Inclusive</div>
             <div className="auditPreview">
               <div className="previewTop"><div><span className="previewDot"/><span className="previewDot"/><span className="previewDot"/></div><span>INTERACTIVE PREVIEW</span><b>•••</b></div>
-              <div className="previewHeading" aria-live="polite"><div className="previewMark">{heroLens === "discovery" ? "✦" : "◉"}</div><div><b>{heroLens === "discovery" ? "Search & AI discovery" : "Inclusive page experience"}</b><small>{heroLens === "discovery" ? "See what helps people and AI find you" : "Find barriers and see how to fix them"}</small></div><span className="previewMode">{heroLens === "discovery" ? "DISCOVERY" : "ACCESSIBILITY"}</span></div>
+              <div className="previewHeading" aria-live="polite"><div className="previewMark" aria-hidden="true">{heroLens === "discovery" ? "✦" : <svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="12" r="7.25"/><circle className="previewMarkCore" cx="12" cy="12" r="3.25"/></svg>}</div><div><b>{heroLens === "discovery" ? "Search & AI discovery" : "Inclusive page experience"}</b><small>{heroLens === "discovery" ? "See what helps people and AI find you" : "Find barriers and see how to fix them"}</small></div><span className="previewMode">{heroLens === "discovery" ? "DISCOVERY" : "ACCESSIBILITY"}</span></div>
               <div className="previewChecks" key={heroLens} aria-live="polite">
                 {(heroLens === "discovery" ? ["Crawler access", "Structured data", "AI-readable content"] : ["Page structure", "Form labels", "Keyboard access"]).map((label) => <span className="previewCheck" key={label}><i aria-hidden="true">✓</i>{label}</span>)}
               </div>

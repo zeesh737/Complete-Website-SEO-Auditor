@@ -1,18 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
-  <title id="title">Zeeshan Khan mark</title>
-  <defs>
-    <linearGradient id="bg" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#245a43"/>
-      <stop offset="1" stop-color="#102b22"/>
-    </linearGradient>
-    <linearGradient id="stroke" x1="18" y1="18" x2="46" y2="46" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#e3f5e9"/>
-      <stop offset="1" stop-color="#91d3aa"/>
-    </linearGradient>
-  </defs>
-  <rect x="2" y="2" width="60" height="60" rx="18" fill="url(#bg)"/>
-  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="17.25" stroke="#c5e7d1" stroke-opacity=".24" stroke-width="1.5"/>
-  <path d="M19 20h27L19 44h27" fill="none" stroke="url(#stroke)" stroke-linecap="round" stroke-linejoin="round" stroke-width="5"/>
-  <circle cx="46" cy="19" r="2.5" fill="#a8dfba"/>
-  <circle cx="46" cy="45" r="2.5" fill="#a8dfba"/>
+  <title id="title">Z mark</title>
+  <rect x="3" y="3" width="58" height="58" rx="15" fill="#18231d"/>
+  <rect x="3.75" y="3.75" width="56.5" height="56.5" rx="14.25" fill="none" stroke="#9ebd3e" stroke-opacity=".62" stroke-width="1.5"/>
+  <path d="M22 20h21L21 44h21" fill="none" stroke="#d5ff59" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
