@@ -1,6 +1,9 @@
 "use client";
 
+import ActionIcon from "./ActionIcon";
+
 import Link from "next/link";
+import MobileNavMenu from "./MobileNavMenu";
 
 export default function AuditWorkspaceHeader({ tab, onSelect, onOverview }) {
   const access = tab === "accessibility";
@@ -9,14 +12,19 @@ export default function AuditWorkspaceHeader({ tab, onSelect, onOverview }) {
       <button type="button" className="homeNavBrand" onClick={onOverview} aria-label="Audit Studio overview">
         <span className="siteFooterMonogram siteBrandMark homeBrandMark" aria-hidden="true"><img className="brandMarkArtwork" src="/zeeshan-mark.svg" alt="" width="64" height="64"/></span><b>AUDIT STUDIO</b>
       </button>
-      <div className="workspaceNavLinks">
+      <div className="workspaceNavLinks desktopNavLinks">
         <button type="button" aria-current={!access ? "page" : undefined} onClick={() => onSelect("ai")}>AI visibility</button>
         <button type="button" aria-current={access ? "page" : undefined} onClick={() => onSelect("accessibility")}>Accessibility</button>
       </div>
       <div className="homeNavActions">
-        <Link className="homeNavCompare" href="/compare">Compare sites <span aria-hidden="true">↔</span></Link>
-        <button type="button" className="workspaceOverview" onClick={onOverview}>← Overview</button>
+        <Link className="homeNavCompare" href="/compare">Compare sites <ActionIcon name="compare"/></Link>
+        <button type="button" className="workspaceOverview desktopNavSecondary" onClick={onOverview}>← Overview</button>
       </div>
+      <MobileNavMenu>
+        <button type="button" aria-current={!access ? "page" : undefined} onClick={() => onSelect("ai")}>AI visibility</button>
+        <button type="button" aria-current={access ? "page" : undefined} onClick={() => onSelect("accessibility")}>Accessibility</button>
+        <button type="button" onClick={onOverview}>Overview</button>
+      </MobileNavMenu>
     </nav>
     <header className={"workspaceHero " + (access ? "workspaceHeroAccess" : "")}>
       <div className="workspaceHeroCopy">

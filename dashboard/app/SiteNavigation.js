@@ -1,6 +1,9 @@
 "use client";
 
+import ActionIcon from "./ActionIcon";
+
 import Link from "next/link";
+import MobileNavMenu from "./MobileNavMenu";
 
 const sections = [
   ["capabilities", "Capabilities"],
@@ -23,16 +26,21 @@ export default function SiteNavigation({ active, onOverview, onRunAudit }) {
         <img className="brandMarkArtwork" src="/zeeshan-mark.svg" alt="" width="64" height="64"/>
       </span><b>AUDIT STUDIO</b>
     </Link>
-    <div className="homeNavLinks">
+    <div className="homeNavLinks desktopNavLinks">
       {sections.map(([id, label]) => active === "home"
         ? <a key={id} href={"#" + id}>{label}</a>
         : <Link key={id} href={"/#" + id}>{label}</Link>)}
     </div>
     <div className="homeNavActions">
-      <Link className="homeNavCompare" href="/compare" aria-current={active === "compare" ? "page" : undefined}>Compare sites <span aria-hidden="true">↔</span></Link>
+      <Link className="homeNavCompare" href="/compare" aria-current={active === "compare" ? "page" : undefined}>Compare sites <ActionIcon name="compare"/></Link>
       {onRunAudit
-        ? <button type="button" className="homeNavCta" onClick={onRunAudit}>Run an audit <span aria-hidden="true">↗</span></button>
-        : <Link className="homeNavCta" href="/?view=audit">Run an audit <span aria-hidden="true">↗</span></Link>}
+        ? <button type="button" className="homeNavCta" onClick={onRunAudit}>Run an audit <ActionIcon name="external"/></button>
+        : <Link className="homeNavCta" href="/?view=audit">Run an audit <ActionIcon name="external"/></Link>}
     </div>
+    <MobileNavMenu>
+      {sections.map(([id, label]) => active === "home"
+        ? <a key={id} href={"#" + id}>{label}</a>
+        : <Link key={id} href={"/#" + id}>{label}</Link>)}
+    </MobileNavMenu>
   </nav>;
 }
