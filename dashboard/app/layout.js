@@ -1,4 +1,6 @@
 import './globals.css';
+import { Suspense } from 'react';
+import NavigationProgress from './NavigationProgress';
 import { GeistSans } from 'geist/font/sans';
 import { GeistMono } from 'geist/font/mono';
 
@@ -8,11 +10,13 @@ export const metadata = {
 };
 
 export default function RootLayout({ children }) {
-  return <html lang="en"><body className={`${GeistSans.variable} ${GeistMono.variable}`}>{children}
+  return <html lang="en"><body className={`${GeistSans.variable} ${GeistMono.variable}`}>
+    <Suspense fallback={null}><NavigationProgress /></Suspense>
+    {children}
     <footer className="siteFooter">
       <div className="siteFooterInner">
         <div className="siteFooterBrand">
-          <span className="siteFooterMonogram" aria-hidden="true">Z</span>
+          <span className="siteFooterMonogram siteBrandMark" aria-hidden="true"><img className="brandMarkArtwork" src="/zeeshan-mark.svg" alt="" width="64" height="64"/></span>
           <div><p className="siteFooterEyebrow">WEBSITE DISCOVERY & ACCESSIBILITY</p><h2>Built by Zeeshan Khan</h2><p className="siteFooterDesignation">Node.js &amp; Scalable Backend Solutions Expert</p><p className="siteFooterContactNote">Questions about the audit? Get in touch.</p></div>
         </div>
         <div className="siteFooterLinks">

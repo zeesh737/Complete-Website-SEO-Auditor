@@ -1,3 +1,4 @@
+import { enrichIssues } from "./issueGuidance.js";
 import { Audit, Page, Issue } from "../models.js";
 import { cfg } from "../config.js";
 import { validateURL, sameHost } from "./security.js";
@@ -267,7 +268,7 @@ export async function runAudit(id, input, options = {}) {
       }));
     }
     if (issues.length) {
-      await Issue.insertMany(issues.map((issue) => ({ ...issue, auditId: id })));
+      await Issue.insertMany(enrichIssues(issues, p).map((issue) => ({ ...issue, auditId: id })));
     }
 
     a.summary = {

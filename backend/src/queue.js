@@ -1,6 +1,6 @@
 
 import os from 'node:os';
-import { Audit, AuditJob, WorkerHeartbeat } from './models.js';
+import { Audit, AuditJob, Page, Issue, WorkerHeartbeat } from './models.js';
 
 const LEASE_MS = Math.max(60000, Number(process.env.AUDIT_JOB_LEASE_MS || 15 * 60 * 1000));
 
@@ -186,4 +186,26 @@ export async function workerDiagnostics() {
     heartbeatAgeSeconds: formatted[0]?.heartbeatAgeSeconds ?? null,
     workers: formatted
   };
+}
+
+// Comparison audits need temporary queue storage while running and while the
+// report is open. Remove their dependent records after the retrieval window.
+// Standard audits and active jobs are never included.
+export async function pruneComparisonAudits(now = new Date()) {
+  const cutoff = new Date(now.getTime() - 2 * 60 * 60 * 1000);
+  const rows = await Audit.find({
+    purpose: 'comparison',
+    status: { $in: ['completed', 'failed'] },
+    completedAt: { $lte: cutoff }
+  }).select('_id').limit(100).lean();
+  for (const { _id } of rows) {
+    // A worker may still be finishing its job after the audit was marked done.
+    if (await AuditJob.exists({ auditId: _id, status: { $in: ['queued', 'processing'] } })) continue;
+    await Promise.all([
+      Page.deleteMany({ auditId: _id }),
+      Issue.deleteMany({ auditId: _id }),
+      AuditJob.deleteOne({ auditId: _id, status: { $ne: 'processing' } })
+    ]);
+    await Audit.deleteOne({ _id, purpose: 'comparison', status: { $in: ['completed', 'failed'] } });
+  }
 }

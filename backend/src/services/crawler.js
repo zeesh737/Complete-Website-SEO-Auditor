@@ -115,6 +115,11 @@ function extract(url, response) {
 
   return {
     url,
+    elementEvidence: [
+      ...$('img').filter((_, el) => !($(el).attr('alt') || '').trim()).slice(0, 5).map((_, el) => ({ type: 'Image without descriptive alt', html: $.html(el).slice(0, 600) })).get(),
+      ...$('h1').slice(0, 3).map((_, el) => ({ type: 'Primary heading', html: $.html(el).slice(0, 600) })).get(),
+      ...$('title, meta[name="description"], link[rel~="canonical"], meta[name="robots"]').slice(0, 6).map((_, el) => ({ type: 'Document metadata', html: $.html(el).slice(0, 600) })).get()
+    ],
     statusCode: response.status,
     title,
     metaDescription: $('meta[name="description"]').attr('content') || null,

@@ -245,3 +245,7 @@ Open `/infra-health` to view the runtime, MongoDB, audit queue and worker diagno
 Audit history is scoped to a private, browser-specific identity. Visitors do not need to register or provide a password, and their audit history is isolated from other browser profiles. The owner-only `/audit-history` page combines all saved AI visibility and accessibility audits; its local default password is `audithistory`, configurable with `AUDIT_HISTORY_ADMIN_PASSWORD`. Earlier records without an owner identity remain visible in that owner-only page as legacy records.
 
 Normal visitors now see only their own audits. A private per-browser ID is stored in an HttpOnly cookie, so no account or password prompt is required. The all-user owner view is at `/audit-history`; enter the configured owner password to view combined AI visibility and accessibility history and delete records. Existing records created before browser identities were added are labeled as earlier records in this view. Running AI audits cannot be deleted until processing finishes.
+
+## Audit intelligence workspace
+
+Completed SEO audits include a searchable page explorer, captured HTML evidence, interactive severity charts, competitor comparisons and Markdown developer-task exports. Run a new audit to collect HTML snippets. Page scores summarize six basic HTML checks and do not establish search-engine indexing.

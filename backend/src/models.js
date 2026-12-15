@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 const mixed=mongoose.Schema.Types.Mixed;
 export const Audit=mongoose.model('Audit',new mongoose.Schema({
  ownerId:{type:String,index:true},ownerName:{type:String,trim:true,maxlength:80},websiteUrl:{type:String,required:true},hostname:{type:String,required:true,index:true},
+ purpose:{type:String,enum:['standard','comparison'],default:'standard',index:true},
  status:{type:String,enum:['queued','running','completed','failed'],default:'queued',index:true},
  lenses:{type:[String],default:['seo']},
  startedAt:{type:Date,default:Date.now},completedAt:Date,overallScore:{type:Number,default:null},
@@ -10,13 +11,13 @@ export const Audit=mongoose.model('Audit',new mongoose.Schema({
 export const Page=mongoose.model('Page',new mongoose.Schema({
  auditId:{type:mongoose.Schema.Types.ObjectId,index:true,required:true},url:String,statusCode:Number,
  title:String,metaDescription:String,canonical:String,robotsMeta:String,headings:mixed,images:[mixed],
- internalLinks:[mixed],structuredData:[mixed],social:mixed,hreflang:[mixed],pagination:[mixed],securityHeaders:mixed,mixedContent:[mixed],certificate:mixed,contentHash:String,wordCount:Number,fetchStatus:String,errors:[String],headerSnapshot:mixed
+ elementEvidence:[mixed],internalLinks:[mixed],structuredData:[mixed],social:mixed,hreflang:[mixed],pagination:[mixed],securityHeaders:mixed,mixedContent:[mixed],certificate:mixed,contentHash:String,wordCount:Number,fetchStatus:String,errors:[String],headerSnapshot:mixed
 },{timestamps:true}));
 export const Issue=mongoose.model('Issue',new mongoose.Schema({
  auditId:{type:mongoose.Schema.Types.ObjectId,index:true,required:true},category:String,
  status:{type:String,enum:['open','fixed','ignored'],default:'open',index:true},
  severity:{type:String,enum:['critical','high','medium','low']},title:String,description:String,
- affectedUrls:[String],evidence:mixed,recommendation:String,implementationSteps:[String],effort:String,impact:String,scoreImpact:Number,verification:String
+ affectedUrls:[String],evidence:mixed,recommendation:String,implementationSteps:[String],effort:String,impact:String,scoreImpact:Number,verification:String,codeExample:String
 },{timestamps:true}));
 
 export const AccessibilityAudit = mongoose.model('AccessibilityAudit', new mongoose.Schema({
