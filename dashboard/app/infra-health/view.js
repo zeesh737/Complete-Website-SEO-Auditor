@@ -1,4 +1,5 @@
 "use client";
+import SiteNavigation from "../SiteNavigation";
 
 import { useCallback, useState } from "react";
 
@@ -58,7 +59,7 @@ export default function InfraHealthDashboard() {
     }
   }
 
-  if (!unlocked) return <main className="infraPage"><header className="infraHeader"><div><p className="eyebrow">PRIVATE SYSTEM DASHBOARD</p><h1>Infrastructure health</h1><p>Runtime, database, queue and worker status.</p></div><a href="/" className="infraBack">← Main site</a></header><section className="infraLock card"><div className="infraLockIcon" aria-hidden="true">⌑</div><p className="eyebrow">RESTRICTED ACCESS</p><h2>Enter your password</h2><p className="muted">This private page shows live operational details for your application.</p><form onSubmit={unlock}><label htmlFor="infra-password">Password</label><input id="infra-password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter password" required/><button disabled={busy || !password}>{busy ? "Checking…" : "View infrastructure health"}</button></form>{error && <p role="alert" className="error">{error}</p>}</section></main>;
+  if (!unlocked) return <main className="infraPage"><SiteNavigation/><header className="infraHeader"><div><p className="eyebrow">PRIVATE SYSTEM DASHBOARD</p><h1>Infrastructure health</h1><p>Runtime, database, queue and worker status.</p></div><a href="/" className="infraBack">← Main site</a></header><section className="infraLock card"><div className="infraLockIcon" aria-hidden="true">⌑</div><p className="eyebrow">RESTRICTED ACCESS</p><h2>Enter your password</h2><p className="muted">This private page shows live operational details for your application.</p><form onSubmit={unlock}><label htmlFor="infra-password">Password</label><input id="infra-password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter password" required/><button disabled={busy || !password}>{busy ? "Checking…" : "View infrastructure health"}</button></form>{error && <p role="alert" className="error">{error}</p>}</section></main>;
 
   const server = data?.server || {};
   const mongo = data?.mongodb || {};
@@ -66,7 +67,7 @@ export default function InfraHealthDashboard() {
   const worker = data?.application?.worker || {};
   const api = data?.application?.api || data?.api || {};
 
-  return <main className="infraPage"><header className="infraHeader"><div><p className="eyebrow">PRIVATE SYSTEM DASHBOARD</p><h1>Infrastructure health</h1><p>Live runtime, database, queue and worker diagnostics.</p></div><div className="infraHeaderActions"><a href="/" className="infraBack">← Main site</a><button onClick={() => refresh()} disabled={busy}>{busy ? "Refreshing…" : "Refresh system health"}</button></div></header>
+  return <main className="infraPage"><SiteNavigation/><header className="infraHeader"><div><p className="eyebrow">PRIVATE SYSTEM DASHBOARD</p><h1>Infrastructure health</h1><p>Live runtime, database, queue and worker diagnostics.</p></div><div className="infraHeaderActions"><a href="/" className="infraBack">← Main site</a><button onClick={() => refresh()} disabled={busy}>{busy ? "Refreshing…" : "Refresh system health"}</button></div></header>
     {error && <div className="infraError" role="alert">{error}</div>}
     <section className="infraStatusGrid">
       <article className="infraStatusCard"><div><span>API</span><Status value={api.status || "healthy"}/></div><small>Node {api.node || server.nodeVersion || "—"} · PID {api.pid ?? server.process?.pid ?? "—"}</small></article>

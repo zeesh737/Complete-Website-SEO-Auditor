@@ -8,7 +8,8 @@ import {
   failAuditJob,
   heartbeat,
   renewAuditLease,
-  finalizeExhaustedExpiredJobs
+  finalizeExhaustedExpiredJobs,
+  pruneComparisonAudits
 } from '../queue.js';
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -54,11 +55,16 @@ export async function startAuditWorker({
     }
   }
 
+  let nextComparisonPrune = 0;
   const done = (async () => {
     while (!stopping) {
       try {
         await heartbeat(workerId, 'online', currentJob?.auditId || null);
         await finalizeExhaustedExpiredJobs();
+        if (Date.now() >= nextComparisonPrune) {
+          await pruneComparisonAudits().catch(error => console.error("[worker] comparison cleanup failed:", error.message));
+          nextComparisonPrune = Date.now() + 5 * 60 * 1000;
+        }
         const job = await claimAuditJob(workerId);
         if (job) await processJob(job);
         else await wait(pollIntervalMs);

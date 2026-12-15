@@ -80,7 +80,7 @@ const requireOwner = (req, res) => {
 };
 app.get('/api/admin/audit-history', async (_req, res) => {
  const [audits, accessibilityAudits] = await Promise.all([
-  Audit.find().sort({ createdAt: -1 }).select('websiteUrl hostname status startedAt completedAt overallScore summary ownerId ownerName').lean(),
+  Audit.find({ purpose: { $ne: 'comparison' } }).sort({ createdAt: -1 }).select('websiteUrl hostname status startedAt completedAt overallScore summary ownerId ownerName').lean(),
   AccessibilityAudit.find().sort({ createdAt: -1 }).select('requestedUrl finalUrl strategy status score passedChecks failedChecks testedChecks createdAt ownerId ownerName').lean()
  ]);
  res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow, noarchive' }).json({
@@ -194,15 +194,35 @@ app.post('/api/audits',async(req,res)=>{
  const ownerId=requireOwner(req,res);if(!ownerId)return;
  if (!await enforceAuditRateLimit(req, res)) return;
  try {
-  const body=z.object({websiteUrl:z.string().min(1).max(2048),ownerName:z.string().trim().min(1).max(80).optional(),lenses:z.array(z.enum(LENS_IDS)).min(1).default(['seo'])}).parse(req.body);
+  const body=z.object({websiteUrl:z.string().min(1).max(2048),ownerName:z.string().trim().min(1).max(80).optional(),purpose:z.enum(['standard','comparison']).default('standard'),lenses:z.array(z.enum(LENS_IDS)).min(1).default(['seo'])}).parse(req.body);
   const v=await validateURL(body.websiteUrl);
-  const audit=await Audit.create({ownerId,ownerName:body.ownerName,websiteUrl:v.url,hostname:v.host,lenses:body.lenses,status:'queued'});
+  const audit=await Audit.create({ownerId,ownerName:body.ownerName,purpose:body.purpose,websiteUrl:v.url,hostname:v.host,lenses:body.lenses,status:'queued'});
   try { await enqueueAudit({auditId:audit.id,websiteUrl:v.url,lenses:body.lenses,maxAttempts:2}); }
-  catch(error) { audit.status='failed';audit.error='Queue submission failed: '+error.message;await audit.save();throw error; }
+  catch(error) { audit.status='failed';audit.completedAt=new Date();audit.error='Queue submission failed: '+error.message;await audit.save();throw error; }
   res.status(202).json({auditId:audit.id,status:audit.status,websiteUrl:v.url,lenses:body.lenses});
  } catch(error) { res.status(400).json({error:error.message}); }
 });
-app.get('/api/audits',async(req,res)=>{const ownerId=requireOwner(req,res);if(!ownerId)return;const rows=await Audit.find({ownerId}).sort({createdAt:-1}).limit(Math.min(200,+req.query.limit||50)).lean();res.json(rows.map(a=>({id:a._id,websiteUrl:a.websiteUrl,status:a.status,progress:a.progress,startedAt:a.startedAt,completedAt:a.completedAt,overallScore:a.overallScore,aiVisibilityScore:a.summary?.aiVisibilityScore??null})))});
+app.get('/api/audits',async(req,res)=>{const ownerId=requireOwner(req,res);if(!ownerId)return;const rows=await Audit.find({ownerId,purpose:{$ne:'comparison'}}).sort({createdAt:-1}).limit(Math.min(200,+req.query.limit||50)).lean();res.json(rows.map(a=>({id:a._id,websiteUrl:a.websiteUrl,status:a.status,progress:a.progress,startedAt:a.startedAt,completedAt:a.completedAt,overallScore:a.overallScore,aiVisibilityScore:a.summary?.aiVisibilityScore??null})))});
+// Paginate completed runs for comparison, scoped to this browser's owner.
+app.get('/api/audits/compare-options', async (req, res) => {
+ const ownerId = requireOwner(req, res); if (!ownerId) return;
+ const cursor = String(req.query.cursor || '');
+ if (cursor && !/^[a-f0-9]{24}$/i.test(cursor)) return res.status(400).json({ error: 'Invalid comparison cursor.' });
+ try {
+  const filter = { ownerId, status: 'completed', purpose: { $ne: 'comparison' } };
+  if (cursor) filter._id = { $lt: cursor };
+  const rows = await Audit.find(filter).sort({ _id: -1 }).limit(101)
+   .select('websiteUrl startedAt completedAt summary.aiVisibilityScore').lean();
+  const hasMore = rows.length > 100;
+  const items = rows.slice(0, 100).map(a => ({
+   id: String(a._id), websiteUrl: a.websiteUrl, startedAt: a.startedAt,
+   completedAt: a.completedAt, aiVisibilityScore: a.summary?.aiVisibilityScore ?? null
+  }));
+  res.json({ items, nextCursor: hasMore ? items[items.length - 1].id : null });
+ } catch {
+  res.status(500).json({ error: 'Unable to load saved comparison audits.' });
+ }
+});
 app.get('/api/audits/:id',async(req,res)=>{const ownerId=requireOwner(req,res);if(!ownerId)return;const a=await Audit.findOne({_id:req.params.id,ownerId}).lean();if(!a)return res.status(404).json({error:'Audit not found'});res.json({id:a._id,websiteUrl:a.websiteUrl,hostname:a.hostname,status:a.status,progress:a.progress,startedAt:a.startedAt,completedAt:a.completedAt,overallScore:a.overallScore,categoryScores:a.categoryScores,summary:a.summary,error:a.error,aiVisibilityScore:a.summary?.aiVisibilityScore??null})});
 app.delete('/api/audits/:id',(_req,res)=>res.status(403).json({error:'Only the owner audit history page can delete records.'}));
 app.get('/api/audits/:id/pages',async(req,res)=>{const ownerId=requireOwner(req,res);if(!ownerId)return;const audit=await Audit.exists({_id:req.params.id,ownerId});if(!audit)return res.status(404).json({error:'Audit not found'});res.json(await Page.find({auditId:req.params.id}).select('-__v -auditId').lean())});

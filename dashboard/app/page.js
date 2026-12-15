@@ -1,6 +1,11 @@
 "use client";
+import SiteNavigation from "./SiteNavigation";
 import { useEffect, useRef, useState } from "react";
+import IntelligenceWorkspace, { TaskExport, EvidencePreview } from "./IntelligenceWorkspace";
 import dynamic from "next/dynamic";
+import Link from "next/link";
+import AuditWorkspaceHeader from "./AuditWorkspaceHeader";
+import HomeComparisonSection from "./HomeComparisonSection";
 import { jsPDF } from "jspdf";
 const HeroParticles = dynamic(() => import("./HeroParticles"), { ssr: false, loading: () => null });
 const cats = [
@@ -1618,6 +1623,29 @@ export default function Home() {
     [error, setError] = useState(""),
     [tab, setTab] = useState("ai");
   const [showHome, setShowHome] = useState(true);
+
+  function goToOverview() {
+    setShowHome(true);
+    // Keep the overview URL clean when returning from a deep-linked audit.
+    if (window.location.pathname !== "/" || window.location.search || window.location.hash) {
+      window.history.replaceState(null, "", "/");
+    }
+    window.scrollTo({ top: 0, behavior: "auto" });
+  }
+
+  function openWorkspace(next) {
+    const view = next === "accessibility" ? "accessibility" : "audit";
+    setTab(next);
+    if (next === "ai") setAiSection("audit");
+    else setAccessibilitySection("page");
+    setShowHome(false);
+    const url = "/?view=" + view;
+    if (window.location.pathname + window.location.search + window.location.hash !== url) {
+      window.history.pushState(null, "", url);
+    }
+    window.scrollTo({ top: 0, behavior: "auto" });
+  }
+
   const [visitorName, setVisitorName] = useState("");
   const [showNamePrompt, setShowNamePrompt] = useState(false);
   const [heroLens, setHeroLens] = useState("discovery");
@@ -1960,7 +1988,19 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
     runAudit(name);
   }
   useEffect(() => {
+    function syncViewFromUrl() {
+      const view = new URLSearchParams(window.location.search).get("view");
+      if (view === "audit" || view === "accessibility") {
+        setTab(view === "audit" ? "ai" : "accessibility");
+        setAiSection("audit"); setAccessibilitySection("page"); setShowHome(false);
+      } else if (!window.location.hash.startsWith("#client-report=")) {
+        setShowHome(true);
+      }
+    }
+    syncViewFromUrl();
+    window.addEventListener("popstate", syncViewFromUrl);
     historyLoad();
+    return () => window.removeEventListener("popstate", syncViewFromUrl);
   }, []);
   useEffect(() => {
     try { setVisitorName(window.localStorage.getItem(visitorNameStorageKey) || ""); } catch { /* local storage may be disabled */ }
@@ -2028,24 +2068,9 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
     <>
     <a className="skipLink" href="#main-content">Skip to main content</a>
     <main id="main-content" tabIndex={-1}>
-    {!showHome && <header className="hero">
-        <div>
-          <p className="eyebrow">WEBSITE DISCOVERY & ACCESSIBILITY WORKSPACE</p>
-          <h1>Understand how people and AI systems find your website</h1>
-          <p className="muted">
-            Review search visibility, page accessibility, and useful next steps in one workspace.
-          </p>
-        </div>
-        {!showHome && <button type="button" className="heroHomeButton" onClick={() => setShowHome(true)}>← Overview</button>}
-    </header>}
+    {!showHome && <AuditWorkspaceHeader tab={tab} onOverview={goToOverview} onSelect={openWorkspace}/>}
       {showHome && <section className="landingPage">
-        <nav className="homeNav" aria-label="Homepage">
-          <a className="homeNavBrand" href="#top" aria-label="Audit Studio home"><span className="siteFooterMonogram siteBrandMark homeBrandMark" aria-hidden="true"><span className="brandMarkLetter">Z</span></span><b>AUDIT STUDIO</b></a>
-          <div className="homeNavLinks">
-            <a href="#capabilities">Capabilities</a><a href="#signals">What we check</a><a href="#how-it-works">How it works</a><a href="#faq">FAQ</a>
-          </div>
-          <button type="button" className="homeNavCta" onClick={() => { setTab("ai"); setAiSection("audit"); setShowHome(false); }}>Run an audit <span aria-hidden="true">↗</span></button>
-        </nav>
+        <SiteNavigation active="home" onOverview={goToOverview} onRunAudit={() => openWorkspace("ai")}/>
         <div className="landingHero" id="top">
           <HeroParticles />
           <DraggableHeroWords />
@@ -2054,12 +2079,12 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
             <h1>Be discoverable.<br/><span>Be accessible.</span></h1>
             <p>One practical workspace to understand how search engines and AI systems discover your site and how people experience your pages.</p>
             <div className="landingActions">
-              <button type="button" onClick={() => { setTab("ai"); setAiSection("audit"); setShowHome(false); }}>Start an AI visibility audit <span aria-hidden="true">→</span></button>
-              <button type="button" className="landingSecondary" onClick={() => { setTab("accessibility"); setAccessibilitySection("page"); setShowHome(false); }}>Check page accessibility <span aria-hidden="true">→</span></button>
+              <button type="button" onClick={() => { openWorkspace("ai"); }}>Start an AI visibility audit <span aria-hidden="true">→</span></button>
+              <button type="button" className="landingSecondary" onClick={() => { openWorkspace("accessibility"); }}>Check page accessibility <span aria-hidden="true">→</span></button>
             </div>
             <div className="landingTrust"><span>✓ Evidence-led findings</span><span>✓ Clear next steps</span><span>✓ Saved audit history</span></div>
           </div>
-          <div className={`landingVisual ${heroLens === "discovery" ? "discoveryLens" : "accessibilityLens"}`} role="group" aria-label="Interactive audit preview">
+          <div className={`landingVisual ${heroLens}Lens`} role="group" aria-label="Interactive audit preview">
             <div className="visualGlow" />
             <div className="orbit orbitOne"/><div className="orbit orbitTwo"/>
             <div className="visualEyebrow"><span className="livePulse"/> EXPLORE AN AUDIT LENS</div>
@@ -2076,7 +2101,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
               <div className="previewChecks" key={heroLens} aria-live="polite">
                 {(heroLens === "discovery" ? ["Crawler access", "Structured data", "AI-readable content"] : ["Page structure", "Form labels", "Keyboard access"]).map((label) => <span className="previewCheck" key={label}><i aria-hidden="true">✓</i>{label}</span>)}
               </div>
-              {[{id:"discovery",icon:"↗",title:"Search visibility",sub:"SEO & AI discovery",color:"blue",width:"78%"},{id:"accessibility",icon:"◉",title:"Page accessibility",sub:"Inclusive experiences",color:"violet",width:"64%"},].map((item) => <button type="button" className={`previewRow ${heroLens === item.id ? "focused" : ""}`} key={item.title} onClick={() => setHeroLens(item.id)} aria-pressed={heroLens === item.id}><span className={`previewIcon ${item.color}`}>{item.icon}</span><span className="previewRowBody"><span><b>{item.title}</b><small>{item.sub}</small></span><span className="previewArrow">{heroLens === item.id ? "✓" : "↗"}</span><span className="previewTrack"><i style={{width:item.width}}/></span></span></button>)}
+              {[{id:"discovery",icon:"↗",title:"Search visibility",sub:"SEO & AI discovery",color:"blue",width:"78%"},{id:"accessibility",icon:"◉",title:"Page accessibility",sub:"Inclusive experiences",color:"violet",width:"64%"}].map((item) => <button type="button" className={`previewRow ${heroLens === item.id ? "focused" : ""}`} key={item.title} onClick={() => setHeroLens(item.id)} aria-pressed={heroLens === item.id}><span className={`previewIcon ${item.color}`}>{item.icon}</span><span className="previewRowBody"><span><b>{item.title}</b><small>{item.sub}</small></span><span className="previewArrow">{heroLens === item.id ? "✓" : "↗"}</span><span className="previewTrack"><i style={{width:item.width}}/></span></span></button>)}
               <div className="previewSweep" />
             </div>
             <div className="visualCaption"><span className="livePulse"/> {heroLens === "discovery" ? "Find your next discovery opportunity" : "Make every page work for more people"}</div>
@@ -2084,25 +2109,26 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
         </div>
         <div className="homeTicker" aria-label="Signals covered by this workspace">
           <div className="homeTickerIntro"><span className="homeTickerLive" aria-hidden="true" /><span>Signals in focus</span><small>WHAT YOUR AUDIT CAN CHECK</small></div>
-          <div className="homeTickerViewport"><div className="homeTickerTrack">{[0,1].map((copy) => <div className="homeTickerGroup" key={copy} aria-hidden={copy === 1 ? "true" : undefined}>{[["01","Robots & sitemaps"],["02","AI crawler access"],["03","Structured data"],["04","PageSpeed lab checks"],["05","Keyboard & labels"],["06","Real user data"]].map(([number,label]) => <span className="homeTickerItem" key={number}><i aria-hidden="true">✳</i><span>{label}</span><small>{number}</small></span>)}</div>)}</div></div>
+          <div className="homeTickerViewport"><div className="homeTickerTrack">{[0,1].map((copy) => <div className="homeTickerGroup" key={copy} aria-hidden={copy === 1 ? "true" : undefined}>{[["01","Robots & sitemaps"],["02","AI crawler access"],["03","Structured data"],["04","PageSpeed lab checks"],["05","Keyboard & labels"],["06","Real user data"],["07","Site benchmarking"],["08","Side-by-side scores"]].map(([number,label]) => <span className="homeTickerItem" key={number}><i aria-hidden="true">✳</i><span>{label}</span><small>{number}</small></span>)}</div>)}</div></div>
         </div>
         <section className="homeSection homeCapabilities" id="capabilities" aria-labelledby="home-capabilities-title">
           <div className="homeSectionIntro"><div><p className="homeEyebrow">ONE PRACTICAL WORKSPACE</p><h2 id="home-capabilities-title">One workspace. Three useful lenses.</h2><p>See how your site is discovered, experienced, and performing—then decide what deserves attention first.</p></div><span className="homeSectionBadge"><i aria-hidden="true">✳</i> THREE AUDIT LENSES</span></div>
         <div className="landingCards">
-          <article className="landingCard aiCard"><span className="landingCardIcon" aria-hidden="true">✦</span><span className="landingCardLabel">01 · DISCOVERY</span><h3>AI visibility & SEO</h3><p>Check crawler access, AI-readable resources, structured data, useful content, and independent brand references.</p><div className="homeCardSignals" aria-label="Discovery checks"><span>Robots & sitemap</span><span>AI resources</span><span>Structured data</span></div><button type="button" className="landingCardAction" onClick={() => { setTab("ai"); setAiSection("audit"); setShowHome(false); }}>Explore visibility audit <span aria-hidden="true">→</span></button></article>
-          <article className="landingCard accessCard"><span className="landingCardIcon" aria-hidden="true">◉</span><span className="landingCardLabel">02 · INCLUSION</span><h3>Page accessibility</h3><p>Check a page for accessibility barriers, review affected elements, and get practical code suggestions.</p><div className="homeCardSignals" aria-label="Accessibility checks"><span>Keyboard paths</span><span>Form labels</span><span>Contrast</span></div><button type="button" className="landingCardAction" onClick={() => { setTab("accessibility"); setAccessibilitySection("page"); setShowHome(false); }}>Explore accessibility audit <span aria-hidden="true">→</span></button></article>
+          <article className="landingCard aiCard"><span className="landingCardIcon" aria-hidden="true">✦</span><span className="landingCardLabel">01 · DISCOVERY</span><h3>AI visibility & SEO</h3><p>Check crawler access, AI-readable resources, structured data, useful content, and independent brand references.</p><div className="homeCardSignals" aria-label="Discovery checks"><span>Robots & sitemap</span><span>AI resources</span><span>Structured data</span></div><button type="button" className="landingCardAction" onClick={() => { openWorkspace("ai"); }}>Explore visibility audit <span aria-hidden="true">→</span></button></article>
+          <article className="landingCard accessCard"><span className="landingCardIcon" aria-hidden="true">◉</span><span className="landingCardLabel">02 · INCLUSION</span><h3>Page accessibility</h3><p>Check a page for accessibility barriers, review affected elements, and get practical code suggestions.</p><div className="homeCardSignals" aria-label="Accessibility checks"><span>Keyboard paths</span><span>Form labels</span><span>Contrast</span></div><button type="button" className="landingCardAction" onClick={() => { openWorkspace("accessibility"); }}>Explore accessibility audit <span aria-hidden="true">→</span></button></article>
           <article className="landingCard performanceCard"><span className="landingCardIcon" aria-hidden="true">↗</span><span className="landingCardLabel">03 · PERFORMANCE</span><h3>PageSpeed & real-user context</h3><p>Review mobile and desktop lab results independently, with field data shown separately when it is available.</p><div className="homeCardSignals" aria-label="Performance views"><span>Mobile lab</span><span>Desktop lab</span><span>Field data</span></div><a className="landingCardAction" href="#signals">See how performance is measured <span aria-hidden="true">→</span></a></article>
         </div>
         </section>
+        <HomeComparisonSection/>
         <section className="homeSection homeSignals" id="signals" aria-labelledby="home-signals-title">
           <div className="homeSectionIntro"><p className="homeEyebrow">WHAT THE TOOL EXAMINES</p><h2 id="home-signals-title">Useful signals, with the context to read them.</h2><p>Different checks answer different questions. The report keeps those signals distinct so you can choose a meaningful next step.</p></div>
           <div className="homeSignalExplorer">
             <div className="homeSignalTabs" role="group" aria-label="Explore audit signal categories">
               {[{id:"discovery",n:"01",label:"AI & SEO discovery"},{id:"performance",n:"02",label:"Performance"},{id:"accessibility",n:"03",label:"Accessibility"}].map((topic) => <button type="button" key={topic.id} className={homeSignalTopic === topic.id ? "active" : ""} aria-pressed={homeSignalTopic === topic.id} onClick={() => setHomeSignalTopic(topic.id)}><span>{topic.n}</span>{topic.label}<b aria-hidden="true">↗</b></button>)}
             </div>
-            {homeSignalTopic === "discovery" && <article className="homeSignalContent" aria-live="polite"><div className="homeSignalOverview"><p className="homeEyebrow">AI & SEO DISCOVERY</p><h3>Help crawlers understand what your pages are about.</h3><p>Review access, machine-readable resources, structured data, and content clarity. These are observable signals; they do not predict whether an AI system will cite your business.</p><div className="homeSignalCallout"><b>How to use it</b><span>Fix access or clarity issues, then confirm that important pages can be crawled.</span></div><button type="button" className="homeSignalAction" onClick={() => { setTab("ai"); setAiSection("audit"); setShowHome(false); }}>Explore AI visibility audit <span aria-hidden="true">→</span></button></div><aside className="homeSignalEvidence" aria-label="AI and SEO audit evidence"><div className="homeEvidenceHeading">INSIDE THIS AUDIT <span><i aria-hidden="true" /> EVIDENCE-LED</span></div><ul><li><i aria-hidden="true">✓</i><span><b>Crawl access</b><small>Robots.txt, sitemap, and crawler responses</small></span><b className="homeEvidenceArrow" aria-hidden="true">↗</b></li><li><i aria-hidden="true">✓</i><span><b>AI-readable resources</b><small>Resources and page content available to supported crawlers</small></span><b className="homeEvidenceArrow" aria-hidden="true">↗</b></li><li><i aria-hidden="true">✓</i><span><b>Page meaning</b><small>Structured data, entity details, and useful content</small></span><b className="homeEvidenceArrow" aria-hidden="true">↗</b></li></ul><p className="homeEvidenceNote"><i aria-hidden="true" /> Checks depend on the URL, crawl coverage, and available data.</p></aside></article>}
-            {homeSignalTopic === "performance" && <article className="homeSignalContent" aria-live="polite"><div className="homeSignalOverview"><p className="homeEyebrow">PERFORMANCE</p><h3>Understand lab results without mixing devices or data sources.</h3><p>PageSpeed runs provide separate mobile and desktop lab scores. Core Web Vitals field data is a different measure and appears only when Chrome UX Report has enough real-user data.</p><div className="homeSignalCallout"><b>How to use it</b><span>Start with the device and metric that misses your target, then compare after a change.</span></div><button type="button" className="homeSignalAction" onClick={() => { setTab("ai"); setAiSection("audit"); setShowHome(false); }}>Explore audit and performance results <span aria-hidden="true">→</span></button></div><aside className="homeSignalEvidence" aria-label="Performance audit evidence"><div className="homeEvidenceHeading">INSIDE THIS AUDIT <span><i aria-hidden="true" /> DEVICE-SPECIFIC</span></div><ul><li><i aria-hidden="true">✓</i><span><b>Mobile and desktop</b><small>Separate PageSpeed lab runs for each device profile</small></span><b className="homeEvidenceArrow" aria-hidden="true">↗</b></li><li><i aria-hidden="true">✓</i><span><b>Performance score</b><small>Average of available device scores; missing results are excluded</small></span><b className="homeEvidenceArrow" aria-hidden="true">↗</b></li><li><i aria-hidden="true">✓</i><span><b>Real-user context</b><small>CrUX field data is separate and appears when available</small></span><b className="homeEvidenceArrow" aria-hidden="true">↗</b></li></ul><p className="homeEvidenceNote"><i aria-hidden="true" /> Lab results can vary by run, device, and network.</p></aside></article>}
-            {homeSignalTopic === "accessibility" && <article className="homeSignalContent" aria-live="polite"><div className="homeSignalOverview"><p className="homeEyebrow">ACCESSIBILITY</p><h3>Find common barriers and inspect the affected elements.</h3><p>Automated checks can surface issues such as missing labels, low contrast, and unclear page structure. They help guide review, but cannot confirm full WCAG conformance on their own.</p><div className="homeSignalCallout"><b>How to use it</b><span>Review each finding in context, test keyboard paths, and verify fixes with people and assistive technology.</span></div><button type="button" className="homeSignalAction" onClick={() => { setTab("accessibility"); setAccessibilitySection("page"); setShowHome(false); }}>Explore accessibility audit <span aria-hidden="true">→</span></button></div><aside className="homeSignalEvidence" aria-label="Accessibility audit evidence"><div className="homeEvidenceHeading">INSIDE THIS AUDIT <span><i aria-hidden="true" /> PRACTICAL FINDINGS</span></div><ul><li><i aria-hidden="true">✓</i><span><b>Page structure</b><small>Headings, accessible names, and semantic landmarks</small></span><b className="homeEvidenceArrow" aria-hidden="true">↗</b></li><li><i aria-hidden="true">✓</i><span><b>Keyboard and forms</b><small>Focus order, labels, and interaction access</small></span><b className="homeEvidenceArrow" aria-hidden="true">↗</b></li><li><i aria-hidden="true">✓</i><span><b>Contrast and barriers</b><small>Automated findings with affected elements and suggestions</small></span><b className="homeEvidenceArrow" aria-hidden="true">↗</b></li></ul><p className="homeEvidenceNote"><i aria-hidden="true" /> Automated checks guide review; manual testing is still needed.</p></aside></article>}
+            {homeSignalTopic === "discovery" && <article className="homeSignalContent" aria-live="polite"><div className="homeSignalOverview"><p className="homeEyebrow">AI & SEO DISCOVERY</p><h3>Help crawlers understand what your pages are about.</h3><p>Review access, machine-readable resources, structured data, and content clarity. These are observable signals; they do not predict whether an AI system will cite your business.</p><div className="homeSignalCallout"><b>How to use it</b><span>Fix access or clarity issues, then confirm that important pages can be crawled.</span></div><button type="button" className="homeSignalAction" onClick={() => { openWorkspace("ai"); }}>Explore AI visibility audit <span aria-hidden="true">→</span></button></div><aside className="homeSignalEvidence" aria-label="AI and SEO audit evidence"><div className="homeEvidenceHeading">INSIDE THIS AUDIT <span><i aria-hidden="true" /> EVIDENCE-LED</span></div><ul><li><i aria-hidden="true">✓</i><span><b>Crawl access</b><small>Robots.txt, sitemap, and crawler responses</small></span><b className="homeEvidenceArrow" aria-hidden="true">↗</b></li><li><i aria-hidden="true">✓</i><span><b>AI-readable resources</b><small>Resources and page content available to supported crawlers</small></span><b className="homeEvidenceArrow" aria-hidden="true">↗</b></li><li><i aria-hidden="true">✓</i><span><b>Page meaning</b><small>Structured data, entity details, and useful content</small></span><b className="homeEvidenceArrow" aria-hidden="true">↗</b></li></ul><p className="homeEvidenceNote"><i aria-hidden="true" /> Checks depend on the URL, crawl coverage, and available data.</p></aside></article>}
+            {homeSignalTopic === "performance" && <article className="homeSignalContent" aria-live="polite"><div className="homeSignalOverview"><p className="homeEyebrow">PERFORMANCE</p><h3>Understand lab results without mixing devices or data sources.</h3><p>PageSpeed runs provide separate mobile and desktop lab scores. Core Web Vitals field data is a different measure and appears only when Chrome UX Report has enough real-user data.</p><div className="homeSignalCallout"><b>How to use it</b><span>Start with the device and metric that misses your target, then compare after a change.</span></div><button type="button" className="homeSignalAction" onClick={() => { openWorkspace("ai"); }}>Explore audit and performance results <span aria-hidden="true">→</span></button></div><aside className="homeSignalEvidence" aria-label="Performance audit evidence"><div className="homeEvidenceHeading">INSIDE THIS AUDIT <span><i aria-hidden="true" /> DEVICE-SPECIFIC</span></div><ul><li><i aria-hidden="true">✓</i><span><b>Mobile and desktop</b><small>Separate PageSpeed lab runs for each device profile</small></span><b className="homeEvidenceArrow" aria-hidden="true">↗</b></li><li><i aria-hidden="true">✓</i><span><b>Performance score</b><small>Average of available device scores; missing results are excluded</small></span><b className="homeEvidenceArrow" aria-hidden="true">↗</b></li><li><i aria-hidden="true">✓</i><span><b>Real-user context</b><small>CrUX field data is separate and appears when available</small></span><b className="homeEvidenceArrow" aria-hidden="true">↗</b></li></ul><p className="homeEvidenceNote"><i aria-hidden="true" /> Lab results can vary by run, device, and network.</p></aside></article>}
+            {homeSignalTopic === "accessibility" && <article className="homeSignalContent" aria-live="polite"><div className="homeSignalOverview"><p className="homeEyebrow">ACCESSIBILITY</p><h3>Find common barriers and inspect the affected elements.</h3><p>Automated checks can surface issues such as missing labels, low contrast, and unclear page structure. They help guide review, but cannot confirm full WCAG conformance on their own.</p><div className="homeSignalCallout"><b>How to use it</b><span>Review each finding in context, test keyboard paths, and verify fixes with people and assistive technology.</span></div><button type="button" className="homeSignalAction" onClick={() => { openWorkspace("accessibility"); }}>Explore accessibility audit <span aria-hidden="true">→</span></button></div><aside className="homeSignalEvidence" aria-label="Accessibility audit evidence"><div className="homeEvidenceHeading">INSIDE THIS AUDIT <span><i aria-hidden="true" /> PRACTICAL FINDINGS</span></div><ul><li><i aria-hidden="true">✓</i><span><b>Page structure</b><small>Headings, accessible names, and semantic landmarks</small></span><b className="homeEvidenceArrow" aria-hidden="true">↗</b></li><li><i aria-hidden="true">✓</i><span><b>Keyboard and forms</b><small>Focus order, labels, and interaction access</small></span><b className="homeEvidenceArrow" aria-hidden="true">↗</b></li><li><i aria-hidden="true">✓</i><span><b>Contrast and barriers</b><small>Automated findings with affected elements and suggestions</small></span><b className="homeEvidenceArrow" aria-hidden="true">↗</b></li></ul><p className="homeEvidenceNote"><i aria-hidden="true" /> Automated checks guide review; manual testing is still needed.</p></aside></article>}
           </div>
           <p className="homeScoreNote"><b>About the scores:</b> results summarize the signals the audit could test. Not-tested checks are excluded; scores are not guarantees of rankings, AI citations, or accessibility compliance.</p>
         </section>
@@ -2124,31 +2150,19 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
             <details><summary>Can I check whether changes improved the site?<i aria-hidden="true">+</i></summary><p>Yes. Run another audit after making a change and compare the evidence and results. Some signals, especially performance, can vary between runs.</p></details>
           </div>
         </section>
-        <div className="landingBottom"><span className="bottomSpark" aria-hidden="true">✳</span><div><b>Better websites start with knowing what to improve.</b><p>Run an audit to get practical recommendations grounded in what it can check.</p></div><button type="button" onClick={() => { setTab("ai"); setAiSection("audit"); setShowHome(false); }}>Run your first audit <span aria-hidden="true">→</span></button></div>
+
+        <div className="landingBottom"><span className="bottomSpark" aria-hidden="true">✳</span><div><b>Better websites start with knowing what to improve.</b><p>Run an audit to get practical recommendations grounded in what it can check.</p></div><button type="button" onClick={() => { openWorkspace("ai"); }}>Run your first audit <span aria-hidden="true">→</span></button></div>
+        <div className="landingBottom compareBottomBanner">
+          <span className="bottomSpark" aria-hidden="true">↔</span>
+          <div><b>See how your site compares.</b><p>Benchmark two websites side by side across AI visibility, technical SEO, and performance.</p></div>
+          <Link className="homeNavCta" href="/compare">Compare sites <span aria-hidden="true">→</span></Link>
+        </div>
         <div className="homeDisclaimers" aria-label="Audit limitations">
           <p><span className="homeDisclaimerLabel">AUDIT SCOPE</span><span>Automated findings are signals to guide review, not guarantees of rankings, citations, legal compliance, or full accessibility.</span></p>
           <p><span className="homeDisclaimerLabel">AI VISIBILITY</span><span>Scores reflect observable site signals; they do not measure citations or rankings in ChatGPT, Gemini, Claude, Perplexity, or other AI systems.</span></p>
         </div>
       </section>}
       {!showHome && <>
-      <nav className="tabs" aria-label="Main audit areas">
-        <button
-          type="button"
-          className={tab === "ai" ? "active" : ""}
-          aria-pressed={tab === "ai"}
-          onClick={() => { setTab("ai"); setAiSection("audit"); }}
-        >
-          AI Visibility
-        </button>
-        <button
-          type="button"
-          className={tab === "accessibility" ? "active" : ""}
-          aria-pressed={tab === "accessibility"}
-          onClick={() => { setTab("accessibility"); setAccessibilitySection("page"); }}
-        >
-          Accessibility Audit
-        </button>
-      </nav>
       {tab === "ai" && <nav className="tabs secondaryTabs" aria-label="AI visibility views">
         <button type="button" className={aiSection === "audit" ? "active" : ""} aria-pressed={aiSection === "audit"} onClick={() => setAiSection("audit")}>AI Visibility Audit</button>
         <button type="button" className={aiSection === "history" ? "active" : ""} aria-pressed={aiSection === "history"} onClick={() => setAiSection("history")}>Audit History</button>
@@ -2294,6 +2308,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
                 <p>{ai?.note}</p>
               </section>
               <AIGeneratorPanel audit={audit} pages={pages} />
+              <IntelligenceWorkspace key={audit.id} audit={audit} pages={pages} issues={issues} history={history} call={call} />
               <PageSpeedPanel data={audit.summary?.pagespeed} crux={audit.summary?.crux} />
               <TechnicalSeoPanel data={audit.summary?.technicalSeo} crawledPages={pages} />
               {audit.status === "completed" && pages.length > 0 && <section className="card pageIssueSection"><details><summary>Page-by-page audit findings <span className="countBadge">{pages.length} pages</span></summary><p className="muted">Findings are matched to pages when the audit identified affected URLs. Site-wide findings may not be listed against an individual page.</p><div className="tableWrap"><table><thead><tr><th>Page</th><th>HTTP</th><th>Content</th><th>Issues</th><th>Next step</th></tr></thead><tbody>{pageIssueRows.map(({page,issues:pageFindings},index)=><tr key={page._id || page.url || index}><td><a href={page.url} target="_blank" rel="noreferrer">{page.title || page.url}</a><small>{page.url}</small></td><td>{page.statusCode ?? page.fetchStatus ?? "—"}</td><td>{page.wordCount == null ? "—" : `${page.wordCount} words`}</td><td>{pageFindings.length ? <>{pageFindings.length} issue{pageFindings.length===1?"":"s"}<small>{pageFindings.map((item)=>item.title).join(" · ")}</small></> : <span className="status good">No linked findings</span>}</td><td>{pageFindings[0]?.recommendation || (pageFindings.length ? "Review findings" : "No page-specific fix listed")}</td></tr>)}</tbody></table></div></details></section>}
@@ -2321,6 +2336,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
                       </div>
                       <div className="issueStatusRow"><span>Issue status</span><select aria-label={`Status for ${r.title}`} value={r.status || "open"} onChange={(e) => updateIssueStatus(r, e.target.value)}><option value="open">Open</option><option value="fixed">Fixed</option><option value="ignored">Ignored</option></select></div>
                       <p>{r.description}</p>
+                      <TaskExport issue={r}/><EvidencePreview issue={r}/>
                       <p>
                         <b>Recommended fix:</b> {r.recommendation}
                       </p>
@@ -2366,6 +2382,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
                     <article className="recommendation" key={issue._id || issue.title}>
                       <div className="rowBetween"><h4>{visibleAiIssues.length + index + 1}. {issue.title} <span className={`severity ${issue.severity}`}>{pretty(issue.severity)}</span></h4><select aria-label={`Status for ${issue.title}`} value={issue.status || "open"} onChange={(e) => updateIssueStatus(issue, e.target.value)}><option value="open">Open</option><option value="fixed">Fixed</option><option value="ignored">Ignored</option></select></div>
                       <p>{issue.description}</p>
+                      <TaskExport issue={issue}/><EvidencePreview issue={issue}/>
                       <p><b>Recommended fix:</b> {issue.recommendation}</p>
                     </article>
                   ))
