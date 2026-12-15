@@ -1,5 +1,7 @@
 "use client";
 
+import ActionIcon from "./ActionIcon";
+
 import { useState } from "react";
 import Link from "next/link";
 
@@ -26,7 +28,7 @@ export default function HomeComparisonSection() {
           {signals.map((item, i) => <button key={item.name} type="button" aria-pressed={selected === i} onClick={() => setSelected(i)}>{item.name}</button>)}
         </div>
         <p className="homeCompareDetail" aria-live="polite">{signal.detail}</p>
-        <Link className="homeNavCta" href="/compare">Compare sites <span aria-hidden="true">↗</span></Link>
+        <Link className="homeNavCta" href="/compare">Compare sites <ActionIcon name="external"/></Link>
       </div>
       <div className="homeCompareExample">
         <div className="homeCompareExampleHead"><b>{signal.name}</b><small>Illustrative preview</small></div>

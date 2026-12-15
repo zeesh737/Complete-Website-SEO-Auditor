@@ -2020,3 +2020,142 @@ html { scroll-behavior: auto; scrollbar-gutter: stable; }
   }
   .landingVisual .previewTrack::after { display: none; }
 }
+
+/* Compact navigation keeps the primary action visible on small screens. */
+.mobileNavMenu { display: none; }
+@media (max-width: 1100px) {
+  .homeNav {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 8px;
+    min-height: 58px;
+  }
+  .homeNav .desktopNavLinks,
+  .homeNav .desktopNavSecondary { display: none !important; }
+  .homeNav .homeNavBrand { grid-column: 1; grid-row: 1; min-width: 0; }
+  .homeNav .homeNavActions { grid-column: 2; grid-row: 1; justify-self: end; min-width: 0; }
+  .mobileNavMenu { display: block; grid-column: 3; grid-row: 1; }
+  .mobileNavToggle {
+    display: grid; place-items: center; width: 40px; height: 40px;
+    padding: 0; border: 1px solid #d6d8d1; border-radius: 10px;
+    background: #f5f6ef; color: #263323; box-shadow: none;
+  }
+  .mobileNavGlyph { position: relative; width: 19px; height: 14px; display: block; }
+  .mobileNavGlyph i {
+    position: absolute; left: 0; width: 19px; height: 2px;
+    background: currentColor; border-radius: 2px;
+    transition: transform .18s ease, opacity .18s ease;
+  }
+  .mobileNavGlyph i:nth-child(1) { top: 0; }
+  .mobileNavGlyph i:nth-child(2) { top: 6px; }
+  .mobileNavGlyph i:nth-child(3) { top: 12px; }
+  .mobileNavToggle[aria-expanded="true"] .mobileNavGlyph i:nth-child(1) { transform: translateY(6px) rotate(45deg); }
+  .mobileNavToggle[aria-expanded="true"] .mobileNavGlyph i:nth-child(2) { opacity: 0; }
+  .mobileNavToggle[aria-expanded="true"] .mobileNavGlyph i:nth-child(3) { transform: translateY(-6px) rotate(-45deg); }
+  .mobileNavPanel {
+    position: absolute; top: calc(100% + 8px); left: 0; right: 0;
+    display: grid; gap: 4px; padding: 8px;
+    max-height: min(70vh, 440px); overflow-y: auto;
+    border: 1px solid #dcdbe2; border-radius: 14px;
+    background: #fff; box-shadow: 0 14px 35px #24203226;
+  }
+  .mobileNavPanel[hidden] { display: none !important; }
+  .mobileNavPanel a, .mobileNavPanel button {
+    display: flex; align-items: center; justify-content: space-between;
+    min-height: 44px; padding: 10px 13px; border: 1px solid transparent;
+    border-radius: 9px; background: transparent; color: #363746;
+    font: inherit; font-size: 14px; font-weight: 700; text-align: left;
+    text-decoration: none; box-shadow: none; text-transform: uppercase;
+    letter-spacing: .04em;
+  }
+  .mobileNavPanel :is(a,button):is(:hover,[aria-current="page"]) {
+    background: #e5f5b6; color: #26351a; border-color: #b4ca7e;
+  }
+  .mobileNavPanel :is(a,button):focus-visible, .mobileNavToggle:focus-visible {
+    outline: 3px solid #526d21; outline-offset: 2px;
+  }
+}
+@media (max-width: 480px) {
+  .homeNav { gap: 5px; padding: 7px 8px; }
+  .homeNav .homeNavBrand b { font-size: 9px; letter-spacing: .035em; white-space: nowrap; }
+  .homeNav .homeNavActions :is(.homeNavCta,.workspaceOverview) {
+    padding: 7px 8px; font-size: 9px; min-height: 36px; white-space: nowrap;
+  }
+  .mobileNavToggle { width: 36px; height: 36px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mobileNavGlyph i { transition: none; }
+}
+@media (max-width: 1100px) {
+  :root body .homeNav .mobileNavToggle,
+  :root body .homeNav .mobileNavToggle:hover,
+  :root body .homeNav .mobileNavToggle:active {
+    background: #f5f6ef;
+    border-color: #d6d8d1;
+    color: #263323;
+    box-shadow: none;
+    transform: none;
+  }
+  :root body .homeNav .mobileNavToggle[aria-expanded="true"] {
+    background: #d5f76b;
+    border-color: #a7bd53;
+    color: #263323;
+  }
+  :root body .homeNav .mobileNavToggle:focus-visible {
+    outline: 3px solid #526d21;
+    outline-offset: 2px;
+  }
+}
+
+/* Keep both primary destinations visible alongside the mobile menu. */
+@media (max-width: 1100px) {
+  .homeNav .homeNavActions .homeNavCompare { display: inline-flex; }
+  .homeNav .homeNavActions { gap: 6px; }
+}
+@media (max-width: 480px) {
+  .homeNav .homeNavBrand .homeBrandMark.siteBrandMark {
+    flex-basis: 28px; width: 28px; height: 28px;
+  }
+  .homeNav .homeNavBrand { gap: 4px; }
+  .homeNav .homeNavActions { gap: 4px; }
+  .homeNav .homeNavActions :is(.homeNavCompare,.homeNavCta) {
+    min-height: 36px; padding: 6px; font-size: 9px; letter-spacing: .025em; gap: 3px;
+  }
+}
+@media (max-width: 380px) {
+  .homeNav .homeNavActions :is(.homeNavCompare,.homeNavCta) span { display: none; }
+}
+@media (max-width: 400px) {
+  .homeNav .homeNavBrand b { display: none; }
+}
+
+/* Shared optical sizing keeps action icons crisp at every viewport width. */
+.actionIcon {
+  display: inline-block; width: 17px; height: 17px;
+  flex: 0 0 17px; vertical-align: middle; pointer-events: none;
+}
+:where(.homeNavCta,.homeNavCompare,.landingActions button,.landingBottom button,
+  .landingCardAction,.homeSignalAction) .actionIcon { margin: 0 0 0 5px; }
+.homeNavActions :is(.homeNavCta,.homeNavCompare),
+.landingActions button, .landingBottom button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+}
+.homeNavActions .actionIcon { margin: 0; }
+@media (max-width: 650px) {
+  .homeNavActions .actionIcon { width: 14px; height: 14px; flex-basis: 14px; }
+}
+@media (max-width: 480px) {
+  .homeNavActions :is(.homeNavCta,.homeNavCompare) { gap: 3px; }
+  .homeNavActions .actionIcon { width: 12px; height: 12px; flex-basis: 12px; }
+}
+@media (max-width: 340px) {
+  .homeNav { gap: 3px; padding-inline: 5px; }
+  .homeNav .homeNavBrand .homeBrandMark.siteBrandMark {
+    flex-basis: 24px; width: 24px; height: 24px;
+  }
+  .homeNav .homeNavActions { gap: 3px; }
+  .homeNav .homeNavActions :is(.homeNavCta,.homeNavCompare) {
+    padding-inline: 4px; font-size: 8px; gap: 2px;
+  }
+  .homeNav .homeNavActions .actionIcon { width: 11px; height: 11px; flex-basis: 11px; }
+  .mobileNavToggle { width: 32px; height: 34px; }
+}
