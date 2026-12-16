@@ -22,7 +22,7 @@ const guidance = {
   },
   'Images missing alt attributes': {
     effort: 'Medium', steps: ['Review each image in context.', 'Describe informative images and use empty alt text for decorative images.'],
-    example: '<img src="/chart.png" alt="Revenue increased from January to March">', types: ['Image without descriptive alt'],
+    example: '<img src="/chart.png" alt="Revenue increased from January to March">', types: ['Image without alt attribute'],
     verification: 'Review image alternatives manually and re-run the accessibility checks.'
   },
   'Noindex directive detected': {

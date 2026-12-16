@@ -132,7 +132,7 @@ export async function runAudit(id, input, options = {}) {
 
     const sc = schemas(p);
     const bots = botChecks(rb, url);
-    const ce = contentEntity(p, host);
+    const ce = contentEntity(p, host, sc);
 
     await progress(id, "technical_seo", 71, "Checking links, social metadata, hreflang, security and duplicate content", {
       pagesFetched: p.length,
@@ -203,7 +203,7 @@ export async function runAudit(id, input, options = {}) {
     ]) {
       add(
         "structured_data",
-        sc.types[type].found,
+        type === "Organization" ? sc.publisherIdentity.found : sc.types[type].found,
         p.length > 0 && (["Organization", "WebSite"].includes(type) || sc.types[type].found)
       );
     }

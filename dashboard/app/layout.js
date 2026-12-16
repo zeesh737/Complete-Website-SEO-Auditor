@@ -1,16 +1,16 @@
 import './globals.css';
 import { siteOrigin } from './siteStructuredData';
+import { publicMetadata } from './publicMetadata';
 import { Suspense } from 'react';
 import NavigationProgress from './NavigationProgress';
 import { GeistSans } from 'geist/font/sans';
 import { GeistMono } from 'geist/font/mono';
 
 export const metadata = {
+  ...publicMetadata('/', 'Audit Studio | Website SEO, AI Visibility & Accessibility Audit', 'An evidence-led workspace for understanding website discovery, technical SEO, AI visibility and page accessibility.'),
   metadataBase: new URL(siteOrigin()),
   alternates: { canonical: '/' },
-  openGraph: { type: 'website', siteName: 'Audit Studio', url: '/', title: 'Website SEO, AI Visibility & Accessibility Audit', description: 'An evidence-led workspace for understanding website discovery, technical SEO, AI visibility and page accessibility.' },
-  twitter: { card: 'summary', title: 'Audit Studio | Website SEO & Accessibility', description: 'Explore website discovery, AI visibility, accessibility and benchmarking.' },
-  title: 'Website SEO, AI Visibility & Accessibility Audit',
+  title: 'Audit Studio | Website SEO, AI Visibility & Accessibility Audit',
   description: 'An evidence-led workspace for understanding website discovery, technical SEO, AI visibility and page accessibility.',
 };
 
@@ -30,7 +30,7 @@ export default function RootLayout({ children }) {
           <a href="https://zeesh-portfolio.vercel.app/" target="_blank" rel="noopener noreferrer"><span className="siteFooterIcon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><rect x="3.5" y="7.5" width="17" height="13" rx="2"/><path d="M8 7.5V5.75A1.75 1.75 0 0 1 9.75 4h4.5A1.75 1.75 0 0 1 16 5.75V7.5M3.5 12h17M10 12v1.5h4V12"/></svg></span><span className="siteFooterLinkText"><small>Portfolio</small><strong className="siteFooterPortfolioValue">zeesh-portfolio.vercel.app</strong></span><span className="siteFooterArrow" aria-hidden="true">→</span></a>
         </div>
       </div>
-      <div className="siteFooterBottom"><span>Website SEO, AI Visibility & Accessibility Auditor</span><span>Discovery · SEO · Accessibility</span></div>
+      <div className="siteFooterBottom"><span>Audit Studio | Website SEO, AI Visibility & Accessibility Auditor</span><span>Discovery · SEO · Accessibility</span></div>
     </footer>
   </body></html>;
 }

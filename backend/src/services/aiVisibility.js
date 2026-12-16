@@ -168,11 +168,11 @@ export function evaluateAIVisibility({
       ),
     );
 
-  const org = schemaSummary?.types?.Organization?.found;
+  const org = schemaSummary?.publisherIdentity?.found ?? schemaSummary?.types?.Organization?.found;
   const website = schemaSummary?.types?.WebSite?.found;
   const product = schemaSummary?.types?.Product?.found;
   addCheck(
-    "Organization entity structured data",
+    "Publisher identity structured data",
     org,
     success.length > 0,
     2,
@@ -196,12 +196,12 @@ export function evaluateAIVisibility({
     recommendations.push(
       issue(
         "high",
-        "Add Organization structured data",
-        "No Organization JSON-LD was detected in the crawled pages. Clear organization identity signals help search and AI systems disambiguate the company and connect its official properties.",
+        "Add publisher identity structured data",
+        "No linked publisher or creator identity was detected. An accurate Person or Organization can identify the publisher.",
         schemaSummary?.types?.Organization || {},
-        "Add accurate Organization JSON-LD to the homepage or a consistent site-wide location.",
+        "Link the WebSite to its actual Person or Organization publisher.",
         [
-          "Use the correct Organization subtype where applicable.",
+          "Use Person for an individual publisher or the appropriate Organization subtype for a business.",
           "Provide name, url, logo, description and sameAs links to official profiles.",
           "Add contactPoint and address only when accurate and publicly intended.",
           "Keep values consistent with visible page content and other authoritative profiles.",
@@ -321,7 +321,7 @@ export function evaluateAIVisibility({
       issue(
         "low",
         "Improve consistent organization naming",
-        "The detected domain-derived brand token was not found in crawled page titles or descriptions. This heuristic is not a brand-identity verdict, but consistent naming helps entity resolution.",
+        "The declared site name or fallback domain token was not found in crawled titles or descriptions. This is a heuristic, not a brand-identity verdict.",
         { brandToken, pagesAnalyzed: success.length },
         "Use the official organization name consistently in visible page copy, metadata and structured data.",
         [

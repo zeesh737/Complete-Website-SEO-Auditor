@@ -1,6 +1,7 @@
 import { getFollowingRedirects } from "./http.js";
 const TYPES = [
   "Organization",
+  "Person",
   "WebSite",
   "SoftwareApplication",
   "Product",
@@ -9,7 +10,7 @@ const TYPES = [
 ];
 const SCHEMA_PROPERTY_RULES = {
   Organization: { required: ["name", "url"], recommended: ["description", "logo", "sameAs"] },
-  WebSite: { required: ["name", "url"], recommended: ["description", "publisher", "potentialAction"] },
+  WebSite: { required: ["name", "url"], recommended: ["description", "publisher"] },
   Product: { required: ["name"], recommended: ["description", "image", "offers.price", "offers.priceCurrency", "offers.availability"] },
   Article: { required: ["headline", "author", "datePublished"], recommended: ["image", "dateModified", "publisher"] },
   BreadcrumbList: { required: ["itemListElement"], recommended: ["itemListElement.position", "itemListElement.name", "itemListElement.item"] },
@@ -40,6 +41,7 @@ export function schemas(pages) {
   const map = Object.fromEntries(TYPES.map((t) => [t, []]));
   const instances = Object.fromEntries(Object.keys(SCHEMA_PROPERTY_RULES).map((t) => [t, []]));
   const bad = [];
+  const nodes = [];
   for (const p of pages)
     for (const s of p.structuredData || []) {
       if (s.parseError) {
@@ -47,6 +49,7 @@ export function schemas(pages) {
         continue;
       }
       for (const node of schemaNodes(s)) {
+        nodes.push({ ...node, url: p.url });
         if (map[node.type]) map[node.type].push(p.url);
         if (instances[node.type]) instances[node.type].push({ url: p.url, value: node.value });
       }
@@ -75,7 +78,19 @@ export function schemas(pages) {
       pages: pageResults,
     };
   });
+  const identities = new Map(nodes.filter(node => node.value["@id"]).map(node => [node.value["@id"], node.type]));
+  const publisherPages = nodes.filter(node => ["WebSite", "SoftwareApplication"].includes(node.type)).filter(node => {
+    return ["publisher", "creator", "author"].some(key => {
+      const refs = Array.isArray(node.value[key]) ? node.value[key] : [node.value[key]];
+      return refs.some(ref => {
+        const type = ref?.["@type"] || identities.get(ref?.["@id"] || ref);
+        return ["Person", "Organization", "Corporation", "LocalBusiness"].includes(type);
+      });
+    });
+  }).map(node => node.url);
   return {
+    publisherIdentity: { found: publisherPages.length > 0 || Boolean(map.Organization.length), urls: [...new Set([...publisherPages, ...map.Organization])] },
+    websiteNames: [...new Set(instances.WebSite.map(node => node.value.name).filter(name => typeof name === "string" && name.trim()))],
     types: Object.fromEntries(
       Object.entries(map).map(([k, v]) => [
         k,
@@ -151,9 +166,9 @@ export async function aiResources(base) {
   }));
 }
 
-export function contentEntity(pages, host) {
+export function contentEntity(pages, host, schemaSummary = null) {
   const normalizedHost = String(host || "").toLowerCase().replace(/^www\./, "");
-  const brand = normalizedHost.split(".")[0].replace(/-/g, " ").toLowerCase(),
+  const brand = (schemaSummary?.websiteNames?.[0] || normalizedHost.split(".")[0].replace(/-/g, " ")).toLowerCase().trim(),
     groups = (k) => {
       const m = {};
       for (const p of pages) if (p[k]) (m[p[k]] ??= []).push(p.url);
@@ -239,9 +254,9 @@ export function issuesFor(pages) {
       "content",
       "medium",
       "Images missing alt attributes",
-      "At least one image lacks non-empty alt text.",
+      "At least one image has no alt attribute. Decorative images can use an empty alt attribute.",
       u,
-      "Add descriptive alt text to informative images.",
+      'Describe informative images and use alt="" for decorative images.',
     );
   u = find((p) => (p.robotsMeta || "").toLowerCase().includes("noindex"));
   if (u.length)

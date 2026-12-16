@@ -10,6 +10,7 @@ const sections = [
   ["signals", "What we check"],
   ["compare-sites", "Benchmarking"],
   ["how-it-works", "How it works"],
+  ["guides", "Guides"],
   ["faq", "FAQ"],
 ];
 
@@ -33,9 +34,7 @@ export default function SiteNavigation({ active, onOverview, onRunAudit }) {
     </div>
     <div className="homeNavActions">
       <Link className="homeNavCompare" href="/compare" aria-current={active === "compare" ? "page" : undefined}>Compare sites <ActionIcon name="compare"/></Link>
-      {onRunAudit
-        ? <button type="button" className="homeNavCta" onClick={onRunAudit}>Run an audit <ActionIcon name="external"/></button>
-        : <Link className="homeNavCta" href="/?view=audit">Run an audit <ActionIcon name="external"/></Link>}
+      <Link className="homeNavCta" href="/ai-visibility-audit">Run an audit <ActionIcon name="external"/></Link>
     </div>
     <MobileNavMenu>
       {sections.map(([id, label]) => active === "home"

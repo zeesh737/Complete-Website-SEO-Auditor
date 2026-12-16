@@ -103,6 +103,11 @@ function contentSimilarity(pages) {
   for (let i = 0; i < profiles.length; i += 1) {
     for (let j = i + 1; j < profiles.length; j += 1) {
       const a = profiles[i], b = profiles[j];
+      if (a.page.url === b.page.url) continue;
+      // A canonicalized copy with identical content is already consolidated.
+      const canonicalA = a.page.canonical && normalizeUrl(a.page.canonical, a.page.url);
+      const canonicalB = b.page.canonical && normalizeUrl(b.page.canonical, b.page.url);
+      if (canonicalA && canonicalA === canonicalB && a.page.contentHash && a.page.contentHash === b.page.contentHash) continue;
       const intersection = [...a.shingles].filter((shingle) => b.shingles.has(shingle)).length;
       const union = a.shingles.size + b.shingles.size - intersection;
       const similarity = union ? intersection / union : 0;
