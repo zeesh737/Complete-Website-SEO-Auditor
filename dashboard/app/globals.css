@@ -2632,3 +2632,54 @@ html { scroll-behavior: auto; scrollbar-gutter: stable; }
   outline-offset: 3px;
 }
 .sectionTaskExport:disabled { opacity: .65; cursor: not-allowed; }
+
+/* Keep the footer brand aligned with its heading and reduce excess space. */
+.siteFooterInner {
+  min-height: 0;
+  padding: 22px 0 18px;
+  gap: 24px;
+}
+.siteFooterBrand {
+  align-items: flex-start;
+  gap: 12px;
+}
+.siteFooterBrand > .siteFooterMonogram {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.siteFooterBottom { min-height: 36px; }
+main:has(.landingPage) { padding-bottom: 24px; }
+@media (max-width: 980px) {
+  .siteFooterInner { padding: 20px 0 16px; gap: 16px; }
+}
+@media (max-width: 560px) {
+  .siteFooterInner { padding: 18px 0 14px; gap: 14px; }
+  .siteFooterBottom { min-height: 0; }
+}
+
+/* Align the footer mark with the name beneath the eyebrow. */
+.siteFooterBrand > .siteFooterMonogram {
+  margin-top: 17px;
+}
+
+/* Keep status and severity pills compact. */
+.status, .severity,
+.aiAuditReport .status, .aiAuditReport .severity {
+  padding: 0 4px;
+  font-size: 0.625rem !important;
+  line-height: 1.2;
+  letter-spacing: .015em;
+}
+
+/* Align footer content with the main page and navigation. */
+.siteFooter {
+  --footer-gutter: clamp(18px, 4vw, 64px);
+  padding-inline: var(--footer-gutter) !important;
+}
+.siteFooterInner, .siteFooterBottom {
+  width: 100%;
+  max-width: calc(1560px - 2 * var(--footer-gutter));
+}
+@media (max-width: 650px) {
+  .siteFooter { --footer-gutter: 12px; }
+}
