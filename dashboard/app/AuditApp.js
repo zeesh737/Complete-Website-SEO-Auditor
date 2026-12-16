@@ -6,7 +6,7 @@ import { copyrightHolder, developerEmail, portfolioUrl, copyrightNotice } from "
 import EvidenceData from "./EvidenceData";
 import { homepageFaq, publicStructuredData, serializeStructuredData } from "./siteStructuredData";
 import SiteNavigation from "./SiteNavigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -1498,13 +1498,51 @@ export default function AuditApp({ initialView = null }) {
   const [sharedReportError, setSharedReportError] = useState("");
   const pollTimerRef = useRef(null);
   const pollFailuresRef = useRef(0);
-  async function historyLoad() {
-    try {
-      setHistory(await call("/api/audits"));
-    } catch (e) {
-      setError(e.message);
+  const historyRequest = useRef({ pending: null, failures: 0, nextAt: 0 });
+  const historySchedule = useRef(null);
+  const [historyError, setHistoryError] = useState("");
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const historyLoad = useCallback(async ({ force = false } = {}) => {
+    const request = historyRequest.current;
+    if (request.pending) return request.pending;
+    if (force) { request.failures = 0; request.nextAt = 0; }
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setHistoryError("You are offline. Audit history will refresh when your connection returns.");
+      return;
     }
-  }
+    if (Date.now() < request.nextAt) return;
+    setHistoryLoading(true);
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 15000);
+    request.pending = (async () => {
+      try {
+        const data = await call("/api/audits", { signal: controller.signal });
+        setHistory(Array.isArray(data) ? data : []);
+        request.failures = 0;
+        request.nextAt = 0;
+        setHistoryError("");
+      } catch (error) {
+        if (!navigator.onLine) {
+          request.nextAt = 0;
+          setHistoryError("You are offline. Audit history will refresh when your connection returns.");
+          return;
+        }
+        request.failures += 1;
+        const retryable = !error.status || error.status === 408 || error.status === 429 || error.status >= 500;
+        const retry = retryable && request.failures < 4;
+        const delay = Math.min(60000, 5000 * 2 ** (request.failures - 1));
+        request.nextAt = retry ? Date.now() + delay : Infinity;
+        setHistoryError(retry
+          ? "Audit history could not be refreshed. We will retry automatically."
+          : "Audit history could not be refreshed. Check your connection and try again.");
+      } finally {
+        window.clearTimeout(timeout);
+        request.pending = null;
+        setHistoryLoading(false);
+      }
+    })();
+    return request.pending;
+  }, []);
   async function open(id) {
     try {
       const a = await call("/api/audits/" + id);
@@ -1819,7 +1857,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
   }
   useEffect(() => {
     if (initialView || window.location.hash.startsWith("#client-report=")) historyLoad();
-  }, [initialView]);
+  }, [initialView, historyLoad]);
 
   useEffect(() => {
     try { setVisitorName(window.localStorage.getItem(visitorNameStorageKey) || ""); } catch { /* local storage may be disabled */ }
@@ -1847,9 +1885,46 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
   }, [history, trendSite]);
   useEffect(() => {
     if (tab !== "ai" || aiSection !== "history") return;
-    const timer = window.setInterval(() => historyLoad(), 2500);
-    return () => window.clearInterval(timer);
-  }, [tab, aiSection]);
+    let timer;
+    let active = true;
+    const schedule = () => {
+      window.clearTimeout(timer);
+      const request = historyRequest.current;
+      if (!active || document.hidden || !navigator.onLine || request.nextAt === Infinity) return;
+      timer = window.setTimeout(refresh, Math.max(15000, request.nextAt - Date.now()));
+    };
+    const refresh = async () => {
+      if (!active || document.hidden || !navigator.onLine) return;
+      await historyLoad();
+      if (active) schedule();
+    };
+    const reconnect = () => {
+      historyRequest.current.failures = 0;
+      historyRequest.current.nextAt = 0;
+      if (!document.hidden && navigator.onLine) refresh();
+    };
+    const visibility = () => {
+      window.clearTimeout(timer);
+      if (!document.hidden && navigator.onLine) refresh();
+    };
+    const offline = () => {
+      window.clearTimeout(timer);
+      setHistoryError("You are offline. Audit history will refresh when your connection returns.");
+    };
+    historySchedule.current = schedule;
+    refresh();
+    window.addEventListener("online", reconnect);
+    window.addEventListener("offline", offline);
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      active = false;
+      historySchedule.current = null;
+      window.clearTimeout(timer);
+      window.removeEventListener("online", reconnect);
+      window.removeEventListener("offline", offline);
+      document.removeEventListener("visibilitychange", visibility);
+    };
+  }, [tab, aiSection, historyLoad]);
   const counts = Object.fromEntries(
     ["critical", "high", "medium", "low"].map((s) => [
       s,
@@ -1984,8 +2059,8 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
           <Link className="homeNavCta landingBottomAction" href="/compare">Compare sites <ActionIcon name="right"/></Link>
         </div>
         <div className="homeDisclaimers" role="group" aria-label="Audit limitations">
-          <p><span className="homeDisclaimerLabel">AUDIT SCOPE</span><span>Automated findings are signals to guide review, not guarantees of rankings, citations, legal compliance, or full accessibility.</span></p>
-          <p><span className="homeDisclaimerLabel">AI VISIBILITY</span><span>Scores reflect observable site signals; they do not measure citations or rankings in ChatGPT, Gemini, Claude, Perplexity, or other AI systems.</span></p>
+          <p><span className="homeDisclaimerLabel">Audit scope</span><span>Automated findings are signals to guide review, not guarantees of rankings, citations, legal compliance, or full accessibility.</span></p>
+          <p><span className="homeDisclaimerLabel">AI visibility</span><span>Scores reflect observable site signals; they do not measure citations or rankings in ChatGPT, Gemini, Claude, Perplexity, or other AI systems.</span></p>
         </div>
       </section>}
       {!showHome && <>
@@ -2293,6 +2368,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
       {tab === "ai" && aiSection === "history" && (
         <section className="card">
           <div className="sectionHeading historyHeading"><div><p className="eyebrow">MONITORING</p><h2>Audit history & trends</h2><p className="muted">Your audits saved in this browser only. Follow score movement and compare completed runs.</p></div><span className="countBadge">{history.length} saved audits</span></div>
+          {historyError && <div className="historyConnectionNotice" role="status"><span>{historyError}</span><button type="button" className="secondaryButton" disabled={historyLoading} onClick={async () => { await historyLoad({ force: true }); historySchedule.current?.(); }}>{historyLoading ? "Refreshing…" : "Retry history"}</button></div>}
           <section className="trendPanel"><div className="rowBetween"><div><h3>Score trend</h3><p className="muted">Last 12 completed audits for one website.</p></div><select aria-label="Choose website for score trend" value={trendSite} onChange={(e) => setTrendSite(e.target.value)}>{historySites.map(([host, siteUrl]) => <option key={host} value={host}>{host || siteUrl}</option>)}</select></div><ScoreTrend audits={trendAudits}/></section>
           <div className="compareControls">
             <label>Earlier audit<select value={compareIds.older} onChange={(e) => {setCompareIds({older:e.target.value,newer:""});setComparison(null);}}><option value="">Choose an audit</option>{completedHistory.map((a) => <option key={a.id} value={a.id}>{a.websiteUrl} · {new Date(a.startedAt).toLocaleString()}</option>)}</select></label>
