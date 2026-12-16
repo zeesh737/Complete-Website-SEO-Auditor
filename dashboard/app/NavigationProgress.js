@@ -31,7 +31,12 @@ export default function NavigationProgress() {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const anchor = event.target.closest?.("a[href]");
       if (!anchor || anchor.hasAttribute("download") || (anchor.target && anchor.target !== "_self")) return;
-      const url = new URL(anchor.href, window.location.href);
+      let url;
+      try {
+        url = new URL(anchor.href, window.location.href);
+      } catch {
+        return; // An invalid link must not interrupt navigation.
+      }
       if (url.origin !== window.location.origin || !["http:", "https:"].includes(url.protocol) ||
           (url.pathname === window.location.pathname && url.search === window.location.search)) return;
       clearTimeout(showTimer.current);
