@@ -2598,11 +2598,11 @@ html { scroll-behavior: auto; scrollbar-gutter: stable; }
   flex: 0 0 auto;
   width: max-content;
   max-width: 100%;
-  padding: 3px 7px;
+  padding: 1px 5px;
   font-family: inherit;
-  font-size: 0.8125rem !important;
+  font-size: 0.6875rem !important;
   font-weight: 700;
-  line-height: 1.35;
+  line-height: 1.25;
   letter-spacing: .025em;
   white-space: nowrap;
   border-radius: 999px;
