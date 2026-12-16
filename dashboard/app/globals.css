@@ -2472,13 +2472,6 @@ html { scroll-behavior: auto; scrollbar-gutter: stable; }
 .aiAuditReport :is(th, .countBadge, .reportLensIndex, .reportLensTabState, code) {
   color: #263445 !important;
 }
-.aiAuditReport .generatorTool button:not(:disabled) {
-  background: #43249b !important;
-  color: #fff !important;
-}
-.aiAuditReport .generatorTool button:not(:disabled):hover {
-  background: #351a83 !important;
-}
 .aiAuditReport .buddyScore,
 .aiAuditReport .buddySummaryStats span {
   color: #244332 !important;
@@ -2873,3 +2866,36 @@ main:has(.landingPage) { padding-bottom: 24px; }
   --large-score-text: #5f6368;
 }
 .lighthouseReport .psiLargeGauge span { color: var(--large-score-text); }
+
+/* Report and history CTAs use the same yellow as the workspace actions. */
+.aiAuditReport .generatorTool button:not(:disabled),
+.historyEmpty button:not(:disabled) {
+  background: var(--action-bg, var(--signal)) !important;
+  color: var(--action-ink, #202218) !important;
+  border: 1px solid var(--action-border, #b5d543) !important;
+  border-radius: 10px;
+  font-family: inherit;
+  font-weight: 700;
+  box-shadow: none;
+}
+.aiAuditReport .generatorTool button:not(:disabled):hover,
+.historyEmpty button:not(:disabled):hover {
+  background: #e5ff8c !important;
+  color: #202218 !important;
+  border-color: #9bbd30 !important;
+  box-shadow: 0 3px 9px #52672e20;
+}
+/* Evidence uses quiet separators and clear labels within the existing layout. */
+.evidenceData > div + div { border-top: 1px solid #e3e7db; }
+.evidenceData dt { color: #3c4932; }
+.evidenceData dd { color: #263445; }
+.evidenceDataList > li::marker { color: #697d3a; }
+.evidenceDataList > li + li {
+  border-top: 1px solid #e3e7db;
+  margin-top: .5rem;
+  padding-top: .5rem;
+}
+.recommendation details:has(> .evidenceData) > summary {
+  color: #34451e;
+  font-weight: 700;
+}
