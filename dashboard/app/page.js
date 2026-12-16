@@ -1,6 +1,7 @@
 "use client";
 
 import ActionIcon from "./ActionIcon";
+import { homepageFaq, publicStructuredData, serializeStructuredData } from "./siteStructuredData";
 import SiteNavigation from "./SiteNavigation";
 import { useEffect, useRef, useState } from "react";
 import IntelligenceWorkspace, { TaskExport, EvidencePreview } from "./IntelligenceWorkspace";
@@ -2072,6 +2073,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
     <main id="main-content" tabIndex={-1}>
     {!showHome && <AuditWorkspaceHeader tab={tab} onOverview={goToOverview} onSelect={openWorkspace}/>}
       {showHome && <section className="landingPage">
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeStructuredData(publicStructuredData()) }}/>
         <SiteNavigation active="home" onOverview={goToOverview} onRunAudit={() => openWorkspace("ai")}/>
         <div className="landingHero" id="top">
           <HeroParticles />
@@ -2146,10 +2148,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
         <section className="homeFaq" id="faq" aria-labelledby="home-faq-title">
           <div className="homeSectionIntro"><p className="homeEyebrow">GOOD TO KNOW</p><h2 id="home-faq-title">Useful answers before you run a scan.</h2><p>Know what an automated audit can tell you—and where a closer review still matters.</p></div>
           <div className="homeFaqList">
-            <details><summary>Does an AI visibility score guarantee AI citations?<i aria-hidden="true">+</i></summary><p>No. It summarizes observable technical and content signals. It does not measure actual citations, ranking, or model training inclusion.</p></details>
-            <details><summary>Are PageSpeed scores the same as real-user results?<i aria-hidden="true">+</i></summary><p>No. PageSpeed lab runs test a simulated visit. Chrome UX Report field data reflects eligible real visits and is shown separately when available.</p></details>
-            <details><summary>Does an automated accessibility scan prove WCAG compliance?<i aria-hidden="true">+</i></summary><p>No. Automated scans catch common barriers, but a complete accessibility review also needs manual keyboard, screen reader, and user testing.</p></details>
-            <details><summary>Can I check whether changes improved the site?<i aria-hidden="true">+</i></summary><p>Yes. Run another audit after making a change and compare the evidence and results. Some signals, especially performance, can vary between runs.</p></details>
+            {homepageFaq.map(([question, answer]) => <details key={question}><summary>{question}<i aria-hidden="true">+</i></summary><p>{answer}</p></details>)}
           </div>
         </section>
 

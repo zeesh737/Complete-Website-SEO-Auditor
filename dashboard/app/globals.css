@@ -2213,3 +2213,32 @@ html { scroll-behavior: auto; scrollbar-gutter: stable; }
   border-color: #a9ba84 !important;
   color: var(--home-accent) !important;
 }
+
+
+/* Match all capability actions to the performance link's hover treatment. */
+.landingPage .homeCapabilities .landingCard .landingCardAction,
+.landingPage .homeCapabilities .landingCard button.landingCardAction {
+  transition: background .18s ease, border-color .18s ease, color .18s ease,
+    box-shadow .18s ease, transform .18s ease;
+}
+.landingPage .homeCapabilities .landingCard .landingCardAction:hover,
+.landingPage .homeCapabilities .landingCard button.landingCardAction:hover:not(:disabled) {
+  background: var(--home-accent-soft) !important;
+  border-color: #a9ba84 !important;
+  color: var(--home-accent) !important;
+  box-shadow: rgba(55, 65, 30, .14) 0 6px 16px !important;
+  transform: translateY(-2px);
+  text-decoration: none !important;
+}
+.landingPage .homeCapabilities .landingCard .landingCardAction:focus-visible {
+  outline: 3px solid var(--action-focus);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .landingPage .homeCapabilities .landingCard .landingCardAction,
+  .landingPage .homeCapabilities .landingCard .landingCardAction:hover,
+  .landingPage .homeCapabilities .landingCard button.landingCardAction:hover:not(:disabled) {
+    transition: none;
+    transform: none;
+  }
+}
