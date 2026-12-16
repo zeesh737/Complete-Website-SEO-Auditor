@@ -324,7 +324,7 @@ function mergeHeadlessResult(result, headless) {
     limitations: `${result.limitations} Rendered-browser check: ${headless.limitations}` };
 }
 
-export async function auditPageAccessibility(url, strategy = 'mobile', { includeHeadless = false, userNeeds = null } = {}) {
+export async function auditPageAccessibility(url, strategy = 'mobile', { includeHeadless = true, userNeeds = null } = {}) {
   let pageHtml = '';
   let pageUrl = url;
   let pageError = null;

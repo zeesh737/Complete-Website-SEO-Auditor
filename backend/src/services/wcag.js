@@ -4,6 +4,8 @@ export const wcagCriteria = {
   '1.3.5': { name: 'Identify Input Purpose', principle: 'Perceivable', level: 'AA', versions: ['2.1', '2.2'] },
   '1.4.3': { name: 'Contrast (Minimum)', principle: 'Perceivable', level: 'AA', versions: ['2.1', '2.2'] },
   '1.4.4': { name: 'Resize Text', principle: 'Perceivable', level: 'AA', versions: ['2.1', '2.2'] },
+  '1.4.6': { name: 'Contrast (Enhanced)', principle: 'Perceivable', level: 'AAA', versions: ['2.1', '2.2'] },
+  '1.4.12': { name: 'Text Spacing', principle: 'Perceivable', level: 'AA', versions: ['2.1', '2.2'] },
   '1.4.10': { name: 'Reflow', principle: 'Perceivable', level: 'AA', versions: ['2.1', '2.2'] },
   '1.4.11': { name: 'Non-text Contrast', principle: 'Perceivable', level: 'AA', versions: ['2.1', '2.2'] },
   '2.1.1': { name: 'Keyboard', principle: 'Operable', level: 'A', versions: ['2.1', '2.2'] },

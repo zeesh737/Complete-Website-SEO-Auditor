@@ -109,14 +109,14 @@ function axeFinding(violation) {
         'Functional: describe the action or destination, such as “Search” for a search button icon.',
       ],
     } } : {}),
-    ...(violation.id === 'color-contrast' ? { contrastAlternatives: [
+    ...(violation.id.startsWith('color-contrast') ? { contrastAlternatives: [
       { foreground: '#173B72', background: '#FFFFFF', ratio: 10.2, minimumRatio: 4.5, snippet: 'color: #173B72; background-color: #FFFFFF;' },
       { foreground: '#344054', background: '#FFFFFF', ratio: 10.4, minimumRatio: 4.5, snippet: 'color: #344054; background-color: #FFFFFF;' },
       { foreground: '#FFFFFF', background: '#173B72', ratio: 10.2, minimumRatio: 4.5, snippet: 'color: #FFFFFF; background-color: #173B72;' },
     ] } : {}),
     codeSuggestion: {
-      language: violation.id === 'color-contrast' ? 'css' : 'html',
-      code: violation.id === 'color-contrast'
+      language: violation.id.startsWith('color-contrast') ? 'css' : 'html',
+      code: violation.id.startsWith('color-contrast')
         ? '/* Example only: confirm against the element’s actual background and states. */\n.text { color: #173B72; background-color: #FFFFFF; }'
         : '<!-- Update the affected element using the rule guidance. -->',
       note: violation.help || 'Fix the affected element and re-run the rendered audit.',
@@ -194,6 +194,33 @@ async function inspectKeyboard(page) {
   return { sequence: sequence.slice(0, 40), focusCandidates: [...focusCandidates.values()], dialogOpen: dialogs > 0, focusableCount: baseline.length, trapDetected };
 }
 
+
+// Text-spacing overrides can expose clipping. This is a bounded review of
+// visible elements with clipped overflow, and cannot establish conformance.
+async function inspectTextSpacing(page) {
+  return page.evaluate(() => {
+    const candidates = [...document.querySelectorAll('body *')].slice(0, 4000);
+    const measure = () => candidates.map((element) => {
+      const style = getComputedStyle(element);
+      if (!['hidden', 'clip'].some((value) => style.overflowX === value || style.overflowY === value)) return 0;
+      if (!element.getClientRects().length || !element.textContent?.trim()) return 0;
+      return Math.max(0, element.scrollWidth - element.clientWidth, element.scrollHeight - element.clientHeight);
+    });
+    const before = measure();
+    const style = document.createElement('style');
+    style.textContent = '* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important; } p { margin-bottom: 2em !important; }';
+    document.head.appendChild(style);
+    if (!style.sheet) { style.remove(); return null; }
+    try {
+      const after = measure();
+      return candidates.flatMap((element, index) => after[index] > 2 && after[index] > before[index] + 2 ? [{
+        selector: element.id ? '#' + CSS.escape(element.id) : element.tagName.toLowerCase(),
+        overflowPx: Math.round(after[index])
+      }] : []).slice(0, 12);
+    } finally { style.remove(); }
+  }).catch(() => null);
+}
+
 export async function runHeadlessAccessibility(url, strategy = 'mobile') {
   if (!cfg.accessibilityBrowserWsEndpoint) {
     return { unavailable: true, notice: 'The rendered browser check is optional and not configured. Set ACCESSIBILITY_BROWSER_WS_ENDPOINT on the backend to enable Playwright + axe-core.' };
@@ -257,6 +284,52 @@ export async function runHeadlessAccessibility(url, strategy = 'mobile') {
     ];
     const checkMap = new Map(checks.map((check) => [check.id, check]));
     const findings = axeResults.violations.map(axeFinding);
+    // Enhanced contrast is AAA. Keep it separate from the AA findings and
+    // scores, and omit nodes already reported by the minimum contrast rule.
+    const enhanced = await new AxeBuilder({ page }).withRules(['color-contrast-enhanced']).analyze().catch(() => null);
+    if (enhanced) {
+      const minimumSelectors = new Set(axeResults.violations.filter((item) => item.id === 'color-contrast')
+        .flatMap((item) => item.nodes.map((node) => JSON.stringify(node.target))));
+      for (const violation of enhanced.violations) {
+        const nodes = violation.nodes.filter((node) => !minimumSelectors.has(JSON.stringify(node.target)));
+        if (!nodes.length) continue;
+        const advisory = axeFinding({ ...violation, nodes });
+        findings.push({ ...advisory, severity: 'low', status: 'manual_review',
+          title: 'Enhanced text contrast review (WCAG AAA)',
+          wcag: '1.4.6 Contrast (Enhanced)', wcagCriterion: wcagCriterionByCode('1.4.6'),
+          description: 'These text pairs fall below the enhanced AAA contrast target. Review them separately from the AA minimum.' });
+      }
+      checkMap.set('enhanced-contrast-review', { id: 'enhanced-contrast-review', title: 'Enhanced text contrast (AAA advisory)',
+        status: enhanced.violations.length ? 'manual_review' : 'passed', wcagCriterion: wcagCriterionByCode('1.4.6'), score: null });
+    }
+    const spacing = await inspectTextSpacing(page);
+    checkMap.set('text-spacing-review', { id: 'text-spacing-review', title: 'Text spacing override review',
+      status: spacing === null ? 'not_tested' : 'manual_review', wcagCriterion: wcagCriterionByCode('1.4.12'), score: null });
+    if (spacing?.length) findings.push({ id: 'text-spacing-review', title: 'Review clipping with increased text spacing',
+      severity: 'medium', status: 'manual_review', wcag: '1.4.12 Text Spacing', wcagCriterion: wcagCriterionByCode('1.4.12'),
+      description: 'Some clipped elements overflowed more after text-spacing overrides. Verify whether content or functionality is lost.',
+      nodeCount: spacing.length, nodes: spacing.map((item) => ({ selector: item.selector, html: null, explanation: 'Clipped overflow after spacing override: ' + item.overflowPx + 'px.' })),
+      codeSuggestion: { language: 'css', code: '.text-container { height: auto; overflow: visible; }', note: 'Allow text to wrap and containers to grow when users adjust spacing.' } });
+    const uppercase = await page.locator('p, li, button, a, h1, h2, h3, h4').evaluateAll((elements) =>
+      elements.filter((element) => {
+        if (element.children.length || !element.getClientRects().length) return false;
+        const text = (element.textContent || '').trim();
+        const letters = text.replace(/[^A-Za-z]/g, '');
+        return letters.length >= 16 && text.split(/\s+/).length >= 4 &&
+          (getComputedStyle(element).textTransform === 'uppercase' || letters === letters.toUpperCase());
+      }).slice(0, 12).map((element) => ({
+        selector: element.id ? '#' + CSS.escape(element.id) : element.tagName.toLowerCase(),
+        text: element.textContent.trim().slice(0, 100)
+      }))
+    ).catch(() => []);
+    if (uppercase.length) {
+      checkMap.set('uppercase-reading-review', { id: 'uppercase-reading-review', title: 'Review long uppercase text', status: 'manual_review', score: null, wcagCriterion: null });
+      findings.push({ id: 'uppercase-reading-review', title: 'Review long uppercase text for readability', severity: 'low',
+        status: 'manual_review', wcag: 'Readability best practice', wcagCriterion: null,
+        description: 'Long passages in uppercase can be harder to read. This is an advisory readability check, not an automatic WCAG failure.',
+        nodeCount: uppercase.length, nodes: uppercase.map((item) => ({ selector: item.selector, html: null, explanation: item.text })),
+        codeSuggestion: { language: 'css', code: '.body-copy { text-transform: none; }', note: 'Prefer sentence case for longer passages where practical.' } });
+    }
     const keyboard = await inspectKeyboard(page);
     const keyboardTrapCriterion = wcagCriterionByCode('2.1.2');
     checkMap.set('keyboard-trap-review', { id: 'keyboard-trap-review', title: 'Keyboard can move through the page', status: keyboard.trapDetected ? 'failed' : 'passed', wcagCriterion: keyboardTrapCriterion, score: keyboard.trapDetected ? 0 : 100 });
@@ -324,8 +397,8 @@ export async function runHeadlessAccessibility(url, strategy = 'mobile') {
     })).catch(() => []);
     const undersizedTargets = smallTargets.filter((target) => target.width > 0 && target.height > 0 && (target.width < 24 || target.height < 24)).slice(0, 12);
     const tightTargets = smallTargets.filter((target) => target.width >= 24 && target.height >= 24 && (target.width < 44 || target.height < 44)).slice(0, 12);
-    checkMap.set('target-size-24', { id: 'target-size-24', title: 'Interactive targets meet the 24 by 24 CSS pixel minimum', status: undersizedTargets.length ? 'failed' : 'passed', wcagCriterion: wcagCriterionByCode('2.5.8'), score: undersizedTargets.length ? 0 : 100 });
-    if (undersizedTargets.length) findings.push({ id: 'target-size-24', title: 'Some buttons or links are smaller than 24 by 24 pixels', severity: 'medium', wcag: '2.5.8 Target Size (Minimum)', wcagCriterion: wcagCriterionByCode('2.5.8'), description: `${undersizedTargets.length} visible interactive target(s) are below 24 CSS pixels in at least one dimension. WCAG allows some exceptions and spacing alternatives, so verify each target in context.`, nodeCount: undersizedTargets.length, nodes: undersizedTargets.map((item) => ({ selector: item.selector, html: null, explanation: `${item.width} × ${item.height} CSS pixels${item.label ? `; ${item.label}` : ''}.` })), codeSuggestion: { language: 'css', code: '.control { min-width: 24px; min-height: 24px; }\n/* For comfortable touch use about 44px or more. */', note: 'Increase the target or provide enough spacing to meet the WCAG target-size exception. Check the surrounding layout and touch use.' } });
+    checkMap.set('target-size-24', { id: 'target-size-24', title: 'Interactive targets meet the 24 by 24 CSS pixel minimum', status: undersizedTargets.length ? 'manual_review' : 'passed', wcagCriterion: wcagCriterionByCode('2.5.8'), score: undersizedTargets.length ? null : 100 });
+    if (undersizedTargets.length) findings.push({ id: 'target-size-24', title: 'Review targets smaller than 24 by 24 pixels', severity: 'medium', status: 'manual_review', wcag: '2.5.8 Target Size (Minimum)', wcagCriterion: wcagCriterionByCode('2.5.8'), description: `${undersizedTargets.length} visible interactive target(s) are below 24 CSS pixels in at least one dimension. WCAG allows some exceptions and spacing alternatives, so verify each target in context.`, nodeCount: undersizedTargets.length, nodes: undersizedTargets.map((item) => ({ selector: item.selector, html: null, explanation: `${item.width} × ${item.height} CSS pixels${item.label ? `; ${item.label}` : ''}.` })), codeSuggestion: { language: 'css', code: '.control { min-width: 24px; min-height: 24px; }\n/* For comfortable touch use about 44px or more. */', note: 'Increase the target or provide enough spacing to meet the WCAG target-size exception. Check the surrounding layout and touch use.' } });
     checkMap.set('target-size-comfort-review', { id: 'target-size-comfort-review', title: 'Review controls smaller than 44 by 44 pixels for touch comfort', status: tightTargets.length ? 'manual_review' : 'passed', wcagCriterion: wcagCriterionByCode('2.5.5'), score: tightTargets.length ? null : 100 });
     if (tightTargets.length) findings.push({ id: 'target-size-comfort-review', title: 'Some controls may feel tight on touch screens', severity: 'low', wcag: 'Touch comfort review', wcagCriterion: wcagCriterionByCode('2.5.5'), status: 'manual_review', description: `${tightTargets.length} visible controls are smaller than 44 CSS pixels in at least one dimension. This is a comfort recommendation, not a WCAG 2.2 AA failure by itself.`, nodeCount: tightTargets.length, nodes: tightTargets.map((item) => ({ selector: item.selector, html: null, explanation: `${item.width} × ${item.height} CSS pixels${item.label ? `; ${item.label}` : ''}.` })), codeSuggestion: { language: 'css', code: '.control { min-width: 44px; min-height: 44px; }', note: 'Consider a larger touch area or more spacing, especially for frequently used controls.' } });
     const skipLinkFound = await page.locator('a[href^="#"]').evaluateAll((links) => links.some((link) => /skip|main content/i.test(`${link.textContent} ${link.getAttribute('aria-label') || ''}`))).catch(() => false);

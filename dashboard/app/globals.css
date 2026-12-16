@@ -2293,3 +2293,28 @@ html { scroll-behavior: auto; scrollbar-gutter: stable; }
 .homeSignalTabs button:not(.active) > span { color: #514e60; }
 
 .homeEvidenceHeading > span { color: #52672e; }
+
+/* Stronger text contrast on light surfaces, including compact labels. */
+.homeNav .homeNavLinks a,
+.landingPage .homeSection .homeEyebrow,
+.landingPage .homeCapabilities .landingCardLabel,
+.homeSectionBadge, .homeCardSignals span,
+.homeCompareExampleHead > small, .homeSignalTabs button:not(.active),
+.homeSignalTabs button:not(.active) > span,
+.homeSignalOverview > p:not(.homeEyebrow),
+.homeEvidenceHeading > span, .homeSignalEvidence li small,
+.publicReading .homeEyebrow, .readingCards a small, .readingCards a b {
+  color: #354322;
+}
+.card > .muted, #audit-url-help, .lensSelector small,
+.card .optionalPill, .card .eyebrow,
+.homeFaqList details > p, .homeCompareCopy > p {
+  color: #344054;
+}
+
+.landingPage .homeSectionBadge,
+.landingPage .homeCapabilities .homeCardSignals span,
+.readingLink { color: #354322; }
+.homeFaqList summary > span { color: #354322; }
+
+.homeWorkflowSteps summary > span { color: #354322; }

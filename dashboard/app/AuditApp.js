@@ -1050,7 +1050,7 @@ const buddyTasks = [["browse", "Browse pages"], ["sign_up", "Sign up"], ["log_in
 function AccessibilityAuditPanel({ onViewHistory }) {
   const [pageUrl, setPageUrl] = useState("");
   const [strategy, setStrategy] = useState("mobile");
-  const [includeHeadless, setIncludeHeadless] = useState(false);
+  const [includeHeadless, setIncludeHeadless] = useState(true);
   const [includeUserNeeds, setIncludeUserNeeds] = useState(false);
   const [userNeedsProfiles, setUserNeedsProfiles] = useState([]);
   const [userNeedsTask, setUserNeedsTask] = useState("browse");
@@ -1222,7 +1222,7 @@ function AccessibilityAuditPanel({ onViewHistory }) {
               <input id="include-rendered-browser-checks" type="checkbox" checked={includeHeadless} onChange={(event) => setIncludeHeadless(event.target.checked)} aria-describedby="headless-check-description" />
               <span className="headlessToggleCopy">
                 <span className="headlessTitleRow"><b>Include rendered browser checks</b><span className="optionalPill">Optional</span></span>
-                <small id="headless-check-description">Check the JavaScript-rendered page with axe, sample keyboard focus, and look for horizontal overflow at narrow screen sizes.</small>
+                <small id="headless-check-description">Check rendered text contrast, ARIA, keyboard focus, target sizes and responsive layouts. Enhanced contrast and spacing are reported as separate reviews. Requires a configured browser service.</small>
               </span>
             </label>
           </div>

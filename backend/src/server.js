@@ -159,7 +159,7 @@ app.get('/api/accessibility/history/:id', async (req, res) => {
 app.post('/api/accessibility', async (req, res) => {
  const ownerId = requireOwner(req, res); if (!ownerId) return;
  if (!await enforceAuditRateLimit(req, res)) return;
- const parsed = z.object({ url: z.string().min(1).max(2048), strategy: z.enum(['mobile', 'desktop']).default('mobile'), includeHeadless: z.boolean().default(false), ownerName: z.string().trim().min(1).max(80).optional(), userNeeds: z.object({ profiles: z.array(z.enum(ACCESSIBILITY_PROFILES)).min(1).max(ACCESSIBILITY_PROFILES.length), task: z.enum(ACCESSIBILITY_TASKS) }).nullable().optional() }).safeParse(req.body);
+ const parsed = z.object({ url: z.string().min(1).max(2048), strategy: z.enum(['mobile', 'desktop']).default('mobile'), includeHeadless: z.boolean().default(true), ownerName: z.string().trim().min(1).max(80).optional(), userNeeds: z.object({ profiles: z.array(z.enum(ACCESSIBILITY_PROFILES)).min(1).max(ACCESSIBILITY_PROFILES.length), task: z.enum(ACCESSIBILITY_TASKS) }).nullable().optional() }).safeParse(req.body);
  if (!parsed.success) return res.status(400).json({ error: 'Provide a valid public HTTP(S) page URL and a mobile or desktop strategy.' });
  let validated;
  try { validated = await validateURL(parsed.data.url); }
