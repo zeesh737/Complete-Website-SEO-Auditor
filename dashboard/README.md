@@ -22,3 +22,11 @@ Motion uses CSS and `IntersectionObserver`; reduced-motion preferences disable r
 The homepage includes linked WebSite, SoftwareApplication, Person and FAQPage JSON-LD. The comparison page includes WebPage and BreadcrumbList data. Private audit history and infrastructure pages are excluded from the sitemap and marked noindex.
 
 Set `NEXT_PUBLIC_SITE_URL` to the canonical production origin before building. If Audit Studio is published by a separate organization, optionally set `NEXT_PUBLIC_ORGANIZATION_NAME` and `NEXT_PUBLIC_ORGANIZATION_SAME_AS` (comma-separated official HTTPS profiles). These values are public and embedded at build time. Leave them unset for an individual publisher. No ratings, prices, or business addresses are inferred.
+
+## Public routes and sharing
+
+The AI visibility and accessibility workspaces live at `/ai-visibility-audit` and `/accessibility-audit`. Legacy `/?view=audit` and `/?view=accessibility` links redirect to their canonical routes. The resource library is at `/guides` and its content is maintained in `app/publicContent.js`.
+
+Social cards are generated at `/social-preview?section=home` and `/social-preview?section=compare`. Set `NEXT_PUBLIC_SITE_URL` to the public HTTPS origin at build time for correct canonical, sitemap and social image URLs.
+
+For real-user performance, check the Core Web Vitals report in Google Search Console or an eligible Chrome UX Report property. Local browser paint measurements are lab observations and do not establish field performance.

@@ -29,13 +29,14 @@ export function publicStructuredData(page = "home") {
     },
     {
       "@type": "WebSite", "@id": websiteId, url: home, name: "Audit Studio",
-      inLanguage: "en", creator: { "@id": personId }
+      inLanguage: "en", description: "Audit Studio helps teams review website SEO, AI visibility, accessibility, performance and comparisons.",
+      creator: { "@id": personId }, publisher: { "@id": personId }
     },
     {
       "@type": "SoftwareApplication", "@id": appId, name: "Audit Studio",
       url: home, description: "A website auditing workspace for SEO, AI visibility, accessibility, performance, and site comparison.",
       applicationCategory: "BusinessApplication", operatingSystem: "Web",
-      creator: { "@id": personId },
+      creator: { "@id": personId }, publisher: { "@id": personId },
       featureList: ["AI visibility and SEO audits", "Page accessibility audits", "PageSpeed results", "Website benchmarking"]
     }
   ];
@@ -81,4 +82,25 @@ export function publicStructuredData(page = "home") {
 
 export function serializeStructuredData(data) {
   return JSON.stringify(data).replace(/</g, "\\u003c");
+}
+
+export function publicPageStructuredData(path, title, description) {
+  const origin = siteOrigin();
+  const url = origin + path;
+  const website = origin + "/#website";
+  const app = origin + "/#application";
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      ...publicStructuredData()["@graph"].filter(node => node["@type"] !== "FAQPage"),
+      { "@type": "WebPage", "@id": url + "#webpage", url, name: title, description, inLanguage: "en",
+        isPartOf: { "@id": website }, about: { "@id": app },
+        ...(path.startsWith("/guides/") ? { breadcrumb: { "@id": url + "#breadcrumb" } } : {}) },
+      ...(path.startsWith("/guides/") ? [{ "@type": "BreadcrumbList", "@id": url + "#breadcrumb", itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Overview", item: origin + "/" },
+        ...(path.startsWith("/guides/") ? [{ "@type": "ListItem", position: 2, name: "Guides", item: origin + "/guides" }] : []),
+        { "@type": "ListItem", position: 3, name: title, item: url }
+      ] }] : [])
+    ]
+  };
 }

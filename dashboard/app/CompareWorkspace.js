@@ -199,13 +199,13 @@ export default function CompareWorkspace() {
   return <main className="compareWorkspace" id="main-content">
     <nav className="homeNav" aria-label="Comparison navigation">
       <Link className="homeNavBrand" href="/" aria-label="Audit Studio home"><span className="siteFooterMonogram siteBrandMark homeBrandMark" aria-hidden="true"><img className="brandMarkArtwork" src="/zeeshan-mark.svg" alt="" width="64" height="64"/></span><b>AUDIT STUDIO</b></Link>
-      <div className="homeNavLinks desktopNavLinks"><Link href="/">Overview</Link><Link href="/?view=audit">AI visibility audit</Link><Link href="/?view=accessibility">Accessibility</Link></div>
+      <div className="homeNavLinks desktopNavLinks"><Link href="/">Overview</Link><Link href="/ai-visibility-audit">AI visibility audit</Link><Link href="/accessibility-audit">Accessibility</Link></div>
       <div className="homeNavActions"><Link className="homeNavCompare" href="/compare" aria-current="page">Compare sites <ActionIcon name="compare"/></Link>
-      <Link className="homeNavCta" href="/?view=audit">Run an audit <ActionIcon name="external"/></Link></div>
+      <Link className="homeNavCta" href="/ai-visibility-audit">Run an audit <ActionIcon name="external"/></Link></div>
       <MobileNavMenu>
         <Link href="/">Overview</Link>
-        <Link href="/?view=audit">AI visibility audit</Link>
-        <Link href="/?view=accessibility">Accessibility</Link>
+        <Link href="/ai-visibility-audit">AI visibility audit</Link>
+        <Link href="/accessibility-audit">Accessibility</Link>
       </MobileNavMenu>
     </nav>
     <header className="compareHero"><div className="compareHeroCopy"><p className="homeEyebrow">WEBSITE BENCHMARKING</p><h1>Compare websites</h1><p>See how two websites stack up across search, AI readiness, and performance in one clear report.</p></div><CompareIllustration/></header>

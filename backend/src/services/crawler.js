@@ -4,7 +4,7 @@ import { getFollowingRedirects } from './http.js';
 import { sameHost } from './security.js';
 import { createHash } from 'node:crypto';
 
-function extract(url, response) {
+export function extract(url, response) {
   const sourceHtml = typeof response.data === 'string' ? response.data : '';
   const $ = cheerio.load(sourceHtml);
   const title = $('title').first().text().trim() || null;
@@ -14,7 +14,8 @@ function extract(url, response) {
     return {
       src,
       alt: $(element).attr('alt') ?? null,
-      hasAlt: Boolean(($(element).attr('alt') || '').trim())
+      hasAlt: $(element).attr('alt') !== undefined,
+      hasDescriptiveAlt: Boolean(($(element).attr('alt') || '').trim())
     };
   }).get();
 
@@ -116,7 +117,7 @@ function extract(url, response) {
   return {
     url,
     elementEvidence: [
-      ...$('img').filter((_, el) => !($(el).attr('alt') || '').trim()).slice(0, 5).map((_, el) => ({ type: 'Image without descriptive alt', html: $.html(el).slice(0, 600) })).get(),
+      ...$('img').filter((_, el) => $(el).attr('alt') === undefined).slice(0, 5).map((_, el) => ({ type: 'Image without alt attribute', html: $.html(el).slice(0, 600) })).get(),
       ...$('h1').slice(0, 3).map((_, el) => ({ type: 'Primary heading', html: $.html(el).slice(0, 600) })).get(),
       ...$('title, meta[name="description"], link[rel~="canonical"], meta[name="robots"]').slice(0, 6).map((_, el) => ({ type: 'Document metadata', html: $.html(el).slice(0, 600) })).get()
     ],
@@ -162,6 +163,7 @@ export async function crawl(base, host, seed, robot, onProgress = async () => {}
   const queue = [...new Set([base, ...seed].map(normalizeCrawlUrl).filter(Boolean))];
   const queued = new Set(queue);
   const seen = new Set();
+  const resolved = new Set();
   const pages = [];
   const errors = [];
   const active = new Set();
@@ -191,7 +193,11 @@ export async function crawl(base, host, seed, robot, onProgress = async () => {}
       const contentType = response.headers?.['content-type'] || '';
       if (response.status >= 200 && response.status < 300 &&
           (contentType.includes('text/html') || !contentType)) {
-        const page = extract(finalUrl, response);
+        const resolvedUrl = new URL(finalUrl);
+        resolvedUrl.hash = '';
+        if (resolved.has(resolvedUrl.href)) return [];
+        resolved.add(resolvedUrl.href);
+        const page = extract(resolvedUrl.href, response);
         pages.push(page);
         return page.internalLinks.map(link => normalizeCrawlUrl(link.url)).filter(Boolean);
       }

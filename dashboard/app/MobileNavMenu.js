@@ -20,7 +20,7 @@ export default function MobileNavMenu({ children }) {
         toggle.current?.focus();
       }
     }
-    const desktop = window.matchMedia("(min-width: 1101px)");
+    const desktop = window.matchMedia("(min-width: 1251px)");
     function onResize() { if (desktop.matches) setOpen(false); }
     document.addEventListener("pointerdown", onPointer);
     document.addEventListener("keydown", onKey);
