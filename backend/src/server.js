@@ -203,26 +203,7 @@ app.post('/api/audits',async(req,res)=>{
  } catch(error) { res.status(400).json({error:error.message}); }
 });
 app.get('/api/audits',async(req,res)=>{const ownerId=requireOwner(req,res);if(!ownerId)return;const rows=await Audit.find({ownerId,purpose:{$ne:'comparison'}}).sort({createdAt:-1}).limit(Math.min(200,+req.query.limit||50)).lean();res.json(rows.map(a=>({id:a._id,websiteUrl:a.websiteUrl,status:a.status,progress:a.progress,startedAt:a.startedAt,completedAt:a.completedAt,overallScore:a.overallScore,aiVisibilityScore:a.summary?.aiVisibilityScore??null})))});
-// Paginate completed runs for comparison, scoped to this browser's owner.
-app.get('/api/audits/compare-options', async (req, res) => {
- const ownerId = requireOwner(req, res); if (!ownerId) return;
- const cursor = String(req.query.cursor || '');
- if (cursor && !/^[a-f0-9]{24}$/i.test(cursor)) return res.status(400).json({ error: 'Invalid comparison cursor.' });
- try {
-  const filter = { ownerId, status: 'completed', purpose: { $ne: 'comparison' } };
-  if (cursor) filter._id = { $lt: cursor };
-  const rows = await Audit.find(filter).sort({ _id: -1 }).limit(101)
-   .select('websiteUrl startedAt completedAt summary.aiVisibilityScore').lean();
-  const hasMore = rows.length > 100;
-  const items = rows.slice(0, 100).map(a => ({
-   id: String(a._id), websiteUrl: a.websiteUrl, startedAt: a.startedAt,
-   completedAt: a.completedAt, aiVisibilityScore: a.summary?.aiVisibilityScore ?? null
-  }));
-  res.json({ items, nextCursor: hasMore ? items[items.length - 1].id : null });
- } catch {
-  res.status(500).json({ error: 'Unable to load saved comparison audits.' });
- }
-});
+
 app.get('/api/audits/:id',async(req,res)=>{const ownerId=requireOwner(req,res);if(!ownerId)return;const a=await Audit.findOne({_id:req.params.id,ownerId}).lean();if(!a)return res.status(404).json({error:'Audit not found'});res.json({id:a._id,websiteUrl:a.websiteUrl,hostname:a.hostname,status:a.status,progress:a.progress,startedAt:a.startedAt,completedAt:a.completedAt,overallScore:a.overallScore,categoryScores:a.categoryScores,summary:a.summary,error:a.error,aiVisibilityScore:a.summary?.aiVisibilityScore??null})});
 app.delete('/api/audits/:id',(_req,res)=>res.status(403).json({error:'Only the owner audit history page can delete records.'}));
 app.get('/api/audits/:id/pages',async(req,res)=>{const ownerId=requireOwner(req,res);if(!ownerId)return;const audit=await Audit.exists({_id:req.params.id,ownerId});if(!audit)return res.status(404).json({error:'Audit not found'});res.json(await Page.find({auditId:req.params.id}).select('-__v -auditId').lean())});

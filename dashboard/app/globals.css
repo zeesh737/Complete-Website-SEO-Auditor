@@ -1456,8 +1456,6 @@ tbody th[scope="row"]{background:transparent;color:var(--ink);font-family:Manrop
 .intelBar meter{width:100%;height:14px;accent-color:#2563eb}
 .elementEvidence{border:1px solid #dce4ef;border-radius:10px;padding:12px;margin:10px 0;background:#fff;overflow-wrap:anywhere}
 .elementEvidence pre,.intelDetail pre{background:#edf2f8;border-radius:8px;padding:10px;max-height:260px;overflow:auto}
-.intelForm{display:grid;gap:12px;max-width:680px;margin:16px 0}
-.intelForm button{justify-self:start}
 .intelDetail summary,.elementEvidence summary{cursor:pointer;font-weight:600;padding:8px 0}
 .intelligencePanel :focus-visible{outline:3px solid #155eef;outline-offset:3px}
 .recommendation>.secondaryButton{margin:6px 0}
@@ -1517,9 +1515,7 @@ tbody th[scope="row"]{background:transparent;color:var(--ink);font-family:Manrop
 .compareResults .tableWrap{margin:16px 0}.compareResults table{min-width:480px}
 .compareInsight{padding:13px 16px;background:#eef4e4;border-left:3px solid #68833d;border-radius:7px;color:#283b23}
 .compareResults li{margin:10px 0;line-height:1.5}
-.auditCompareLink,.compareModuleLink{font-weight:700;color:#284e36;text-decoration:underline;text-underline-offset:3px}
-.auditCompareLink{align-self:center;padding:9px 12px;white-space:nowrap}
-@media(max-width:700px){.compareFields,.compareSummary,.compareProgress{grid-template-columns:1fr}.compareHero{border-radius:14px}.compareActions button{flex:1}.auditCompareLink{font-size:13px}}
+@media(max-width:700px){.compareFields,.compareSummary,.compareProgress{grid-template-columns:1fr}.compareHero{border-radius:14px}.compareActions button{flex:1}}
 
 /* Comparison banner and live audit progress */
 .compareHero {
@@ -1657,7 +1653,7 @@ tbody th[scope="row"]{background:transparent;color:var(--ink);font-family:Manrop
   --action-ease:cubic-bezier(.22,1,.36,1);
 }
 :is(.homeNavCta,.homeNavCompare,.landingActions :is(button,a),.landingBottom button,.homeSignalAction,
-  .secondaryButton,.landingCardAction,.workspaceOverview,.compareExport,.compareActions button,.auditCompareLink,.compareModuleLink,form button[type="submit"]){
+  .secondaryButton,.landingCardAction,.workspaceOverview,.compareExport,.compareActions button,form button[type="submit"]){
   display:inline-flex;align-items:center;justify-content:center;gap:9px;
   min-height:42px;padding:10px 15px;border:1px solid var(--action-border)!important;
   border-radius:10px;background:var(--action-bg)!important;color:var(--action-ink)!important;
@@ -1667,17 +1663,17 @@ tbody th[scope="row"]{background:transparent;color:var(--ink);font-family:Manrop
     box-shadow .2s var(--action-ease),transform .2s var(--action-ease);
 }
 :is(.homeNavCta,.homeNavCompare,.landingActions :is(button,a),.landingBottom button,.homeSignalAction,
-  .secondaryButton,.landingCardAction,.workspaceOverview,.compareExport,.compareActions button,.auditCompareLink,.compareModuleLink,form button[type="submit"]):not(:disabled):hover{
+  .secondaryButton,.landingCardAction,.workspaceOverview,.compareExport,.compareActions button,form button[type="submit"]):not(:disabled):hover{
   background:var(--action-hover)!important;border-color:var(--action-border)!important;
   color:var(--action-ink)!important;box-shadow:var(--action-shadow)!important;transform:translateY(-2px);
   text-decoration:none;
 }
 :is(.homeNavCta,.homeNavCompare,.landingActions :is(button,a),.landingBottom button,.homeSignalAction,
-  .secondaryButton,.landingCardAction,.workspaceOverview,.compareExport,.compareActions button,.auditCompareLink,.compareModuleLink,form button[type="submit"]):not(:disabled):active{
+  .secondaryButton,.landingCardAction,.workspaceOverview,.compareExport,.compareActions button,form button[type="submit"]):not(:disabled):active{
   transform:translateY(0) scale(.98);box-shadow:none!important;
 }
 :is(.homeNavCta,.homeNavCompare,.landingActions :is(button,a),.landingBottom button,.homeSignalAction,
-  .secondaryButton,.landingCardAction,.workspaceOverview,.compareExport,.compareActions button,.auditCompareLink,.compareModuleLink,form button[type="submit"]):focus-visible{
+  .secondaryButton,.landingCardAction,.workspaceOverview,.compareExport,.compareActions button,form button[type="submit"]):focus-visible{
   outline:3px solid var(--action-focus);outline-offset:3px;
 }
 :root body :is(.secondaryButton,.workspaceOverview,.homeNavCompare,.landingActions .landingSecondary,.compareActions .secondaryButton,.compareActions button.secondaryButton){
@@ -1692,11 +1688,10 @@ tbody th[scope="row"]{background:transparent;color:var(--ink);font-family:Manrop
   cursor:not-allowed;opacity:.58;transform:none;box-shadow:none;
 }
 .homeNavActions :is(.homeNavCta,.homeNavCompare){min-height:40px;padding:9px 13px}
-:is(.auditCompareLink,.compareModuleLink){white-space:normal}
 @media(max-width:480px){.homeNavActions :is(.homeNavCta,.homeNavCompare){min-height:36px;padding:7px;gap:4px}}
 @media(prefers-reduced-motion:reduce){
   :is(.homeNavCta,.homeNavCompare,.landingActions :is(button,a),.landingBottom button,.homeSignalAction,
-    .secondaryButton,.landingCardAction,.workspaceOverview,.compareExport,.compareActions button,.auditCompareLink,.compareModuleLink,form button[type="submit"]){transition:none;transform:none}
+    .secondaryButton,.landingCardAction,.workspaceOverview,.compareExport,.compareActions button,form button[type="submit"]){transition:none;transform:none}
 }
 
 /* Match the audit view switcher to the shared action palette. */

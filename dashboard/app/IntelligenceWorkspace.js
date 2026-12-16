@@ -1,9 +1,7 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { useState } from "react";
 
 const clean = s => String(s || "").replaceAll("_", " ");
-const host = url => { try { return new URL(url).hostname.replace(/^www\./, "").toLowerCase(); } catch { return ""; } };
 const pageKey = url => { try { const u = new URL(url); u.hash = ""; return u.href.replace(/\/$/, ""); } catch { return url; } };
 export function pageChecks(p) {
   if (p.fetchStatus !== "success") return [];
@@ -88,89 +86,10 @@ function InsightCharts({ audit, issues }) {
   </section>;
 }
 
-function CompetitorPanel({ audit, history, call }) {
-  const [url, setUrl] = useState("");
-  const [otherId, setOtherId] = useState("");
-  const [other, setOther] = useState(null);
-  const [pending, setPending] = useState("");
-  const [error, setError] = useState("");
-  const [options, setOptions] = useState([]);
-  const [optionsBusy, setOptionsBusy] = useState(true);
-  const [optionsError, setOptionsError] = useState("");
-  const [reload, setReload] = useState(0);
-  const timer = useRef(null);
-  useEffect(() => {
-    let cancelled = false;
-    async function fetchOptions() {
-      setOptionsBusy(true); setOptionsError("");
-      const collected = [];
-      let cursor = "";
-      try {
-        do {
-          const result = await call("/api/audits/compare-options" + (cursor ? "?cursor=" + encodeURIComponent(cursor) : ""));
-          if (cancelled) return;
-          collected.push(...result.items);
-          cursor = result.nextCursor;
-        } while (cursor);
-        if (!cancelled) setOptions(collected);
-      } catch (e) {
-        if (!cancelled) setOptionsError(e.message || "Unable to load saved audits.");
-      } finally {
-        if (!cancelled) setOptionsBusy(false);
-      }
-    }
-    fetchOptions();
-    return () => { cancelled = true; };
-  }, [audit.id, call, reload]);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  async function load(id) {
-    clearTimeout(timer.current); setError(""); setPending(id);
-    try {
-      const a = await call("/api/audits/" + id);
-      if (a.status === "completed") { setOther(a); setPending(""); setReload(n => n + 1); }
-      else if (a.status === "failed") { setError(a.error || "Competitor audit failed."); setPending(""); }
-      else timer.current = setTimeout(() => load(id), 5000);
-    } catch (e) { setError(e.message); setPending(""); }
-  }
-  async function start(e) {
-    e.preventDefault(); setError(""); setPending("starting");
-    try { const r = await call("/api/audits", {method:"POST", body:JSON.stringify({websiteUrl:url})}); await load(r.auditId); }
-    catch (e) { setError(e.message); setPending(""); }
-  }
-  const categories = ["ai_visibility","technical","content","structured_data","ai_discovery","performance"];
-  const value = (a, c) => c === "ai_visibility" ? a?.aiVisibilityScore ?? a?.summary?.aiVisibilityScore : a?.categoryScores?.[c];
-  return <section className="card intelligencePanel"><p className="eyebrow">BENCHMARKING</p><h2>Competitor comparison</h2>
-    <p><Link className="compareModuleLink" href={"/compare?baseline=" + encodeURIComponent(audit.websiteUrl)}>Open two-website comparison workspace ↗</Link></p>
-    <p className="muted">Compare this report with any of your completed audits, including earlier runs of the same website. Enter a URL to run a new audit for comparison.</p>
-    <form className="intelForm" onSubmit={start}><label className="intelField">Website URL to audit and compare<input type="url" required placeholder="https://example.com" value={url} onChange={e => setUrl(e.target.value)}/></label><button disabled={!!pending}>{pending ? "Waiting for audit…" : "Run and compare"}</button></form>
-    <div className="intelForm">
-      <label className="intelField">Choose a saved audit
-        <select value={otherId} onChange={e => setOtherId(e.target.value)} disabled={optionsBusy}>
-          <option value="">{optionsBusy ? "Loading saved audits…" : "Select a completed audit"}</option>
-          <optgroup label="Other runs of this website">
-            {options.filter(h => h.id !== audit.id && host(h.websiteUrl) === host(audit.websiteUrl)).map(h =>
-              <option key={h.id} value={h.id}>{h.websiteUrl} · {new Date(h.startedAt).toLocaleString()} · AI {h.aiVisibilityScore ?? "—"}</option>)}
-          </optgroup>
-          <optgroup label="Other websites">
-            {options.filter(h => h.id !== audit.id && host(h.websiteUrl) !== host(audit.websiteUrl)).map(h =>
-              <option key={h.id} value={h.id}>{h.websiteUrl} · {new Date(h.startedAt).toLocaleString()} · AI {h.aiVisibilityScore ?? "—"}</option>)}
-          </optgroup>
-        </select>
-      </label>
-      {!optionsBusy && !optionsError && !options.some(h => h.id !== audit.id) && <p className="muted">No other completed audits are available yet.</p>}
-      {optionsError && <p role="alert" className="error">{optionsError} <button type="button" onClick={() => setReload(n => n + 1)}>Retry</button></p>}
-      <button type="button" disabled={!otherId || !!pending || optionsBusy} onClick={() => load(otherId)}>Compare selected audit</button>
-    </div>
-    {error && <p role="alert" className="error">{error}</p>}
-    {other && <><h3>{host(audit.websiteUrl)} · {new Date(audit.startedAt).toLocaleString()} vs {host(other.websiteUrl)} · {new Date(other.startedAt).toLocaleString()}</h3><div className="tableWrap"><table><thead><tr><th scope="col">Signal</th><th scope="col">Your site</th><th scope="col">Selected audit</th><th scope="col">Difference</th></tr></thead><tbody>{categories.map(c => { const a = value(audit,c), b = value(other,c); return <tr key={c}><th scope="row">{clean(c)}</th><td>{a ?? "Not tested"}</td><td>{b ?? "Not tested"}</td><td>{a == null || b == null ? "—" : b > a ? `Selected +${(b-a).toFixed(1)}` : a > b ? `Your site +${(a-b).toFixed(1)}` : "Even"}</td></tr>; })}</tbody></table></div><p className="muted">Compare test coverage and audit dates before interpreting differences. Higher scores indicate stronger measured signals.</p><ul>{categories.filter(c => value(audit,c) != null && value(other,c) != null && value(other,c) > value(audit,c)).map(c => <li key={c}>Review {clean(c)} — the selected audit scored higher on the tested checks.</li>)}</ul></>}
-  </section>;
-}
-
-export default function IntelligenceWorkspace({ audit, pages, issues, history, call }) {
+export default function IntelligenceWorkspace({ audit, pages, issues }) {
   if (audit.status !== "completed") return null;
   return <div className="intelligenceWorkspace">
     <InsightCharts audit={audit} issues={issues}/>
     <details className="intelDisclosure"><summary>Explore crawled pages and element evidence</summary><PageExplorer pages={pages} issues={issues}/></details>
-    <details className="intelDisclosure"><summary>Compare a competitor</summary><CompetitorPanel audit={audit} history={history} call={call}/></details>
   </div>;
 }
