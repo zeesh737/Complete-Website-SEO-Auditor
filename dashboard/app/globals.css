@@ -2396,3 +2396,35 @@ html { scroll-behavior: auto; scrollbar-gutter: stable; }
   .landingPage .homeSectionIntro h2 { font-size: clamp(2.125rem, 9vw, 2.75rem); }
 }
 .landingPage .homeCompareChoices button { min-height: 44px; min-width: 44px; }
+
+/* Readable homepage labels and supporting copy on light surfaces. */
+.landingPage .homeSection .homeEyebrow,
+.landingPage .homeDisclaimerLabel,
+.landingPage .homeTickerItem i {
+  color: #354322;
+}
+.landingPage .homeTickerItem small,
+.landingPage .homeTickerIntro small,
+.landingPage .homeSectionIntro > p:not(.homeEyebrow),
+.landingPage .homeSectionIntro > div > p:not(.homeEyebrow),
+.landingPage .homeWorkflowSteps details > p,
+.landingPage .homeFaqList details > p,
+.landingPage .homeDisclaimers p,
+.landingPage .landingBottom p {
+  color: #344054;
+}
+.landingPage .previewMode { color: #204d37; }
+.landingPage .previewIcon { color: #3f268b; }
+.landingPage .previewArrow { color: #4930a4; }
+.landingPage .homeSignalTabs button:not(.active) > b { color: #494657; }
+
+/* Use relative sizes and generous line spacing for the reported paragraphs. */
+.landingPage .landingBottom p,
+.landingPage .homeDisclaimers p,
+.siteFooter .siteFooterEyebrow,
+.siteFooter .siteFooterDesignation,
+.siteFooter .siteFooterContactNote {
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+.siteFooter .siteFooterDesignation { display: inline-block; }

@@ -2063,8 +2063,8 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
   if (sharedReportError) return <main className="clientReportPage"><section className="card"><p className="eyebrow">SHARED CLIENT REPORT</p><h1>Report unavailable</h1><p className="muted">{sharedReportError}</p><a href={window.location.pathname}>Open audit tool</a></section></main>;
   return (
     <>
-    <a className="skipLink" href="#main-content">Skip to main content</a>
     <main id="main-content" tabIndex={-1}>
+    <a className="skipLink" href="#main-content">Skip to main content</a>
     {!showHome && <AuditWorkspaceHeader tab={tab} onOverview={goToOverview} onSelect={openWorkspace}/>}
       {showHome && <section className="landingPage">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeStructuredData(publicStructuredData()) }}/>
