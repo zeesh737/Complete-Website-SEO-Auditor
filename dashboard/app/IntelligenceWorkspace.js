@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import EvidenceData from "./EvidenceData";
 
 const clean = s => String(s || "").replaceAll("_", " ");
 const pageKey = url => { try { const u = new URL(url); u.hash = ""; return u.href.replace(/\/$/, ""); } catch { return url; } };
@@ -39,9 +40,9 @@ export function EvidencePreview({ issue }) {
   const examples = issue.evidence?.elementExamples || [];
   return <div className="findingPreview">
     {examples.map((entry, i) => <div className="elementEvidence" key={i}><b>Captured HTML · {entry.url}</b>
-      {(entry.elements || []).map((el, j) => <div key={j}><small>{el.type}</small><pre>{el.html}</pre></div>)}
+      {(entry.elements || []).map((el, j) => <div key={j}><small>{el.type}</small><pre><code>{el.html}</code></pre></div>)}
     </div>)}
-    {issue.codeExample && <details className="elementEvidence"><summary>Example fix</summary><pre>{issue.codeExample}</pre></details>}
+    {issue.codeExample && <details className="elementEvidence"><summary>Example fix</summary><pre><code>{issue.codeExample}</code></pre></details>}
   </div>;
 }
 
@@ -55,7 +56,7 @@ function PageExplorer({ pages, issues }) {
     <p className="eyebrow">PAGE INTELLIGENCE</p><h2>Crawled page explorer</h2>
     <p className="muted">Inspect the HTML captured during this audit. Scores below summarize six basic page checks.</p>
     <label className="intelField">Search crawled URLs<input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Filter by URL"/></label>
-    <div className="intelSplit"><div className="intelList" aria-label="Crawled pages">
+    <div className="intelSplit"><div className="intelList" role="group" aria-label="Crawled pages">
       {filtered.map(p => <button key={p.url} type="button" aria-pressed={selected === p.url} onClick={() => setSelected(p.url)}><span>{p.url}</span><b>{pageScore(p) == null ? "—" : pageScore(p) + "/100"}</b></button>)}
       {!filtered.length && <p>No matching pages.</p>}
     </div><div className="intelDetail">
@@ -63,10 +64,10 @@ function PageExplorer({ pages, issues }) {
         <h3>{page.title || "Untitled page"}</h3><p className="muted">{page.url}</p>
         <dl className="intelFacts"><div><dt>Indexability signal</dt><dd>{indexability(page)}</dd></div><div><dt>HTTP status</dt><dd>{page.statusCode ?? "Unavailable"}</dd></div><div><dt>Canonical</dt><dd>{page.canonical || "Not found"}</dd></div><div><dt>Internal links</dt><dd>{page.internalLinks?.length ?? 0}</dd></div><div><dt>Structured data blocks</dt><dd>{page.structuredData?.length ?? 0}</dd></div><div><dt>Meta description</dt><dd>{page.metaDescription || "Not found"}</dd></div></dl>
         <ul>{pageChecks(page).map(([name, pass]) => <li key={name}>{pass ? "✓" : "Needs review"} · {name}</li>)}</ul>
-        <details><summary>Headings and internal links</summary><pre>{JSON.stringify({headings:page.headings, internalLinks:page.internalLinks}, null, 2)}</pre></details>
-        <details><summary>Structured data</summary><pre>{JSON.stringify(page.structuredData || [], null, 2)}</pre></details>
+        <details><summary>Headings and internal links</summary><EvidenceData value={{headings:page.headings, internalLinks:page.internalLinks}}/></details>
+        <details><summary>Structured data</summary><EvidenceData value={page.structuredData || []}/></details>
         <h4>Captured element evidence</h4>
-        {page.elementEvidence?.length ? page.elementEvidence.map((e, i) => <div className="elementEvidence" key={i}><b>{e.type}</b><pre>{e.html}</pre></div>) : <p className="muted">No element snippets were saved. Run a new audit to collect them.</p>}
+        {page.elementEvidence?.length ? page.elementEvidence.map((e, i) => <div className="elementEvidence" key={i}><b>{e.type}</b><pre><code>{e.html}</code></pre></div>) : <p className="muted">No element snippets were saved. Run a new audit to collect them.</p>}
         <h4>Findings linked to this URL</h4>{related.length ? related.map(i => <div key={i._id} className="elementEvidence"><b>{i.title}</b><p>{i.description}</p><TaskExport issue={i}/></div>) : <p>No findings explicitly linked to this URL.</p>}
       </>}
     </div></div>

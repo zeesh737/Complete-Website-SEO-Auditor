@@ -44,7 +44,7 @@ function CompareIllustration() {
     <div className="compareVizCards">
       {["A","B"].map((letter,i) => <div className={"compareVizCard vizCard"+letter} key={letter}>
         <div className="vizCardTop"><b>{letter}</b><span>Website {letter}</span></div>
-        <svg viewBox="0 0 150 48" preserveAspectRatio="none"><path className="vizGrid" d="M0 15H150 M0 32H150"/>
+        <svg aria-hidden="true" focusable="false" viewBox="0 0 150 48" preserveAspectRatio="none"><path className="vizGrid" d="M0 15H150 M0 32H150"/>
           <path className="vizLine" d={i ? "M0 39 L22 32 L42 35 L63 19 L83 25 L104 12 L125 18 L150 5" : "M0 37 L22 29 L43 33 L65 23 L84 26 L105 15 L126 19 L150 8"}/></svg>
         <div className="vizBars"><i/><i/><i/></div>
       </div>)}
@@ -86,7 +86,7 @@ function ComparisonResults({ left, right }) {
   return <section className="compareResults" aria-labelledby="compare-results-title">
     <div className="compareResultsHeader"><div><p className="homeEyebrow">AUDIT RESULTS</p><h2 id="compare-results-title">Side-by-side comparison</h2></div>
       <button type="button" className="compareExport" onClick={exportPdf} disabled={exporting}>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>
+        <svg focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>
         {exporting ? "Preparing PDF…" : "Export PDF"}</button></div>
     {exportError && <p role="alert" className="error">{exportError}</p>}
     <div className="compareSummary">
