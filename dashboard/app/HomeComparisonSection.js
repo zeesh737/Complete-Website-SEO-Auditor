@@ -16,14 +16,14 @@ export default function HomeComparisonSection() {
   const signal = signals[selected];
   return <section className="homeSection homeCompareSection" id="compare-sites" aria-labelledby="home-compare-title">
     <div className="homeSectionIntro">
-      <div><p className="homeEyebrow">WEBSITE BENCHMARKING</p>
+      <div><p className="homeEyebrow">Website benchmarking</p>
         <h2 id="home-compare-title">See how two websites stack up.</h2>
         <p>Compare your site with a competitor or another public URL. Explore the same audit signals side by side and find where to focus next.</p>
       </div>
     </div>
     <div className="homeComparePanel">
       <div className="homeCompareCopy">
-        <p className="homeEyebrow">EXPLORE THE COMPARISON</p>
+        <p className="homeEyebrow">Explore the comparison</p>
         <div className="homeCompareChoices" role="group" aria-label="Preview comparison signals">
           {signals.map((item, i) => <button key={item.name} type="button" aria-pressed={selected === i} onClick={() => setSelected(i)}>{item.name}</button>)}
         </div>

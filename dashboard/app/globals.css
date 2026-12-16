@@ -2343,3 +2343,56 @@ html { scroll-behavior: auto; scrollbar-gutter: stable; }
 @media (min-width: 651px) and (max-width: 900px) {
   .heroWordSlot.heroWordAccess { display: none; }
 }
+
+/* Homepage accessibility and readable typography */
+.landingPage p.homeEyebrow {
+  text-transform: none;
+  letter-spacing: .04em;
+  line-height: 1.5;
+}
+.landingPage .homeEvidenceHeading {
+  color: #354322;
+  line-height: 1.5;
+}
+.landingPage .homeEvidenceHeading > span,
+.landingPage .homeSignalEvidence li > i,
+.landingPage .homeSignalEvidence .homeEvidenceArrow,
+.landingPage .homeSectionBadge i,
+.landingPage .homeCapabilities .landingCard .landingCardIcon {
+  color: #354322;
+}
+.landingPage .homeEvidenceNote {
+  color: #344054;
+}
+.landingPage .landingVisual .lensSwitch button {
+  min-width: 44px;
+  min-height: 44px;
+}
+.landingPage .homeCapabilities .landingCard .landingCardAction {
+  min-height: 44px;
+  min-width: 44px;
+}
+.landingPage :is(.landingCopy > p, .homeSectionIntro p:not(.homeEyebrow),
+  .landingCard p, .homeSignalOverview > p:not(.homeEyebrow),
+  .homeWorkflowSteps details > p, .homeFaqList details > p, .homeCompareDetail) {
+  line-height: 1.6;
+}
+
+/* Relative type sizes let the homepage follow browser text preferences. */
+.landingPage .landingCopy > p { font-size: 1.125rem; }
+.landingPage .homeEyebrow, .landingPage .landingCardLabel,
+.landingPage .homeCardSignals span { font-size: .75rem; }
+.landingPage .homeSectionIntro h2 { font-size: clamp(2.125rem, 4.2vw, 3.5rem); }
+.landingPage .homeSectionIntro p:not(.homeEyebrow),
+.landingPage .homeSignalOverview > p:not(.homeEyebrow) { font-size: 1rem; }
+.landingPage .homeCapabilities .landingCard p,
+.landingPage .homeWorkflowSteps details > p,
+.landingPage .homeFaqList details > p,
+.landingPage .homeCompareDetail { font-size: .9375rem; }
+.landingPage .homeEvidenceHeading, .landingPage .homeEvidenceNote,
+.landingPage .homeSignalEvidence li small { font-size: .8125rem; }
+.landingPage .homeScoreNote { font-size: .875rem; }
+@media (max-width: 650px) {
+  .landingPage .homeSectionIntro h2 { font-size: clamp(2.125rem, 9vw, 2.75rem); }
+}
+.landingPage .homeCompareChoices button { min-height: 44px; min-width: 44px; }
