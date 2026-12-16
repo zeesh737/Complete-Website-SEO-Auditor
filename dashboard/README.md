@@ -16,3 +16,9 @@ For dashboard-only development, run `npm install` and `npm run dev` from this di
 - Canonical URL for metadata and sitemap: set `NEXT_PUBLIC_SITE_URL` to the deployed origin.
 
 Motion uses CSS and `IntersectionObserver`; reduced-motion preferences disable reveals and cursor effects. The domain form starts a real audit. Results in the preview card are illustrative UI, not live measurements.
+
+## Public structured data
+
+The homepage includes linked WebSite, SoftwareApplication, Person and FAQPage JSON-LD. The comparison page includes WebPage and BreadcrumbList data. Private audit history and infrastructure pages are excluded from the sitemap and marked noindex.
+
+Set `NEXT_PUBLIC_SITE_URL` to the canonical production origin before building. If Audit Studio is published by a separate organization, optionally set `NEXT_PUBLIC_ORGANIZATION_NAME` and `NEXT_PUBLIC_ORGANIZATION_SAME_AS` (comma-separated official HTTPS profiles). These values are public and embedded at build time. Leave them unset for an individual publisher. No ratings, prices, or business addresses are inferred.

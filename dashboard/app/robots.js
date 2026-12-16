@@ -1,8 +1,8 @@
-const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://complete-website-seo-auditor.vercel.app").replace(/\/$/, "");
+import { siteOrigin } from "./siteStructuredData";
 
 export default function robots() {
   return {
-    rules: [{ userAgent: "*", allow: "/", disallow: ["/api/", "/infra-health"] }],
-    sitemap: `${siteUrl}/sitemap.xml`,
+    rules: [{ userAgent: "*", allow: "/", disallow: ["/api/", "/infra-health", "/audit-history"] }],
+    sitemap: siteOrigin() + "/sitemap.xml"
   };
 }

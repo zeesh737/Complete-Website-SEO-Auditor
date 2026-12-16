@@ -1,10 +1,15 @@
 import './globals.css';
+import { siteOrigin } from './siteStructuredData';
 import { Suspense } from 'react';
 import NavigationProgress from './NavigationProgress';
 import { GeistSans } from 'geist/font/sans';
 import { GeistMono } from 'geist/font/mono';
 
 export const metadata = {
+  metadataBase: new URL(siteOrigin()),
+  alternates: { canonical: '/' },
+  openGraph: { type: 'website', siteName: 'Audit Studio', url: '/', title: 'Website SEO, AI Visibility & Accessibility Audit', description: 'An evidence-led workspace for understanding website discovery, technical SEO, AI visibility and page accessibility.' },
+  twitter: { card: 'summary', title: 'Audit Studio | Website SEO & Accessibility', description: 'Explore website discovery, AI visibility, accessibility and benchmarking.' },
   title: 'Website SEO, AI Visibility & Accessibility Audit',
   description: 'An evidence-led workspace for understanding website discovery, technical SEO, AI visibility and page accessibility.',
 };

@@ -1,9 +1,9 @@
-const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://complete-website-seo-auditor.vercel.app").replace(/\/$/, "");
+import { siteOrigin } from "./siteStructuredData";
 
 export default function sitemap() {
-  return [{
-    url: siteUrl,
-    changeFrequency: "monthly",
-    priority: 1,
-  }];
+  const origin = siteOrigin();
+  return [
+    { url: origin + "/", changeFrequency: "monthly", priority: 1 },
+    { url: origin + "/compare", changeFrequency: "monthly", priority: 0.8 }
+  ];
 }
