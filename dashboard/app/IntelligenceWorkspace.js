@@ -24,56 +24,67 @@ function indexability(p) {
   if (p.statusCode !== 200) return "Review HTTP status";
   return /\b(noindex|none)\b/i.test(p.robotsMeta || "") ? "Noindex directive" : "No noindex in HTML";
 }
-function fencedBlock(value, language = "") {
-  const text = String(value ?? "");
-  const runs = text.match(/`+/g) || [];
-  const fence = "`".repeat(Math.max(3, ...runs.map(run => run.length + 1)));
-  return fence + language + "\n" + text + "\n" + fence;
+// Preserve every character in the complete finding data with the PDF's
+// standard font, including characters outside its Latin character set.
+function portableJson(value) {
+  return JSON.stringify(value, null, 2).replace(/[\u007f-\uffff]/g, char =>
+    "\\u" + char.charCodeAt(0).toString(16).padStart(4, "0"));
 }
 
-function developerTaskMarkdown(issue, index) {
-  const urls = (issue.affectedUrls || []).map(url => "- " + url).join("\n") || "- No affected URL recorded";
-  const steps = (issue.implementationSteps || []).map((step, i) => (i + 1) + ". " + step).join("\n");
-  const heading = index == null ? "# " : "## " + (index + 1) + ". ";
-  return [
-    heading + (issue.title || "Audit finding"),
-    "- Severity: " + (issue.severity || "Not rated"),
-    "- Category: " + clean(issue.category || "Uncategorized"),
-    "- Status: " + (issue.status || "open"),
-    "- Effort: " + (issue.effort || "Not estimated"),
-    ...(issue.scoreImpact == null ? [] : ["- Potential score impact: " + issue.scoreImpact + " (heuristic)"]),
-    "\n### Why it matters\n\n" + (issue.description || "Review the evidence below."),
-    "\n### Affected URLs\n\n" + urls,
-    "\n### Suggested fix\n\n" + (issue.recommendation || "Review the affected pages."),
-    ...(steps ? ["\n### Implementation steps\n\n" + steps] : []),
-    ...(issue.codeExample ? ["\n### Example code\n\n" + fencedBlock(issue.codeExample, "html")] : []),
-    "\n### Verification\n\n" + (issue.verification || "Re-run the audit and confirm the finding no longer appears."),
-    "\n### Evidence\n\n" + fencedBlock(JSON.stringify(issue.evidence || {}, null, 2), "json"),
-    "\n### Complete finding data\n\n" + fencedBlock(JSON.stringify(issue, null, 2), "json"),
-  ].join("\n") + "\n";
-}
-
-function downloadDeveloperMarkdown(body, filename) {
-  const url = URL.createObjectURL(new Blob([body], {type:"text/markdown;charset=utf-8"}));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename + ".md";
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+function developerPdfSection(issue, index) {
+  const urls = (issue.affectedUrls || []).map(url => "- " + url);
+  const steps = (issue.implementationSteps || []).map((step, i) => (i + 1) + ". " + step);
+  return {
+    heading: (index + 1) + ". " + (issue.title || "Audit finding"),
+    lines: [
+      "Severity: " + (issue.severity || "Not rated") + " | Category: " + clean(issue.category || "Uncategorized"),
+      "Status: " + (issue.status || "open") + " | Effort: " + (issue.effort || "Not estimated"),
+      ...(issue.scoreImpact == null ? [] : ["Potential score impact: " + issue.scoreImpact + " (heuristic)"]),
+      "Why it matters: " + (issue.description || "Review the evidence below."),
+      "Affected URLs:",
+      ...(urls.length ? urls : ["No affected URL recorded."]),
+      "Suggested fix: " + (issue.recommendation || "Review the affected pages."),
+      ...(steps.length ? ["Implementation steps:", ...steps] : []),
+      ...(issue.codeExample ? ["Example code:", issue.codeExample] : []),
+      "Verification: " + (issue.verification || "Re-run the audit and confirm the finding no longer appears."),
+      "Evidence:", portableJson(issue.evidence || {}),
+      "Complete finding data:", portableJson(issue),
+    ],
+  };
 }
 
 export function SectionTaskExport({ issues, title, filename, websiteUrl }) {
-  function exportSection() {
-    const intro = "# " + title + "\n\n" +
-      (websiteUrl ? "Website: " + websiteUrl + "\n\n" : "") +
-      "Findings included: " + issues.length + "\n\n";
-    downloadDeveloperMarkdown(intro + issues.map((issue, index) => developerTaskMarkdown(issue, index)).join("\n---\n\n"), filename);
+  const [exporting, setExporting] = useState(false);
+  const [error, setError] = useState("");
+  async function exportSection() {
+    if (exporting || !issues.length) return;
+    setExporting(true);
+    setError("");
+    try {
+      const { downloadPdfReport } = await import("./reportPdf");
+      await downloadPdfReport({
+        title: title === "AI visibility plan" ? "Priority AI visibility improvement plan" : title,
+        subtitle: websiteUrl || "Website audit findings",
+        filename: filename + ".pdf",
+        clientDetails: [
+          ["Website", websiteUrl || "Not recorded"],
+          ["Findings included", issues.length],
+          ["Exported", new Date().toLocaleString()],
+        ],
+        sections: issues.map(developerPdfSection),
+      });
+    } catch {
+      setError("The PDF could not be exported. Please try again.");
+    } finally {
+      setExporting(false);
+    }
   }
-  return <button type="button" className="sectionTaskExport" disabled={!issues.length} onClick={exportSection}>
-    Export {title} ↓
-  </button>;
+  return <div className="sectionTaskExportControl">
+    <button type="button" className="sectionTaskExport" disabled={!issues.length || exporting} onClick={exportSection}>
+      {exporting ? "Preparing PDF…" : "Export " + title + " PDF"} ↓
+    </button>
+    {error && <p role="alert">{error}</p>}
+  </div>;
 }
 
 export function EvidencePreview({ issue }) {
