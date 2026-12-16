@@ -2819,3 +2819,30 @@ main:has(.landingPage) { padding-bottom: 24px; }
     border-top: 1px solid #dce2ce;
   }
 }
+
+/* Live audit progress uses the site's yellow accent. */
+.liveProgress {
+  border-color: #cbd99d;
+  background: linear-gradient(120deg, #f8faef, #fffefa);
+}
+.liveProgressTrack {
+  height: 12px;
+  margin: 12px 0;
+  overflow: hidden;
+  border: 1px solid #d0d8bc;
+  border-radius: 999px;
+  background: #e5e9d9;
+}
+.liveProgressFill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #a6c43c, var(--action-bg, #d5f76b));
+  transition: width 350ms ease;
+}
+.navigationProgress span {
+  background: linear-gradient(90deg, #a6c43c, var(--action-bg, #d5f76b));
+  box-shadow: 0 0 9px #a6c43c66;
+}
+@media (prefers-reduced-motion: reduce) {
+  .liveProgressFill { transition: none; }
+}

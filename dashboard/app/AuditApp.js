@@ -2153,26 +2153,16 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
                     <b>{audit.progress?.percent ?? 0}%</b>
                   </div>
                   <div
+                    className="liveProgressTrack"
                     role="progressbar"
                     aria-label="Audit progress"
                     aria-valuemin={0}
                     aria-valuemax={100}
                     aria-valuenow={audit.progress?.percent ?? 0}
-                    style={{
-                      height: 12,
-                      borderRadius: 999,
-                      overflow: "hidden",
-                      background: "var(--line, #e5e7eb)",
-                      margin: "12px 0",
-                    }}
                   >
                     <div
-                      style={{
-                        width: `${Math.min(100, Math.max(0, audit.progress?.percent ?? 0))}%`,
-                        height: "100%",
-                        background: "var(--accent, #16a36a)",
-                        transition: "width 350ms ease",
-                      }}
+                      className="liveProgressFill"
+                      style={{ width: `${Math.min(100, Math.max(0, audit.progress?.percent ?? 0))}%` }}
                     />
                   </div>
                   <p><b>{pretty(audit.progress?.stage || audit.status)}</b> · {audit.progress?.message || "Waiting for audit worker…"}</p>
