@@ -2553,3 +2553,57 @@ html { scroll-behavior: auto; scrollbar-gutter: stable; }
   outline: 3px solid #526d21;
   outline-offset: 2px;
 }
+
+/* Audit history actions share the site’s native yellow CTA styling. */
+.historyActions button,
+.compareControls > button {
+  background: var(--action-bg) !important;
+  color: var(--action-ink) !important;
+  border: 1px solid var(--action-border) !important;
+  border-radius: 10px;
+  min-height: 44px;
+  padding: 10px 15px;
+  font-family: inherit;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: normal;
+  box-shadow: none;
+}
+.historyActions button:not(:disabled):hover,
+.compareControls > button:not(:disabled):hover {
+  background: var(--action-hover) !important;
+  color: var(--action-ink) !important;
+}
+.historyActions button:focus-visible,
+.compareControls > button:focus-visible {
+  outline: 3px solid #526d21;
+  outline-offset: 3px;
+}
+.historyActions button:disabled,
+.compareControls > button:disabled {
+  background: #e6efbd !important;
+  color: #46552a !important;
+  border-color: #cbd99a !important;
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+/* Compact status and severity badges across audit reports. */
+.status, .severity,
+.aiAuditReport .status, .aiAuditReport .severity {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: max-content;
+  max-width: 100%;
+  padding: 3px 7px;
+  font-family: inherit;
+  font-size: 0.8125rem !important;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: .025em;
+  white-space: nowrap;
+  border-radius: 999px;
+}
