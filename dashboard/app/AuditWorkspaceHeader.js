@@ -28,7 +28,7 @@ export default function AuditWorkspaceHeader({ tab, onSelect, onOverview }) {
     </nav>
     <header className={"workspaceHero " + (access ? "workspaceHeroAccess" : "")}>
       <div className="workspaceHeroCopy">
-        <p className="homeEyebrow">{access ? "PAGE ACCESSIBILITY" : "AI VISIBILITY & SEO"}</p>
+        <p className="homeEyebrow">{access ? "Page accessibility" : "AI visibility & SEO"}</p>
         <h1>{access ? "Make every page easier to use." : "Understand how your site is discovered."}</h1>
         <p>{access ? "Review accessibility barriers, inspect affected elements, and plan practical fixes." : "Explore search and AI readiness signals, with evidence and clear next steps."}</p>
       </div>
@@ -37,7 +37,7 @@ export default function AuditWorkspaceHeader({ tab, onSelect, onOverview }) {
         {(access ? ["Keyboard access", "Accessible names", "Color contrast"] : ["Crawler access", "Structured data", "AI-readable content"]).map((label,i) =>
           <div className="workspacePreviewRow" key={label}><span className="workspacePreviewIcon">{access ? ["⌨","◎","◐"][i] : ["✦","{ }","↗"][i]}</span>
             <span><b>{label}</b><i><em style={{"--preview-delay": `${i * .35}s`}}/></i></span>
-            <span className="workspacePreviewCheck">✓</span></div>)}
+            <span className="workspacePreviewCheck" aria-hidden="true"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" focusable="false" aria-hidden="true"><path d="m4 10 4 4 8-9"/></svg></span></div>)}
       </div>
     </header>
 

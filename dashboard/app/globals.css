@@ -2530,3 +2530,26 @@ html { scroll-behavior: auto; scrollbar-gutter: stable; }
   padding: 10px 15px;
   white-space: normal;
 }
+
+.workspaceHeroCopy p.homeEyebrow {
+  text-transform: none;
+  letter-spacing: .04em;
+  line-height: 1.5;
+}
+.workspacePreviewCheck {
+  display: inline-flex;
+  align-items: center;
+  color: #eaff94;
+}
+
+/* Use the site’s yellow for report-section tab hover feedback. */
+.reportLensTabs button:not(:disabled):hover {
+  background: var(--action-bg, var(--signal)) !important;
+  color: #202218 !important;
+  box-shadow: none !important;
+  transform: none;
+}
+.reportLensTabs button:focus-visible {
+  outline: 3px solid #526d21;
+  outline-offset: 2px;
+}

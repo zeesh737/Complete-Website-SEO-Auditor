@@ -17,6 +17,21 @@ export default function NavigationProgress() {
   const pending = useRef(false);
 
   useEffect(() => {
+    // Next adds its live route announcer directly to the body. Give its host
+    // a named landmark so announcements remain navigable by assistive technology.
+    function labelRouteAnnouncer() {
+      for (const announcer of document.querySelectorAll("next-route-announcer")) {
+        announcer.setAttribute("role", "region");
+        announcer.setAttribute("aria-label", "Page navigation announcements");
+      }
+    }
+    labelRouteAnnouncer();
+    const observer = new MutationObserver(labelRouteAnnouncer);
+    observer.observe(document.body, { childList: true });
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
     function finish() {
       clearTimeout(showTimer.current);
       clearTimeout(hideTimer.current);
