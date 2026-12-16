@@ -81,7 +81,7 @@ export function SectionTaskExport({ issues, title, filename, websiteUrl }) {
   }
   return <div className="sectionTaskExportControl">
     <button type="button" className="sectionTaskExport" disabled={!issues.length || exporting} onClick={exportSection}>
-      {exporting ? "Preparing PDF…" : "Export " + title + " PDF"} ↓
+      {exporting ? "Preparing PDF…" : "Export " + title} ↓
     </button>
     {error && <p role="alert">{error}</p>}
   </div>;
