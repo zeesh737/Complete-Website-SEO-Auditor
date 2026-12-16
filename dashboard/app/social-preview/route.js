@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 
-export const runtime = "edge";
+export const runtime = "nodejs";
 
 export function GET(request) {
   const section = new URL(request.url).searchParams.get("section");
