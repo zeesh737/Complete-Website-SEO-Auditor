@@ -2846,3 +2846,30 @@ main:has(.landingPage) { padding-bottom: 24px; }
 @media (prefers-reduced-motion: reduce) {
   .liveProgressFill { transition: none; }
 }
+
+/* Keep the main Lighthouse gauge consistent with its category gauges. */
+.lighthouseReport .psiLargeGauge {
+  --large-score-color: #0c6;
+  --large-score-track: #e5f7ef;
+  --large-score-text: #188038;
+  background: conic-gradient(
+    var(--large-score-color) 0deg var(--score-angle),
+    var(--large-score-track) var(--score-angle) 360deg
+  );
+}
+.lighthouseReport .psiLargeGauge.warn {
+  --large-score-color: #fa3;
+  --large-score-track: #fff1d6;
+  --large-score-text: #925000;
+}
+.lighthouseReport .psiLargeGauge.bad {
+  --large-score-color: #f33;
+  --large-score-track: #ffe3e3;
+  --large-score-text: #c5221f;
+}
+.lighthouseReport .psiLargeGauge.neutral {
+  --large-score-color: #9aa0a6;
+  --large-score-track: #f1f3f4;
+  --large-score-text: #5f6368;
+}
+.lighthouseReport .psiLargeGauge span { color: var(--large-score-text); }

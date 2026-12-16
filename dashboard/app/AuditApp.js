@@ -1496,6 +1496,13 @@ export default function AuditApp({ initialView = null }) {
   const [issueSeverity, setIssueSeverity] = useState("all");
   const [sharedReport, setSharedReport] = useState(null);
   const [sharedReportError, setSharedReportError] = useState("");
+  const historyOpenScrollRef = useRef(false);
+  useEffect(() => {
+    if (tab !== "ai" || aiSection !== "audit" || !historyOpenScrollRef.current) return;
+    historyOpenScrollRef.current = false;
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [tab, aiSection]);
+
   const pollTimerRef = useRef(null);
   const pollFailuresRef = useRef(0);
   const historyRequest = useRef({ pending: null, failures: 0, nextAt: 0 });
@@ -2414,6 +2421,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
                         <div className="historyActions">
                           <button
                             onClick={() => {
+                              historyOpenScrollRef.current = true;
                               setTab("ai");
                               setAiSection("audit");
                               open(a.id);
