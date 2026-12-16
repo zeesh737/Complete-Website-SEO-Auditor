@@ -2665,10 +2665,22 @@ main:has(.landingPage) { padding-bottom: 24px; }
 /* Keep status and severity pills compact. */
 .status, .severity,
 .aiAuditReport .status, .aiAuditReport .severity {
-  padding: 0 4px;
-  font-size: 0.625rem !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: max-content;
+  max-width: 100%;
+  min-height: 20px;
+  padding: 3px 8px;
+  border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 0.5625rem !important;
+  font-weight: 700;
   line-height: 1.2;
-  letter-spacing: .015em;
+  letter-spacing: .025em;
+  white-space: nowrap;
+  vertical-align: middle;
 }
 
 /* Align footer content with the main page and navigation. */
@@ -2729,4 +2741,81 @@ main:has(.landingPage) { padding-bottom: 24px; }
   border-color: var(--action-border) !important;
   color: var(--action-ink) !important;
   box-shadow: none !important;
+}
+
+.historyConnectionNotice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid #d8dfb5;
+  border-radius: 10px;
+  background: #f4f6e9;
+  color: #384426;
+}
+
+/* Homepage audit limitations. */
+.landingPage .homeDisclaimers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0;
+  margin: 14px 2px 0;
+  padding: 16px 20px;
+  border: 1px solid #dce2ce;
+  border-radius: 14px;
+  background: linear-gradient(115deg, #f8faef, #fafbf6 55%, #f5f7ed);
+}
+.landingPage .homeDisclaimers p {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  margin: 0;
+  padding: 0 20px 0 0;
+  color: #344054;
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+.landingPage .homeDisclaimers p + p {
+  padding: 0 0 0 20px;
+  border-top: 0;
+  border-left: 1px solid #dce2ce;
+}
+.landingPage .homeDisclaimerLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  color: #28351d;
+  font-family: inherit;
+  font-size: 0.9375rem;
+  font-weight: 750;
+  letter-spacing: normal;
+  line-height: 1.4;
+  text-transform: none;
+}
+.landingPage .homeDisclaimerLabel::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  border: 1px solid #a5c442;
+  border-radius: 3px;
+  background: var(--action-bg, #d5f76b);
+}
+@media (max-width: 650px) {
+  .landingPage .homeDisclaimers {
+    grid-template-columns: 1fr;
+    padding: 14px 16px;
+  }
+  .landingPage .homeDisclaimers p { padding: 0; }
+  .landingPage .homeDisclaimers p + p {
+    margin-top: 12px;
+    padding: 12px 0 0;
+    border-left: 0;
+    border-top: 1px solid #dce2ce;
+  }
 }
