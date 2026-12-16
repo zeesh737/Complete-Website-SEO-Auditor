@@ -2155,11 +2155,11 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
           </div>
         </section>
 
-        <div className="landingBottom"><span className="bottomSpark" aria-hidden="true">✳</span><div><b>Better websites start with knowing what to improve.</b><p>Run an audit to get practical recommendations grounded in what it can check.</p></div><button type="button" onClick={() => { openWorkspace("ai"); }}>Run your first audit <ActionIcon name="right"/></button></div>
+        <div className="landingBottom"><span className="bottomSpark" aria-hidden="true">✳</span><div><b>Better websites start with knowing what to improve.</b><p>Run an audit to get practical recommendations grounded in what it can check.</p></div><button type="button" className="landingBottomAction" onClick={() => { openWorkspace("ai"); }}>Run your first audit <ActionIcon name="right"/></button></div>
         <div className="landingBottom compareBottomBanner">
           <span className="bottomSpark" aria-hidden="true">↔</span>
           <div><b>See how your site compares.</b><p>Benchmark two websites side by side across AI visibility, technical SEO, and performance.</p></div>
-          <Link className="homeNavCta" href="/compare">Compare sites <ActionIcon name="right"/></Link>
+          <Link className="homeNavCta landingBottomAction" href="/compare">Compare sites <ActionIcon name="right"/></Link>
         </div>
         <div className="homeDisclaimers" role="group" aria-label="Audit limitations">
           <p><span className="homeDisclaimerLabel">AUDIT SCOPE</span><span>Automated findings are signals to guide review, not guarantees of rankings, citations, legal compliance, or full accessibility.</span></p>

@@ -2513,3 +2513,20 @@ html { scroll-behavior: auto; scrollbar-gutter: stable; }
   max-height: none;
 }
 .clientReportPage .tableWrap { overflow-x: auto; }
+
+/* Match the audit and comparison calls to action in the homepage banners. */
+.landingPage .landingBottom .landingBottomAction {
+  font-family: inherit;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 10px 15px;
+  white-space: normal;
+}
