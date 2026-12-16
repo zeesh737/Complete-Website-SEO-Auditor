@@ -24,16 +24,56 @@ function indexability(p) {
   if (p.statusCode !== 200) return "Review HTTP status";
   return /\b(noindex|none)\b/i.test(p.robotsMeta || "") ? "Noindex directive" : "No noindex in HTML";
 }
-export function exportTask(issue) {
-  const urls = (issue.affectedUrls || []).map(u => `- ${u}`).join("\n") || "- No affected URL recorded";
-  const evidence = JSON.stringify(issue.evidence || {}, null, 2).replaceAll("`", "’");
-  const body = `# ${issue.title}\n\n- Severity: ${issue.severity || "Not rated"}\n- Category: ${clean(issue.category)}\n- Effort: ${issue.effort || "Not estimated"}\n\n## Why it matters\n\n${issue.description || "Review the evidence below."}\n\n## Affected URLs\n\n${urls}\n\n## Evidence\n\n\`\`\`json\n${evidence}\n\`\`\`\n\n## Suggested fix\n\n${issue.recommendation || "Review the affected pages."}\n\n${(issue.implementationSteps || []).map((s, i) => `${i + 1}. ${s}`).join("\n")}\n\n${issue.codeExample ? "## Example code\n\n\`\`\`html\n" + issue.codeExample + "\n\`\`\`\n\n" : ""}## Verification\n\n${issue.verification || "Re-run the audit and confirm the finding no longer appears."}\n`;
-  const url = URL.createObjectURL(new Blob([body], {type:"text/markdown;charset=utf-8"}));
-  const a = document.createElement("a"); a.href = url; a.download = (issue.title || "audit-task").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 70) + ".md";
-  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+function fencedBlock(value, language = "") {
+  const text = String(value ?? "");
+  const runs = text.match(/`+/g) || [];
+  const fence = "`".repeat(Math.max(3, ...runs.map(run => run.length + 1)));
+  return fence + language + "\n" + text + "\n" + fence;
 }
-export function TaskExport({ issue }) {
-  return <button type="button" className="secondaryButton" onClick={() => exportTask(issue)}>Export developer task ↓</button>;
+
+function developerTaskMarkdown(issue, index) {
+  const urls = (issue.affectedUrls || []).map(url => "- " + url).join("\n") || "- No affected URL recorded";
+  const steps = (issue.implementationSteps || []).map((step, i) => (i + 1) + ". " + step).join("\n");
+  const heading = index == null ? "# " : "## " + (index + 1) + ". ";
+  return [
+    heading + (issue.title || "Audit finding"),
+    "- Severity: " + (issue.severity || "Not rated"),
+    "- Category: " + clean(issue.category || "Uncategorized"),
+    "- Status: " + (issue.status || "open"),
+    "- Effort: " + (issue.effort || "Not estimated"),
+    ...(issue.scoreImpact == null ? [] : ["- Potential score impact: " + issue.scoreImpact + " (heuristic)"]),
+    "\n### Why it matters\n\n" + (issue.description || "Review the evidence below."),
+    "\n### Affected URLs\n\n" + urls,
+    "\n### Suggested fix\n\n" + (issue.recommendation || "Review the affected pages."),
+    ...(steps ? ["\n### Implementation steps\n\n" + steps] : []),
+    ...(issue.codeExample ? ["\n### Example code\n\n" + fencedBlock(issue.codeExample, "html")] : []),
+    "\n### Verification\n\n" + (issue.verification || "Re-run the audit and confirm the finding no longer appears."),
+    "\n### Evidence\n\n" + fencedBlock(JSON.stringify(issue.evidence || {}, null, 2), "json"),
+    "\n### Complete finding data\n\n" + fencedBlock(JSON.stringify(issue, null, 2), "json"),
+  ].join("\n") + "\n";
+}
+
+function downloadDeveloperMarkdown(body, filename) {
+  const url = URL.createObjectURL(new Blob([body], {type:"text/markdown;charset=utf-8"}));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename + ".md";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function SectionTaskExport({ issues, title, filename, websiteUrl }) {
+  function exportSection() {
+    const intro = "# " + title + "\n\n" +
+      (websiteUrl ? "Website: " + websiteUrl + "\n\n" : "") +
+      "Findings included: " + issues.length + "\n\n";
+    downloadDeveloperMarkdown(intro + issues.map((issue, index) => developerTaskMarkdown(issue, index)).join("\n---\n\n"), filename);
+  }
+  return <button type="button" className="sectionTaskExport" disabled={!issues.length} onClick={exportSection}>
+    Export {title} ↓
+  </button>;
 }
 
 export function EvidencePreview({ issue }) {
@@ -68,7 +108,7 @@ function PageExplorer({ pages, issues }) {
         <details><summary>Structured data</summary><EvidenceData value={page.structuredData || []}/></details>
         <h4>Captured element evidence</h4>
         {page.elementEvidence?.length ? page.elementEvidence.map((e, i) => <div className="elementEvidence" key={i}><b>{e.type}</b><pre><code>{e.html}</code></pre></div>) : <p className="muted">No element snippets were saved. Run a new audit to collect them.</p>}
-        <h4>Findings linked to this URL</h4>{related.length ? related.map(i => <div key={i._id} className="elementEvidence"><b>{i.title}</b><p>{i.description}</p><TaskExport issue={i}/></div>) : <p>No findings explicitly linked to this URL.</p>}
+        <h4>Findings linked to this URL</h4>{related.length ? related.map(i => <div key={i._id} className="elementEvidence"><b>{i.title}</b><p>{i.description}</p></div>) : <p>No findings explicitly linked to this URL.</p>}
       </>}
     </div></div>
   </section>;

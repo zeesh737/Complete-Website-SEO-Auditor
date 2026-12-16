@@ -12,7 +12,7 @@ import AuditWorkspaceHeader from "./AuditWorkspaceHeader";
 import HomeComparisonSection from "./HomeComparisonSection";
 import HeroParticles from "./DeferredHeroParticles";
 const IntelligenceWorkspace = dynamic(() => import("./IntelligenceWorkspace"));
-const TaskExport = dynamic(() => import("./IntelligenceWorkspace").then(module => module.TaskExport));
+const SectionTaskExport = dynamic(() => import("./IntelligenceWorkspace").then(module => module.SectionTaskExport));
 const EvidencePreview = dynamic(() => import("./IntelligenceWorkspace").then(module => module.EvidencePreview));
 const cats = [
   "ai_visibility",
@@ -2043,6 +2043,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
     const matchesText = !issueQuery || `${i.title} ${i.description} ${i.category}`.toLowerCase().includes(issueQuery.toLowerCase());
     return matchesCategory && matchesText && (issueSeverity === "all" || i.severity === issueSeverity) && (issueStatus === "all" || (i.status || "open") === issueStatus);
   });
+  const technicalIssues = issues.filter((issue) => issue.category !== "ai_visibility");
   const visibleAiIssues = visibleIssues("ai");
   const visibleTechnicalIssues = visibleIssues("technical");
   const priorityIssues = issues.filter((issue) => (issue.status || "open") === "open").slice().sort((a, b) => {
@@ -2328,7 +2329,10 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
                 <div className="issueFilters"><input type="search" value={issueQuery} onChange={(e) => setIssueQuery(e.target.value)} placeholder="Search findings or categories" aria-label="Search findings"/><select value={issueSeverity} onChange={(e) => setIssueSeverity(e.target.value)} aria-label="Filter findings by severity"><option value="all">All severities</option>{["critical","high","medium","low"].map((s) => <option key={s} value={s}>{pretty(s)}</option>)}</select><select value={issueStatus} onChange={(e) => setIssueStatus(e.target.value)} aria-label="Filter findings by status"><option value="all">All statuses</option>{["open","fixed","ignored"].map((s) => <option key={s} value={s}>{pretty(s)}</option>)}</select><button className="secondaryButton" onClick={() => {setIssueQuery("");setIssueSeverity("all");setIssueStatus("all");}}>Clear filters</button></div>
               </section>}
               <section className="card" id="ai-priority-plan">
-                <h2>Priority AI visibility improvement plan</h2>
+                <div className="sectionHeading">
+                  <h2>Priority AI visibility improvement plan</h2>
+                  {recs.length > 0 && <SectionTaskExport issues={recs} title="AI visibility plan" filename="ai-visibility-improvement-plan" websiteUrl={audit.websiteUrl}/>}
+                </div>
                 {visibleAiIssues.length === 0 ? (
                   <p>
                     {recs.length === 0 ? "No AI visibility recommendations were generated from the tested signals. Review test coverage before concluding the site is fully optimized." : "No AI findings match these filters. Clear filters to see all AI findings."}
@@ -2346,7 +2350,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
                       </div>
                       <div className="issueStatusRow"><span>Issue status</span><select aria-label={`Status for ${r.title}`} value={r.status || "open"} onChange={(e) => updateIssueStatus(r, e.target.value)}><option value="open">Open</option><option value="fixed">Fixed</option><option value="ignored">Ignored</option></select></div>
                       <p>{r.description}</p>
-                      <TaskExport issue={r}/><EvidencePreview issue={r}/>
+                      <EvidencePreview issue={r}/>
                       <p>
                         <b>Recommended fix:</b> {r.recommendation}
                       </p>
@@ -2384,7 +2388,10 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
                   ))
                 )}
               <section className="technicalPlanSection" aria-labelledby="technical-plan-heading">
-                <h3 id="technical-plan-heading" className="planSubheading">SEO &amp; technical issues</h3>
+                <div className="sectionHeading">
+                  <h3 id="technical-plan-heading" className="planSubheading">SEO &amp; technical issues</h3>
+                  {technicalIssues.length > 0 && <SectionTaskExport issues={technicalIssues} title="SEO & technical issues" filename="seo-technical-issues" websiteUrl={audit.websiteUrl}/>}
+                </div>
                 {visibleTechnicalIssues.length === 0 ? (
                   <p className="muted">No technical findings match these filters.</p>
                 ) : (
@@ -2392,7 +2399,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
                     <article className="recommendation" key={issue._id || issue.title}>
                       <div className="rowBetween"><h4>{visibleAiIssues.length + index + 1}. {issue.title} <span className={`severity ${issue.severity}`}>{pretty(issue.severity)}</span></h4><select aria-label={`Status for ${issue.title}`} value={issue.status || "open"} onChange={(e) => updateIssueStatus(issue, e.target.value)}><option value="open">Open</option><option value="fixed">Fixed</option><option value="ignored">Ignored</option></select></div>
                       <p>{issue.description}</p>
-                      <TaskExport issue={issue}/><EvidencePreview issue={issue}/>
+                      <EvidencePreview issue={issue}/>
                       <p><b>Recommended fix:</b> {issue.recommendation}</p>
                     </article>
                   ))
