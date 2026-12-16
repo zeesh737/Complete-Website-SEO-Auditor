@@ -2607,3 +2607,28 @@ html { scroll-behavior: auto; scrollbar-gutter: stable; }
   white-space: nowrap;
   border-radius: 999px;
 }
+
+.sectionTaskExport {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 15px;
+  border: 1px solid var(--action-border);
+  border-radius: 10px;
+  background: var(--action-bg);
+  color: var(--action-ink);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sectionTaskExport:hover:not(:disabled) {
+  background: var(--action-hover);
+  color: var(--action-ink);
+}
+.sectionTaskExport:focus-visible {
+  outline: 3px solid #526d21;
+  outline-offset: 3px;
+}
+.sectionTaskExport:disabled { opacity: .65; cursor: not-allowed; }
