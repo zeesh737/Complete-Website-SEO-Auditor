@@ -36,6 +36,7 @@ export default function HomeComparisonSection() {
           <span>Website {i ? "B" : "A"}</span><div className="homeCompareBar"><i style={{width: signal.scores[i] + "%"}}/></div><b>{signal.scores[i]}/100</b>
         </div>)}
       </div>
+
     </div>
   </section>;
 }
