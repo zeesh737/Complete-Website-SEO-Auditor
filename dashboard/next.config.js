@@ -12,5 +12,14 @@ const securityHeaders = [
 ];
 module.exports = {
   output: "standalone",
+  async rewrites() {
+    return {
+      beforeFiles: [
+        { source: "/", has: [{ type: "query", key: "view", value: "audit|accessibility" }], destination: "/legacy-audit-redirect" }
+      ],
+      afterFiles: [],
+      fallback: []
+    };
+  },
   async headers() { return [{ source: "/:path*", headers: securityHeaders }]; }
 };
