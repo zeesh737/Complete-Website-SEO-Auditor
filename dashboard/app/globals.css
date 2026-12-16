@@ -2318,3 +2318,33 @@ html { scroll-behavior: auto; scrollbar-gutter: stable; }
 .homeFaqList summary > span { color: #354322; }
 
 .homeWorkflowSteps summary > span { color: #354322; }
+
+/* Give compact controls a generous pointer target without enlarging their icons. */
+.homeNav .homeNavBrand,
+.homeNav .homeNavLinks a,
+.homeNav .homeNavActions :is(a, button),
+.homeNav .homeNavCompare, .homeNav .homeNavCta,
+.lensSwitch button, .secondaryTabs button, .workspaceOverview,
+.landingCard .landingCardAction, .landingBottom :is(a, button),
+.homeSignalAction, .card form > button, .card form > .secondaryButton {
+  min-height: 44px;
+  min-width: 44px;
+}
+.homeNav .homeNavLinks a { display: inline-flex; align-items: center; }
+.homeNav .homeNavBrand, .homeNav .homeNavCompare, .homeNav .homeNavCta {
+  display: inline-flex;
+  align-items: center;
+}
+.headlessToggle, .homeFaqList summary, .homeWorkflowSteps summary { min-height: 44px; }
+.publicReading p, .homeFaqList details > p, .homeWorkflowSteps details > p {
+  line-height: 1.6;
+}
+/* Keep error messages readable even against white surfaces. */
+.error, .card .error { color: #8f1d14; }
+/* On narrow screens the SEO chip can overlap the hero controls. */
+@media (max-width: 650px) {
+  .heroWordSlot.heroWordSeo { display: none; }
+}
+@media (min-width: 651px) and (max-width: 900px) {
+  .heroWordSlot.heroWordAccess { display: none; }
+}
