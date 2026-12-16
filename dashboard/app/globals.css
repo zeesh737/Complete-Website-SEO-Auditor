@@ -2159,3 +2159,57 @@ html { scroll-behavior: auto; scrollbar-gutter: stable; }
   .homeNav .homeNavActions .actionIcon { width: 11px; height: 11px; flex-basis: 11px; }
   .mobileNavToggle { width: 32px; height: 34px; }
 }
+
+/* A shared, restrained palette for the homepage's editorial sections. */
+.landingPage {
+  --home-ink: #252a32;
+  --home-muted: #505966;
+  --home-accent: #52672e;
+  --home-accent-soft: #edf3df;
+  --home-border: #d9dce1;
+}
+.landingPage .homeSection .homeEyebrow,
+.landingPage .homeCapabilities .landingCardLabel {
+  color: var(--home-accent);
+  font-family: var(--font-geist-mono), monospace;
+  font-weight: 700;
+  letter-spacing: .11em;
+}
+.landingPage .homeSectionIntro h2,
+.landingPage .homeCapabilities .landingCard h3 { color: var(--home-ink); }
+.landingPage .homeSectionIntro > p:last-child,
+.landingPage .homeSectionIntro > div > p:last-child,
+.landingPage .homeCapabilities .landingCard p { color: var(--home-muted); }
+.landingPage .homeCapabilities .landingCard {
+  background: #fff;
+  border-color: var(--home-border);
+  box-shadow: 0 8px 22px #252a3209;
+}
+.landingPage .homeCapabilities .landingCard::before { background: var(--home-accent); height: 2px; }
+.landingPage .homeCapabilities .landingCard::after { display: none; }
+.landingPage .homeCapabilities .landingCard .landingCardIcon {
+  background: var(--home-accent-soft);
+  color: var(--home-accent);
+}
+.landingPage .homeCapabilities .homeCardSignals span {
+  background: #f6f7f4;
+  border-color: var(--home-border);
+  color: var(--home-muted);
+}
+.landingPage .homeCapabilities .homeCardSignals span::before { background: var(--home-accent); }
+.landingPage .homeSectionBadge {
+  background: #f6f7f4;
+  border-color: var(--home-border);
+  color: var(--home-accent);
+}
+.landingPage .homeSectionBadge i { color: var(--home-accent); }
+.landingPage .homeCapabilities .landingCard .landingCardAction {
+  background: #f6f7f4 !important;
+  border-color: var(--home-border) !important;
+  color: var(--home-ink) !important;
+}
+.landingPage .homeCapabilities .landingCard .landingCardAction:hover {
+  background: var(--home-accent-soft) !important;
+  border-color: #a9ba84 !important;
+  color: var(--home-accent) !important;
+}
