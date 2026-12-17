@@ -3045,3 +3045,15 @@ html[data-shared-report="loading"] .sharedReportLoading {
 @media (prefers-reduced-motion: reduce) {
   .sharedReportSpinner { animation: none; }
 }
+
+.auditOpeningScreen.sharedReportLoading {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  max-width: none;
+  padding: 24px;
+  background: #f5f4f0;
+  color: #202218;
+  text-align: center;
+}
