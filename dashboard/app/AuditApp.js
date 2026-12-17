@@ -1494,6 +1494,7 @@ export default function AuditApp({ initialView = null }) {
   const [issueQuery, setIssueQuery] = useState("");
   const [issueStatus, setIssueStatus] = useState("all");
   const [issueSeverity, setIssueSeverity] = useState("all");
+  const [openingReport, setOpeningReport] = useState(false);
   const [sharedReport, setSharedReport] = useState(null);
   const [sharedReportError, setSharedReportError] = useState("");
   const historyOpenScrollRef = useRef(false);
@@ -1564,8 +1565,10 @@ export default function AuditApp({ initialView = null }) {
         setPages(p);
         setIssues(i);
         setBusy(false);
+        setOpeningReport(false);
         historyLoad();
       } else {
+        setOpeningReport(false);
         setBusy(true);
         if (pollTimerRef.current) window.clearTimeout(pollTimerRef.current);
         pollTimerRef.current = window.setTimeout(() => open(id), 3500);
@@ -1575,6 +1578,7 @@ export default function AuditApp({ initialView = null }) {
       // or is busy. Keep the audit attached and retry instead of abandoning it.
       if (e.status && e.status < 500) {
         setError(e.message);
+        setOpeningReport(false);
         setBusy(false);
         return;
       }
@@ -1971,6 +1975,13 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
   const completedHistory = history.filter((a) => a.status === "completed");
   const compareOlder = history.find((a) => a.id === compareIds.older);
   const compareOptions = completedHistory.filter((a) => a.id !== compareIds.older && (!compareOlder || domainOf(a.websiteUrl) === domainOf(compareOlder.websiteUrl)));
+  if (openingReport) return <main className="sharedReportLoading auditOpeningScreen" role="status" aria-live="polite">
+    <div className="sharedReportLoadingContent">
+      <span className="sharedReportSpinner" aria-hidden="true" />
+      <h1>Loading your report</h1>
+      <p>{error || "Preparing your audit report."}</p>
+    </div>
+  </main>;
   if (sharedReport) return <ClientReportView report={sharedReport}/>;
   if (sharedReportError) return <main className="clientReportPage"><section className="card"><p className="eyebrow">SHARED CLIENT REPORT</p><h1>Report unavailable</h1><p className="muted">{sharedReportError}</p><a href={window.location.pathname}>Open audit tool</a></section></main>;
   return (
@@ -2429,6 +2440,8 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
                           <button
                             onClick={() => {
                               historyOpenScrollRef.current = true;
+                              setError("");
+                              setOpeningReport(true);
                               setTab("ai");
                               setAiSection("audit");
                               open(a.id);
