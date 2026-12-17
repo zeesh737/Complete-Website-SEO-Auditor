@@ -852,7 +852,8 @@ input:focus,select:focus,textarea:focus{outline:3px solid #6941e82a!important;bo
 .buddyOption input[type="checkbox"]{width:18px;min-width:18px;height:18px;min-height:18px;flex:0 0 18px;margin:1px 0 0;padding:0;accent-color:var(--accent)}
 .lensSelector input[type="checkbox"]{width:18px;min-width:18px;height:18px;min-height:18px;flex:0 0 18px;margin:1px 0 0;padding:0;accent-color:var(--accent)}
 .buddyOption span{min-width:0;overflow-wrap:anywhere}
-.buddyOption:focus-within,.lensSelector:focus-within{outline:3px solid #9bc9ff;outline-offset:2px}
+.buddyOption:focus-within{outline:3px solid #9bc9ff;outline-offset:2px}
+.lensSelector:has(input:focus-visible){outline:3px solid #61782c;outline-offset:2px}
 .buddyPrivacy,.buddyLimit{margin:0;color:var(--muted);font-size:0.75rem;line-height:1.65}
 .buddyLimit{padding:12px 14px;border-left:3px solid #16815e;border-radius:0 9px 9px 0;background:#f1f8f4;color:#23483a}
 .buddyProgress{padding:14px;border-radius:10px;background:#f2f6fc}
@@ -3007,4 +3008,40 @@ main:has(.landingPage) { padding-bottom: 24px; }
     transition: none;
     filter: none;
   }
+}
+
+/* The checkbox card shows a focus ring only for keyboard navigation. */
+.lensSelector input[type="checkbox"]:focus {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+/* The URL fragment is known before hydration. Keep the workspace hidden until the report is ready. */
+.sharedReportLoading { display: none; }
+html[data-shared-report="loading"] body > :not(.sharedReportLoading) { display: none !important; }
+html[data-shared-report="loading"] .sharedReportLoading {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 24px;
+  background: #f5f4f0;
+  color: #202218;
+  text-align: center;
+}
+.sharedReportLoadingContent h1 { margin: 18px 0 5px; font-size: 1.35rem; }
+.sharedReportLoadingContent p { margin: 0; color: #526078; }
+.sharedReportSpinner {
+  display: inline-block;
+  width: 38px;
+  height: 38px;
+  border: 3px solid #dfe4d2;
+  border-top-color: #78972d;
+  border-right-color: #b6d843;
+  border-radius: 50%;
+  animation: sharedReportSpin .8s linear infinite;
+}
+@keyframes sharedReportSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .sharedReportSpinner { animation: none; }
 }
