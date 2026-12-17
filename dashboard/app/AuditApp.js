@@ -1863,7 +1863,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
     runAudit(name);
   }
   useEffect(() => {
-    if (initialView || window.location.hash.startsWith("#client-report=")) historyLoad();
+    if (initialView && !window.location.hash.startsWith("#client-report=")) historyLoad();
   }, [initialView, historyLoad]);
 
   useEffect(() => {
@@ -1871,7 +1871,10 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
   }, []);
   useEffect(() => {
     const match = window.location.hash.match(/^#client-report=([A-Za-z0-9_-]+)$/);
-    if (!match) return;
+    if (!match) {
+      if (window.location.hash.startsWith("#client-report=")) setSharedReportError("This shared audit report link is invalid.");
+      return;
+    }
     let active = true;
     const token = match[1];
     if (token.startsWith("s_")) {
@@ -1883,10 +1886,14 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
       try {
         const report = decodeShareToken(token);
         if (report.version === 1 && ["ai", "accessibility"].includes(report.type)) setSharedReport(report);
+        else setSharedReportError("This shared audit report link is invalid.");
       } catch { if (active) setSharedReportError("This shared audit report link is invalid."); }
     }
     return () => { active = false; };
   }, []);
+  useEffect(() => {
+    if (sharedReport || sharedReportError) delete document.documentElement.dataset.sharedReport;
+  }, [sharedReport, sharedReportError]);
   useEffect(() => {
     if (!trendSite && history.length) setTrendSite(domainOf(history.find((a) => a.status === "completed")?.websiteUrl));
   }, [history, trendSite]);

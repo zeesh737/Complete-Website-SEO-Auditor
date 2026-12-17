@@ -16,7 +16,16 @@ export const metadata = {
 };
 
 export default function RootLayout({ children }) {
-  return <html lang="en"><body id="page-top" className={`${GeistSans.variable} ${GeistMono.variable}`}>
+  return <html lang="en" suppressHydrationWarning><head>
+    <script dangerouslySetInnerHTML={{ __html: `if(location.hash.startsWith("#client-report="))document.documentElement.dataset.sharedReport="loading";` }} />
+  </head><body id="page-top" className={`${GeistSans.variable} ${GeistMono.variable}`}>
+    <div className="sharedReportLoading" role="status" aria-live="polite">
+      <div className="sharedReportLoadingContent">
+        <span className="sharedReportSpinner" aria-hidden="true" />
+        <h1>Loading your report</h1>
+        <p>Preparing your shared audit report.</p>
+      </div>
+    </div>
     <Suspense fallback={null}><NavigationProgress /></Suspense>
     {children}
     <footer className="siteFooter">
