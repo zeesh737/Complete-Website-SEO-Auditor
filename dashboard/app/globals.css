@@ -2899,3 +2899,17 @@ main:has(.landingPage) { padding-bottom: 24px; }
   color: #34451e;
   font-weight: 700;
 }
+
+/* Compact labels for priority and check results. */
+.status, .severity,
+.aiAuditReport .status, .aiAuditReport .severity,
+.clientReportPage .status, .clientReportPage .severity {
+  font-size: 0.5rem !important;
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: 0;
+  padding: 3px 7px;
+  min-height: 0;
+  height: auto;
+  border-width: 1px;
+}
