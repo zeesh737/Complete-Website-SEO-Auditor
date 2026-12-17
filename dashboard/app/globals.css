@@ -2913,3 +2913,98 @@ main:has(.landingPage) { padding-bottom: 24px; }
   height: auto;
   border-width: 1px;
 }
+
+/* Footer link feedback */
+.siteFooter .siteFooterLinks a {
+  transition: background-color .2s ease, border-color .2s ease, box-shadow .2s ease, transform .2s ease;
+}
+.siteFooter .siteFooterLinks :is(.siteFooterIcon, .siteFooterArrow) {
+  transition: color .2s ease, background-color .2s ease, border-color .2s ease, transform .2s ease;
+}
+.siteFooter .siteFooterLinks a:is(:hover, :focus-visible) {
+  background: #dcff6212;
+  border-color: #dcff6280;
+  box-shadow: 0 5px 18px #00000024;
+  transform: translateY(-2px);
+}
+.siteFooter .siteFooterLinks a:is(:hover, :focus-visible) .siteFooterIcon {
+  background: #dcff6220;
+  border-color: #dcff6266;
+  color: #dcff62;
+}
+.siteFooter .siteFooterLinks a:is(:hover, :focus-visible) .siteFooterArrow {
+  color: #dcff62;
+  transform: translateX(3px);
+}
+.siteFooter .siteFooterLinks a:focus-visible {
+  outline: 2px solid #dcff62;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .siteFooter .siteFooterLinks a,
+  .siteFooter .siteFooterLinks :is(.siteFooterIcon, .siteFooterArrow) { transition: none; }
+  .siteFooter .siteFooterLinks a:is(:hover, :focus-visible),
+  .siteFooter .siteFooterLinks a:is(:hover, :focus-visible) .siteFooterArrow { transform: none; }
+}
+
+
+
+/* Floating return control */
+.backToTop {
+  position: fixed;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 1px solid #b8d94a;
+  border-radius: 15px;
+  background: #dcff62;
+  color: #202218;
+  box-shadow: 0 5px 18px #20221830;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(12px) scale(.94);
+  transition: opacity .24s ease, transform .24s ease, visibility .24s, background-color .2s ease, box-shadow .2s ease;
+}
+.backToTop.isVisible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+}
+.backToTop svg { width: 22px; height: 22px; transition: transform .2s ease; }
+.backToTop.isVisible:hover, .backToTop.isVisible:focus-visible {
+  background: #e8ff94;
+  box-shadow: 0 7px 22px #20221840;
+  transform: translateY(-3px);
+}
+.backToTop:is(:hover, :focus-visible) svg { transform: translateY(-3px); }
+.backToTop:focus-visible { outline: 3px solid #52672e; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  .backToTop, .backToTop svg { transition: none; }
+  .backToTop.isVisible:hover, .backToTop.isVisible:focus-visible,
+  .backToTop:is(:hover, :focus-visible) svg { transform: none; }
+}
+
+/* Match the header mark to the footer’s gentle hover tilt. */
+.homeNav .homeNavBrand .homeBrandMark.siteBrandMark {
+  transition: transform .25s ease, filter .25s ease;
+}
+.homeNav .homeNavBrand:is(:hover, :focus-visible) .homeBrandMark.siteBrandMark {
+  transform: translateY(-2px) rotate(-4deg);
+  filter: drop-shadow(0 3px 6px #b8df5944);
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .homeNav .homeNavBrand .homeBrandMark.siteBrandMark,
+  .homeNav .homeNavBrand:is(:hover, :focus-visible) .homeBrandMark.siteBrandMark {
+    transform: none;
+    transition: none;
+    filter: none;
+  }
+}

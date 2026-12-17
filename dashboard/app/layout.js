@@ -3,6 +3,7 @@ import { siteOrigin } from './siteStructuredData';
 import { publicMetadata } from './publicMetadata';
 import { Suspense } from 'react';
 import NavigationProgress from './NavigationProgress';
+import BackToTop from './BackToTop';
 import { GeistSans } from 'geist/font/sans';
 import { GeistMono } from 'geist/font/mono';
 
@@ -15,7 +16,7 @@ export const metadata = {
 };
 
 export default function RootLayout({ children }) {
-  return <html lang="en"><body className={`${GeistSans.variable} ${GeistMono.variable}`}>
+  return <html lang="en"><body id="page-top" className={`${GeistSans.variable} ${GeistMono.variable}`}>
     <Suspense fallback={null}><NavigationProgress /></Suspense>
     {children}
     <footer className="siteFooter">
@@ -32,5 +33,6 @@ export default function RootLayout({ children }) {
       </div>
       <div className="siteFooterBottom"><span>Audit Studio | Website SEO, AI Visibility & Accessibility Auditor</span><span>Discovery · SEO · Accessibility</span></div>
     </footer>
+    <BackToTop />
   </body></html>;
 }
