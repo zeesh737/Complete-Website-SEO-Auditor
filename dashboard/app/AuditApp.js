@@ -6,7 +6,7 @@ import { copyrightHolder, developerEmail, portfolioUrl, copyrightNotice } from "
 import EvidenceData from "./EvidenceData";
 import { homepageFaq, publicStructuredData, serializeStructuredData } from "./siteStructuredData";
 import SiteNavigation from "./SiteNavigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -1498,11 +1498,14 @@ export default function AuditApp({ initialView = null }) {
   const [sharedReport, setSharedReport] = useState(null);
   const [sharedReportError, setSharedReportError] = useState("");
   const historyOpenScrollRef = useRef(false);
-  useEffect(() => {
-    if (tab !== "ai" || aiSection !== "audit" || !historyOpenScrollRef.current) return;
+  useLayoutEffect(() => {
+    if (tab !== "ai" || aiSection !== "audit" || openingReport || !audit || !historyOpenScrollRef.current) return;
+    const report = document.getElementById("ai-audit-report");
+    if (!report) return;
     historyOpenScrollRef.current = false;
-    window.scrollTo({ top: 0, behavior: "instant" });
-  }, [tab, aiSection]);
+    report.focus({ preventScroll: true });
+    report.scrollIntoView({ block: "start", behavior: "instant" });
+  }, [tab, aiSection, openingReport, audit]);
 
   const pollTimerRef = useRef(null);
   const pollFailuresRef = useRef(0);
@@ -1577,6 +1580,7 @@ export default function AuditApp({ initialView = null }) {
       // Remote instances can briefly return 502/503 while the API wakes
       // or is busy. Keep the audit attached and retry instead of abandoning it.
       if (e.status && e.status < 500) {
+        historyOpenScrollRef.current = false;
         setError(e.message);
         setOpeningReport(false);
         setBusy(false);
@@ -2133,7 +2137,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
             {error && <p className="error" role="alert">{error}</p>}
           </section>
           {audit && (
-            <div className="aiAuditReport">
+            <div className="aiAuditReport" id="ai-audit-report" tabIndex={-1}>
               {audit.status === "completed" && <section className="auditComplete"><span className="completeMark">✓</span><div><b>Audit complete</b><p>{audit.websiteUrl} · {new Date(audit.completedAt || audit.startedAt).toLocaleString()}</p></div><div className="auditActions"><button className="secondaryButton" onClick={downloadAiAuditPdf}>Export PDF</button><button className="secondaryButton" onClick={() => downloadAuditReport("markdown")}>Download report</button><button className="secondaryButton" onClick={() => downloadAuditReport("json")}>Export JSON</button><ShareReportButton report={{...audit,type:"ai",aiVisibilityScore:audit.summary?.aiVisibilityScore,issues,pages}}/><button className="secondaryButton" onClick={() => setAiSection("history")}>View history</button></div></section>}
               <div className="grid">
                 <Metric

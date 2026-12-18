@@ -3057,3 +3057,6 @@ html[data-shared-report="loading"] .sharedReportLoading {
   color: #202218;
   text-align: center;
 }
+
+#ai-audit-report { scroll-margin-top: 90px; }
+#ai-audit-report:focus { outline: none; }
