@@ -2181,7 +2181,7 @@ html { scroll-behavior: auto; scrollbar-gutter: stable; }
   border-color: var(--home-border);
   box-shadow: 0 8px 22px #252a3209;
 }
-.landingPage .homeCapabilities .landingCard::before { background: var(--home-accent); height: 2px; }
+.landingPage .homeCapabilities .landingCard::before { display: none; }
 .landingPage .homeCapabilities .landingCard::after { display: none; }
 .landingPage .homeCapabilities .landingCard .landingCardIcon {
   background: var(--home-accent-soft);
