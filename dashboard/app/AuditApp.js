@@ -1,6 +1,7 @@
 "use client";
 
 import ActionIcon from "./ActionIcon";
+import ReportTitle from "./ReportTitle";
 import { downloadPdfReport } from "./reportPdf";
 import { copyrightHolder, developerEmail, portfolioUrl, copyrightNotice } from "./reportBranding";
 import EvidenceData from "./EvidenceData";
@@ -37,15 +38,6 @@ function scoreCategoryValue(audit, category) {
   return Math.round(deviceScores.reduce((sum, result) => sum + result.scores.performance, 0) / deviceScores.length * 10) / 10;
 }
 const domainOf = (value) => { try { return new URL(value).hostname.toLowerCase(); } catch { return ""; } };
-function ReportTitle({ url, accessibility = false }) {
-  let destination;
-  try {
-    const parsed = new URL(url);
-    if (["http:", "https:"].includes(parsed.protocol)) destination = parsed;
-  } catch { /* Leave invalid website URLs as plain report titles. */ }
-  const host = destination?.hostname.toLowerCase().replace(/^www\./, "");
-  return <b>{accessibility ? "Accessibility report" : "Audit report"}{host && <> for <a className="reportTitleDomain" href={destination.href} target="_blank" rel="noopener noreferrer" aria-label={`Visit ${host} (opens in a new tab)`}>{host}</a></>}</b>;
-}
 
 function schemaTypeNames(value, output = []) {
   if (Array.isArray(value)) value.forEach((item) => schemaTypeNames(item, output));
@@ -1349,7 +1341,7 @@ function AccessibilityHistoryPanel() {
         )}
       </section>
       {selected && <section className="card accessibilityHistoryReport">
-        <div className="auditComplete accessibilityAuditComplete"><span className="completeMark" aria-hidden="true">✓</span><div><b>Saved accessibility report</b><p>{selected.requestedUrl} · {new Date(selected.createdAt).toLocaleString()}</p></div><div className="auditActions"><button type="button" className="secondaryButton" onClick={downloadSelectedAccessibilityPdf}>Export PDF</button><button type="button" className="secondaryButton" onClick={() => downloadSelectedAccessibilityReport("markdown")}>Download report</button><button type="button" className="secondaryButton" onClick={() => downloadSelectedAccessibilityReport("json")}>Export JSON</button><ShareReportButton report={{...selected,type:"accessibility"}}/><button type="button" className="secondaryButton" onClick={() => setSelected(null)}>Close report</button></div></div>
+        <div className="auditComplete accessibilityAuditComplete reportSummaryBanner"><span className="completeMark" aria-hidden="true">✓</span><div><ReportTitle url={selected.finalUrl || selected.requestedUrl} accessibility/><p className="reportSummaryMeta"><span>{selected.requestedUrl}</span><span>{new Date(selected.createdAt).toLocaleString()}</span></p></div><div className="auditActions"><button type="button" className="secondaryButton" onClick={downloadSelectedAccessibilityPdf}>Export PDF</button><button type="button" className="secondaryButton" onClick={() => downloadSelectedAccessibilityReport("markdown")}>Download report</button><button type="button" className="secondaryButton" onClick={() => downloadSelectedAccessibilityReport("json")}>Export JSON</button><ShareReportButton report={{...selected,type:"accessibility"}}/><button type="button" className="secondaryButton" onClick={() => setSelected(null)}>Close report</button></div></div>
         <div className="grid">
           <Metric label="Accessibility score" value={selected.score == null ? 'Not scored' : `${selected.score}/100`} detail={selected.engine} />
           <Metric label="Checks passed" value={selected.passedChecks ?? 0} detail={`${selected.testedChecks ?? 0} checks tested`} />

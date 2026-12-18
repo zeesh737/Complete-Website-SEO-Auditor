@@ -1,5 +1,6 @@
 "use client";
 import SiteNavigation from "../SiteNavigation";
+import ReportTitle from "../ReportTitle";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -39,7 +40,7 @@ function LighthouseResults({ pagespeed }) {
 function AuditDetails({ report, onClose, panelRef }) {
   const accessibility = report.type === "accessibility";
   const findings = accessibility ? (report.findings || []) : (report.issues || []);
-  return <section className="card ownerAuditDetails" ref={panelRef} tabIndex={-1} aria-label="Selected audit details"><div className="infraSectionTitle"><div><p className="eyebrow">FULL SAVED REPORT</p><h2>{accessibility ? "Accessibility audit details" : "AI visibility audit details"}</h2><p className="muted">{report.websiteUrl || report.finalUrl || report.requestedUrl} · {dateValue(report.completedAt || report.createdAt || report.startedAt)}</p></div><button className="secondaryButton" onClick={onClose}>Close details</button></div>
+  return <section className="card ownerAuditDetails" ref={panelRef} tabIndex={-1} aria-label="Selected audit details"><div className="auditComplete reportSummaryBanner"><span className="completeMark" aria-hidden="true">✓</span><div><ReportTitle as="h2" url={report.websiteUrl || report.finalUrl || report.requestedUrl} accessibility={accessibility}/><p className="reportSummaryMeta"><span>{report.websiteUrl || report.finalUrl || report.requestedUrl}</span><span>{dateValue(report.completedAt || report.createdAt || report.startedAt)}</span></p></div><div className="auditActions"><button className="secondaryButton" onClick={onClose}>Close details</button></div></div>
     {accessibility ? <>
       <SavedRecord record={report.savedRecord} />
       <div className="infraMetricGrid"><div className="infraMetric"><span>Accessibility score</span><strong>{scoreValue(report.score)}</strong></div><div className="infraMetric"><span>Checks passed</span><strong>{report.passedChecks ?? 0}</strong><small>{report.testedChecks ?? 0} tested</small></div><div className="infraMetric"><span>Issues found</span><strong>{report.failedChecks ?? findings.length}</strong></div><div className="infraMetric"><span>Device profile</span><strong>{pretty(report.strategy)}</strong><small>{report.engine || "Automated checks"}</small></div></div>

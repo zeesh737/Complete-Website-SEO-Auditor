@@ -3111,7 +3111,8 @@ body:has(.auditOpeningScreen) > :is(.siteFooter, .backToTop) { display: none !im
   box-shadow: none;
   border: 1px solid #d5e3bd;
 }
-.auditComplete.reportSummaryBanner > div:first-of-type > b {
+.auditComplete.reportSummaryBanner > div:first-of-type > :is(b, h2) {
+  margin: 0;
   display: block;
   font-size: 1.125rem;
   line-height: 1.4;
