@@ -3251,7 +3251,36 @@ body:has(.auditOpeningScreen) > :is(.siteFooter, .backToTop) { display: none !im
   line-height: 1.55;
   color: #505b57;
 }
-.lighthouseReport .psiAuditStatus { font-size: .6875rem; }
+/* Keep Lighthouse status badges compact and evenly rounded. */
+.lighthouseReport .psiCategoryAuditList article {
+  grid-template-columns: 64px minmax(0, 1fr);
+}
+.lighthouseReport .psiAuditStatus {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  justify-self: start;
+  min-width: 50px;
+  min-height: 22px;
+  padding: 3px 9px;
+  border: 1px solid #c6dfce;
+  border-radius: 999px;
+  font-size: .6875rem;
+  font-weight: 700;
+  line-height: 1.25;
+  background: #e2f1e6;
+  color: #17643c;
+}
+.lighthouseReport .psiAuditStatus.bad {
+  background: #fce8e6;
+  border-color: #f2c5c0;
+  color: #a52b22;
+}
+.lighthouseReport .psiAuditStatus.neutral {
+  background: #eef0f2;
+  border-color: #d8dce0;
+  color: #505b65;
+}
 .lighthouseReport .psiLabReport .psiDiagnostics summary { font-size: .9375rem !important; }
 .lighthouseReport .diagnosticList { font-size: .875rem; line-height: 1.55; }
 @media (max-width: 700px) {
