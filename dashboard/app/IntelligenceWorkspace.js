@@ -99,7 +99,7 @@ export function EvidencePreview({ issue }) {
 
 function PageExplorer({ pages, issues }) {
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState("");
+  const [selected, setSelected] = useState(() => pages[0]?.url || "");
   const filtered = pages.filter(p => p.url.toLowerCase().includes(query.toLowerCase()));
   const page = pages.find(p => p.url === selected);
   const related = page ? issues.filter(i => (i.affectedUrls || []).some(u => pageKey(u) === pageKey(page.url))) : [];

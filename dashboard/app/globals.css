@@ -3168,3 +3168,96 @@ body:has(.auditOpeningScreen) > :is(.siteFooter, .backToTop) { display: none !im
 @media (prefers-reduced-motion: reduce) {
   .reportSummaryBanner .reportTitleDomain { transition: none; }
 }
+
+/* Crawled page explorer */
+.intelDisclosure > summary {
+  border-radius: 13px;
+  transition: background-color .18s ease, color .18s ease;
+}
+.intelDisclosure[open] > summary { border-radius: 13px 13px 0 0; }
+.intelDisclosure > summary:hover { background: #f2f6e8; color: #344b20; }
+.intelDisclosure > summary:focus-visible { outline: 2px solid #688732; outline-offset: -3px; }
+.intelSplit > .intelList {
+  align-items: stretch;
+  gap: 7px;
+  padding: 4px;
+  scrollbar-gutter: stable;
+}
+.intelList button {
+  flex: 0 0 auto;
+  min-height: 44px;
+  height: auto;
+  padding: 10px 12px;
+  line-height: 1.45;
+  background: #f8faf5;
+  border: 1px solid #dce4d4;
+  color: #304036;
+  box-shadow: none;
+  transform: none;
+}
+.intelList button span { flex: 1; overflow-wrap: anywhere; }
+.intelList button:hover:not(:disabled),
+.intelList button[aria-pressed="true"] {
+  background: #edf5d7;
+  border-color: #a6bd67;
+  color: #304719;
+  box-shadow: none;
+  transform: none;
+}
+.intelList button:focus-visible { outline: 2px solid #688732; outline-offset: 1px; }
+
+/* PageSpeed report readability */
+.lighthouseReport .psiLabMeta,
+.lighthouseReport .psiFieldFoot,
+.lighthouseReport .psiLabFootnote,
+.lighthouseReport .psiReportDisclaimer {
+  font-size: .8125rem;
+  line-height: 1.55;
+  color: #505b57;
+}
+.lighthouseReport .psiLabReport .psiSubheading h3 {
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: #26382c;
+}
+.lighthouseReport .psiLabReport .psiSubheading p {
+  font-size: .9375rem;
+  line-height: 1.5;
+  color: #4d5a50;
+}
+.lighthouseReport .psiMetricRow { padding: 15px 6px; gap: 10px; }
+.lighthouseReport .psiMetricRow b { font-size: .9375rem; font-weight: 650; color: #26362d; }
+.lighthouseReport .psiMetricRow small {
+  font-size: .8125rem;
+  line-height: 1.55;
+  color: #505b57;
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+}
+.lighthouseReport .psiMetricRow > strong { font-size: .875rem; white-space: normal; }
+.lighthouseReport .psiOpportunity summary { padding: 14px 6px !important; font-size: .9375rem; }
+.lighthouseReport .opportunityTitle b { font-size: .9375rem !important; font-weight: 650 !important; color: #26362d; }
+.lighthouseReport .opportunityTitle small,
+.lighthouseReport .opportunitySavings { font-size: .8125rem !important; }
+.lighthouseReport .opportunityBody { font-size: .875rem !important; line-height: 1.6; }
+.lighthouseReport .psiCategoryAudit > summary > b { font-size: .9375rem; font-weight: 650; color: #26362d; }
+.lighthouseReport .psiCategoryAudit > summary > span:not(.psiCategoryAuditDot),
+.lighthouseReport .psiCategoryAudit > summary > small,
+.lighthouseReport .psiCategoryAudit > p,
+.lighthouseReport .psiCategoryAuditList b,
+.lighthouseReport .psiCategoryAuditList small {
+  font-size: .8125rem;
+  line-height: 1.55;
+  color: #505b57;
+}
+.lighthouseReport .psiAuditStatus { font-size: .6875rem; }
+.lighthouseReport .psiLabReport .psiDiagnostics summary { font-size: .9375rem !important; }
+.lighthouseReport .diagnosticList { font-size: .875rem; line-height: 1.55; }
+@media (max-width: 700px) {
+  .lighthouseReport .psiMetricRow { grid-template-columns: 8px minmax(0,1fr); }
+  .lighthouseReport .psiMetricRow > strong { grid-column: 2; justify-self: start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .intelDisclosure > summary { transition: none; }
+}
