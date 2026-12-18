@@ -208,6 +208,19 @@ app.get('/api/audits/:id',async(req,res)=>{const ownerId=requireOwner(req,res);i
 app.delete('/api/audits/:id',(_req,res)=>res.status(403).json({error:'Only the owner audit history page can delete records.'}));
 app.get('/api/audits/:id/pages',async(req,res)=>{const ownerId=requireOwner(req,res);if(!ownerId)return;const audit=await Audit.exists({_id:req.params.id,ownerId});if(!audit)return res.status(404).json({error:'Audit not found'});res.json(await Page.find({auditId:req.params.id}).select('-__v -auditId').lean())});
 app.get('/api/audits/:id/issues',async(req,res)=>{const ownerId=requireOwner(req,res);if(!ownerId)return;const audit=await Audit.exists({_id:req.params.id,ownerId});if(!audit)return res.status(404).json({error:'Audit not found'});const f={auditId:req.params.id};if(['critical','high','medium','low'].includes(req.query.severity))f.severity=req.query.severity;if(req.query.category)f.category=req.query.category;res.json(await Issue.find(f).select('-__v -auditId').lean())});
+app.patch('/api/admin/audit-history/:auditId/issues/:issueId', async (req, res) => {
+ const parsed = z.object({ status: z.enum(['open', 'fixed', 'ignored']) }).safeParse(req.body);
+ if (!parsed.success) return res.status(400).json({ error: 'Status must be open, fixed or ignored' });
+ try {
+  const issue = await Issue.findOneAndUpdate(
+   { _id: req.params.issueId, auditId: req.params.auditId },
+   { $set: { status: parsed.data.status } },
+   { new: true, runValidators: true }
+  ).select('-__v -auditId').lean();
+  if (!issue) return res.status(404).json({ error: 'Issue not found' });
+  res.set('Cache-Control', 'no-store').json(issue);
+ } catch { res.status(400).json({ error: 'Invalid audit or issue ID' }); }
+});
 app.patch('/api/audits/:auditId/issues/:issueId',async(req,res)=>{
  const ownerId=requireOwner(req,res);if(!ownerId)return;
  const ownedAudit=await Audit.exists({_id:req.params.auditId,ownerId});if(!ownedAudit)return res.status(404).json({error:'Audit not found'});

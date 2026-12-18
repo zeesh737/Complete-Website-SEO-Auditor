@@ -931,7 +931,7 @@ const buddyProfiles = [
 ];
 const buddyTasks = [["browse", "Browse pages"], ["sign_up", "Sign up"], ["log_in", "Log in"], ["buy", "Buy something"], ["contact", "Contact the site"]];
 
-function AccessibilityAuditPanel({ onViewHistory, sharedResult = null }) {
+function AccessibilityAuditPanel({ onViewHistory, sharedResult = null, ownerReport = false }) {
   const [pageUrl, setPageUrl] = useState("");
   const [strategy, setStrategy] = useState("mobile");
   const [includeHeadless, setIncludeHeadless] = useState(true);
@@ -1136,8 +1136,8 @@ function AccessibilityAuditPanel({ onViewHistory, sharedResult = null }) {
             <button type="button" className="secondaryButton" onClick={downloadAccessibilityPdf}>Export PDF</button>
             <button type="button" className="secondaryButton" onClick={() => downloadAccessibilityReport("markdown")}>Download report</button>
             <button type="button" className="secondaryButton" onClick={() => downloadAccessibilityReport("json")}>Export JSON</button>
-            {!sharedResult && <ShareReportButton report={{...result,type:"accessibility"}}/>}
-            {!sharedResult && <button type="button" className="secondaryButton" onClick={onViewHistory}>View history</button>}
+            {(!sharedResult || ownerReport) && <ShareReportButton report={{...result,type:"accessibility"}}/>}
+            {(!sharedResult || ownerReport) && <button type="button" className={ownerReport ? "secondaryButton ownerHistoryBack" : "secondaryButton"} onClick={onViewHistory}>{ownerReport ? "Back to audit history" : "View history"}</button>}
           </div>
         </section>
         <section className="card accessibilitySummary">
@@ -1503,7 +1503,7 @@ function DraggableHeroWords() {
   </div>;
 }
 
-export default function AuditApp({ initialView = null, sharedSnapshot = null }) {
+export default function AuditApp({ initialView = null, sharedSnapshot = null, ownerReport = false, onCloseOwnerReport, onOwnerIssueStatus }) {
   const router = useRouter();
   const [url, setUrl] = useState(""),
     [history, setHistory] = useState([]),
@@ -1657,6 +1657,14 @@ export default function AuditApp({ initialView = null, sharedSnapshot = null }) 
     }
   }
   async function updateIssueStatus(issue, status) {
+    if (ownerReport && onOwnerIssueStatus) {
+      try {
+        const updated = await onOwnerIssueStatus(issue._id, status);
+        setIssues(current => current.map(item => item._id === updated._id ? updated : item));
+        setError("");
+      } catch (error) { setError(error.message || "Could not update the finding."); }
+      return;
+    }
     if (sharedSnapshot) {
       setIssues(current => current.map(item => item === issue ? { ...item, status } : item));
       return;
@@ -2063,7 +2071,8 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
     <>
     <main id="main-content" tabIndex={-1} className={sharedSnapshot ? "sharedWorkspaceReport" : undefined}>
     <a className="skipLink" href="#main-content">Skip to main content</a>
-    {sharedSnapshot ? <header className="clientReportHeader"><div><p className="eyebrow">Shared client report</p><h1>{tab === "accessibility" ? "Page accessibility report" : "AI visibility & SEO report"}</h1><p>Audit results and evidence from the saved report.</p>{sharedSnapshot.legacy && <p className="muted">This older link contains a limited snapshot. Create a new share link from the original audit for the full report.</p>}</div><a href="/ai-visibility-audit">Open audit tool</a></header> : !showHome && <AuditWorkspaceHeader tab={tab} onOverview={goToOverview} onSelect={openWorkspace}/>}
+    {sharedSnapshot ? <header className="clientReportHeader"><div><p className="eyebrow">{ownerReport ? "Private owner report" : "Shared client report"}</p><h1>{tab === "accessibility" ? "Page accessibility report" : "AI visibility & SEO report"}</h1><p>Audit results and evidence from the saved report.</p>{sharedSnapshot.legacy && <p className="muted">This older link contains a limited snapshot. Create a new share link from the original audit for the full report.</p>}</div>{ownerReport ? <button type="button" className="secondaryButton ownerHistoryBack" onClick={onCloseOwnerReport}>← Back to audit history</button> : <a href="/ai-visibility-audit">Open audit tool</a>}</header> : !showHome && <AuditWorkspaceHeader tab={tab} onOverview={goToOverview} onSelect={openWorkspace}/>}
+      {ownerReport && error && <p role="alert" className="error">{error}</p>}
       {showHome && <section className="landingPage">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeStructuredData(publicStructuredData()) }}/>
         <SiteNavigation active="home" onOverview={goToOverview} onRunAudit={() => openWorkspace("ai")}/>
@@ -2172,7 +2181,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
         <button type="button" className={accessibilitySection === "page" ? "active" : ""} aria-pressed={accessibilitySection === "page"} onClick={() => setAccessibilitySection("page")}>Accessibility Audit</button>
         <button type="button" className={accessibilitySection === "history" ? "active" : ""} aria-pressed={accessibilitySection === "history"} onClick={() => setAccessibilitySection("history")}>Accessibility History</button>
       </nav>}
-      {tab === "accessibility" && accessibilitySection === "page" && <AccessibilityAuditPanel sharedResult={sharedSnapshot?.snapshot} onViewHistory={() => setAccessibilitySection("history")} />}
+      {tab === "accessibility" && accessibilitySection === "page" && <AccessibilityAuditPanel sharedResult={sharedSnapshot?.snapshot} ownerReport={ownerReport} onViewHistory={ownerReport ? onCloseOwnerReport : () => setAccessibilitySection("history")} />}
       {tab === "accessibility" && accessibilitySection === "history" && <AccessibilityHistoryPanel />}
       {tab === "ai" && aiSection === "audit" && (
         <>
@@ -2209,7 +2218,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
           </section>}
           {audit && (
             <div className="aiAuditReport" id="ai-audit-report" tabIndex={-1}>
-              {audit.status === "completed" && <section className="auditComplete reportSummaryBanner"><span className="completeMark" aria-hidden="true">✓</span><div><ReportTitle url={audit.websiteUrl}/><p className="reportSummaryMeta"><span>{audit.websiteUrl}</span><span>{new Date(audit.completedAt || audit.startedAt).toLocaleString()}</span></p></div><div className="auditActions"><button className="secondaryButton" onClick={downloadAiAuditPdf}>Export PDF</button><button className="secondaryButton" onClick={() => downloadAuditReport("markdown")}>Download report</button><button className="secondaryButton" onClick={() => downloadAuditReport("json")}>Export JSON</button>{!sharedSnapshot && <ShareReportButton report={{...audit,type:"ai",aiVisibilityScore:audit.summary?.aiVisibilityScore,issues,pages}}/>}{!sharedSnapshot && <button className="secondaryButton" onClick={() => setAiSection("history")}>View history</button>}</div></section>}
+              {audit.status === "completed" && <section className="auditComplete reportSummaryBanner"><span className="completeMark" aria-hidden="true">✓</span><div><ReportTitle url={audit.websiteUrl}/><p className="reportSummaryMeta"><span>{audit.websiteUrl}</span><span>{new Date(audit.completedAt || audit.startedAt).toLocaleString()}</span></p></div><div className="auditActions"><button className="secondaryButton" onClick={downloadAiAuditPdf}>Export PDF</button><button className="secondaryButton" onClick={() => downloadAuditReport("markdown")}>Download report</button><button className="secondaryButton" onClick={() => downloadAuditReport("json")}>Export JSON</button>{(!sharedSnapshot || ownerReport) && <ShareReportButton report={{...audit,type:"ai",aiVisibilityScore:audit.summary?.aiVisibilityScore,issues,pages}}/>}{(!sharedSnapshot || ownerReport) && <button className={ownerReport ? "secondaryButton ownerHistoryBack" : "secondaryButton"} onClick={ownerReport ? onCloseOwnerReport : () => setAiSection("history")}>{ownerReport ? "Back to audit history" : "View history"}</button>}</div></section>}
               <div className="grid">
                 <Metric
                   label="AI visibility score"
@@ -2306,7 +2315,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
               </section>
               <AIGeneratorPanel audit={audit} pages={pages} />
               <IntelligenceWorkspace key={audit.id} audit={audit} pages={pages} issues={issues} />
-              <PageSpeedPanel data={audit.summary?.pagespeed} crux={audit.summary?.crux} shared={Boolean(sharedSnapshot)} />
+              <PageSpeedPanel data={audit.summary?.pagespeed} crux={audit.summary?.crux} shared={Boolean(sharedSnapshot && !ownerReport)} />
               <TechnicalSeoPanel data={audit.summary?.technicalSeo} crawledPages={pages} />
               {audit.status === "completed" && pages.length > 0 && <section className="card pageIssueSection"><details><summary>Page-by-page audit findings <span className="countBadge">{pages.length} pages</span></summary><p className="muted">Findings are matched to pages when the audit identified affected URLs. Site-wide findings may not be listed against an individual page.</p><div className="tableWrap"><table><thead><tr><th>Page</th><th>HTTP</th><th>Content</th><th>Issues</th><th>Next step</th></tr></thead><tbody>{pageIssueRows.map(({page,issues:pageFindings},index)=><tr key={page._id || page.url || index}><td><a href={page.url} target="_blank" rel="noreferrer">{page.title || page.url}</a><small>{page.url}</small></td><td>{page.statusCode ?? page.fetchStatus ?? "—"}</td><td>{page.wordCount == null ? "—" : `${page.wordCount} words`}</td><td>{pageFindings.length ? <>{pageFindings.length} issue{pageFindings.length===1?"":"s"}<small>{pageFindings.map((item)=>item.title).join(" · ")}</small></> : <span className="status good">No linked findings</span>}</td><td>{pageFindings[0]?.recommendation || (pageFindings.length ? "Review findings" : "No page-specific fix listed")}</td></tr>)}</tbody></table></div></details></section>}
               {issues.length > 0 && <section className="card issueToolbar">

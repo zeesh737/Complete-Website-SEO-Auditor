@@ -3370,3 +3370,20 @@ body:has(.auditOpeningScreen) > :is(.siteFooter, .backToTop) { display: none !im
   outline: 2px solid #688732;
   outline-offset: -3px;
 }
+
+/* Highlight the return action in private audit reports. */
+:root body button.ownerHistoryBack {
+  background: var(--action-bg) !important;
+  border-color: var(--action-border) !important;
+  color: var(--action-ink) !important;
+  font-weight: 750;
+}
+:root body button.ownerHistoryBack:hover {
+  background: var(--action-hover) !important;
+  border-color: var(--action-border) !important;
+  box-shadow: var(--action-shadow) !important;
+}
+:root body button.ownerHistoryBack:focus-visible {
+  outline: 2px solid #52672e;
+  outline-offset: 3px;
+}

@@ -1,5 +1,6 @@
 "use client";
 import SiteNavigation from "../SiteNavigation";
+import AuditApp from "../AuditApp";
 import ReportTitle from "../ReportTitle";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -74,9 +75,7 @@ export default function AuditHistoryDashboard() {
   const [filter, setFilter] = useState("all");
 
   useEffect(() => {
-    if (!selectedReport || !detailsPanelRef.current) return;
-    detailsPanelRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
-    detailsPanelRef.current.focus({ preventScroll: true });
+    if (selectedReport) window.scrollTo({ top: 0, behavior: "auto" });
   }, [selectedReport]);
 
   async function loadHistory(secret = password) {
@@ -147,6 +146,26 @@ export default function AuditHistoryDashboard() {
     }
   }
 
+  async function updateOwnerIssue(issueId, status) {
+    const response = await fetch("/api/admin/audit-history", {
+      method: "PATCH",
+      headers: { "content-type": "application/json", "x-audit-admin-password": password },
+      body: JSON.stringify({ auditId: selectedReport.id, issueId, status }),
+      cache: "no-store",
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "Could not update the finding.");
+    return result;
+  }
+
+  if (selectedReport) {
+    const { savedRecord, type, ...snapshot } = selectedReport;
+    return <AuditApp key={type + "-" + selectedReport.id} initialView={type}
+      sharedSnapshot={{ type, snapshot }} ownerReport
+      onCloseOwnerReport={() => setSelectedReport(null)}
+      onOwnerIssueStatus={updateOwnerIssue} />;
+  }
+
   if (!unlocked) return <main className="infraPage"><SiteNavigation/><header className="infraHeader"><div><p className="eyebrow">OWNER VIEW · PRIVATE</p><h1>All audit history</h1><p>Review saved AI visibility and accessibility audits across visitors.</p></div><a href="/" className="infraBack">← Main site</a></header><section className="infraLock card"><div className="infraLockIcon" aria-hidden="true">▤</div><p className="eyebrow">OWNER ACCESS</p><h2>Enter your password</h2><p className="muted">This page combines every visitor’s saved audit history.</p><form onSubmit={submit}><label htmlFor="audit-admin-password">Password</label><input id="audit-admin-password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter password" required/><button disabled={busy || !password}>{busy ? "Checking…" : "View all audit history"}</button></form>{error && <p role="alert" className="error">{error}</p>}</section></main>;
 
   return <main className="infraPage"><SiteNavigation/><header className="infraHeader"><div><p className="eyebrow">OWNER VIEW · PRIVATE</p><h1>All audit history</h1><p>Saved AI visibility and accessibility audits from every browser profile.</p></div><div className="infraHeaderActions"><a href="/" className="infraBack">← Main site</a><button onClick={() => loadHistory()} disabled={busy}>{busy ? "Refreshing…" : "Refresh history"}</button></div></header>
@@ -155,6 +174,6 @@ export default function AuditHistoryDashboard() {
       <div className="adminHistoryFilters"><label htmlFor="history-type-filter">Audit type</label><select id="history-type-filter" value={filter} onChange={(event) => setFilter(event.target.value)}><option value="all">All audit types</option><option value="ai">AI visibility</option><option value="accessibility">Accessibility</option></select></div>
       {!rows.length ? <div className="emptyState">No saved audits yet.</div> : <div className="tableWrap"><table className="adminHistoryTable"><thead><tr><th>Website</th><th>Audit type</th><th>Status</th><th>Score</th><th>Issues</th><th>Audited</th><th>Owner</th><th>Actions</th></tr></thead><tbody>{rows.map((audit) => {const key = `${audit.type}-${audit.id}`; const running = audit.type === "ai" && audit.status === "running"; return <tr key={key}><td><a href={audit.websiteUrl} target="_blank" rel="noreferrer">{audit.websiteUrl}</a>{audit.type === "accessibility" && <small>{audit.strategy || "mobile"} profile</small>}</td><td>{audit.kind}</td><td><span className={`status ${audit.status === "completed" || audit.status === "tested" ? "good" : audit.status === "queued" || audit.status === "running" ? "warn" : "bad"}`}>{audit.status || "unknown"}</span></td><td>{scoreValue(audit.score)}{audit.secondaryScore != null && <small>Overall {scoreValue(audit.secondaryScore)}</small>}</td><td>{audit.issues == null ? "—" : audit.issues}</td><td>{dateValue(audit.date)}</td><td>{audit.ownerName || (audit.ownerId === "legacy" ? "Earlier record" : audit.ownerId.slice(0, 8))}</td><td><div className="adminHistoryActions"><button className="secondaryButton" onClick={() => viewDetails(audit)} disabled={detailBusyId === key}>{detailBusyId === key ? "Loading…" : "View details"}</button><button className="adminDeleteButton" onClick={() => deleteRecord(audit)} disabled={deleteBusyId === key || running} title={running ? "Wait for the audit to finish" : "Delete this audit record"}>{deleteBusyId === key ? "Deleting…" : "Delete"}</button></div></td></tr>;})}</tbody></table></div>}
     </section>
-    {selectedReport && <AuditDetails report={selectedReport} panelRef={detailsPanelRef} onClose={() => setSelectedReport(null)} />}
+
   </main>;
 }
