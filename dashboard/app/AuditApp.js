@@ -37,6 +37,11 @@ function scoreCategoryValue(audit, category) {
   return Math.round(deviceScores.reduce((sum, result) => sum + result.scores.performance, 0) / deviceScores.length * 10) / 10;
 }
 const domainOf = (value) => { try { return new URL(value).hostname.toLowerCase(); } catch { return ""; } };
+function ReportTitle({ url, accessibility = false }) {
+  const host = domainOf(url).replace(/^www\./, "");
+  return <b>{accessibility ? "Accessibility report" : "Audit report"}{host && <> for <span className="reportTitleDomain">{host}</span></>}</b>;
+}
+
 function schemaTypeNames(value, output = []) {
   if (Array.isArray(value)) value.forEach((item) => schemaTypeNames(item, output));
   else if (value && typeof value === "object") {
@@ -1129,7 +1134,7 @@ function AccessibilityAuditPanel({ onViewHistory, sharedResult = null }) {
       {result && <>
         <section className="auditComplete accessibilityAuditComplete">
           <span className="completeMark" aria-hidden="true">✓</span>
-          <div><b>Accessibility report</b><p>{result.finalUrl || result.requestedUrl} · {new Date(result.createdAt || result.auditedAt || Date.now()).toLocaleString()}</p></div>
+          <div><ReportTitle url={result.finalUrl || result.requestedUrl} accessibility/><p>{result.finalUrl || result.requestedUrl} · {new Date(result.createdAt || result.auditedAt || Date.now()).toLocaleString()}</p></div>
           <div className="auditActions">
             <button type="button" className="secondaryButton" onClick={downloadAccessibilityPdf}>Export PDF</button>
             <button type="button" className="secondaryButton" onClick={() => downloadAccessibilityReport("markdown")}>Download report</button>
@@ -2207,7 +2212,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
           </section>}
           {audit && (
             <div className="aiAuditReport" id="ai-audit-report" tabIndex={-1}>
-              {audit.status === "completed" && <section className="auditComplete"><span className="completeMark">✓</span><div><b>Audit report</b><p>{audit.websiteUrl} · {new Date(audit.completedAt || audit.startedAt).toLocaleString()}</p></div><div className="auditActions"><button className="secondaryButton" onClick={downloadAiAuditPdf}>Export PDF</button><button className="secondaryButton" onClick={() => downloadAuditReport("markdown")}>Download report</button><button className="secondaryButton" onClick={() => downloadAuditReport("json")}>Export JSON</button>{!sharedSnapshot && <ShareReportButton report={{...audit,type:"ai",aiVisibilityScore:audit.summary?.aiVisibilityScore,issues,pages}}/>}{!sharedSnapshot && <button className="secondaryButton" onClick={() => setAiSection("history")}>View history</button>}</div></section>}
+              {audit.status === "completed" && <section className="auditComplete"><span className="completeMark">✓</span><div><ReportTitle url={audit.websiteUrl}/><p>{audit.websiteUrl} · {new Date(audit.completedAt || audit.startedAt).toLocaleString()}</p></div><div className="auditActions"><button className="secondaryButton" onClick={downloadAiAuditPdf}>Export PDF</button><button className="secondaryButton" onClick={() => downloadAuditReport("markdown")}>Download report</button><button className="secondaryButton" onClick={() => downloadAuditReport("json")}>Export JSON</button>{!sharedSnapshot && <ShareReportButton report={{...audit,type:"ai",aiVisibilityScore:audit.summary?.aiVisibilityScore,issues,pages}}/>}{!sharedSnapshot && <button className="secondaryButton" onClick={() => setAiSection("history")}>View history</button>}</div></section>}
               <div className="grid">
                 <Metric
                   label="AI visibility score"

@@ -3081,3 +3081,13 @@ body:has(.auditOpeningScreen) > :is(.siteFooter, .backToTop) { display: none !im
 }
 
 .sharedWorkspaceReport .clientReportHeader { margin-bottom: 1.5rem; }
+
+.reportTitleDomain {
+  color: #304414;
+  background: #d9f58a;
+  border-radius: 5px;
+  padding: 2px 6px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  overflow-wrap: anywhere;
+}
