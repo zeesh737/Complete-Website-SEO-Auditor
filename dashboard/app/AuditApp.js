@@ -374,13 +374,73 @@ function compactReport(report) {
 function makeShareUrl(token) {
   return `${window.location.origin}${window.location.pathname}#client-report=s_${token}`;
 }
+// Share the same report data used by the audit workspace. Keep account and
+// browser identity fields out of the public snapshot.
+function sharedReportSnapshot(report) {
+  const cleanRecord = (record) => {
+    const { ownerId, ownerName, apiToken, auditId, __v, ...content } = record || {};
+    return content;
+  };
+  if (report.type === "accessibility") {
+    const keys = ["requestedUrl", "finalUrl", "createdAt", "auditedAt", "status", "score", "passedChecks", "failedChecks", "testedChecks", "strategy", "engine", "reason", "fetchWarning", "headlessNotice", "headless", "limitations", "userNeeds", "checks", "findings"];
+    return { version: 2, type: "accessibility", snapshot: Object.fromEntries(keys.filter(key => report[key] !== undefined).map(key => [key, report[key]])) };
+  }
+  return { version: 2, type: "ai", snapshot: {
+    id: "shared-report", status: "completed", websiteUrl: report.websiteUrl,
+    startedAt: report.startedAt, completedAt: report.completedAt,
+    overallScore: report.overallScore, categoryScores: report.categoryScores,
+    summary: report.summary, pages: (report.pages || []).map(cleanRecord),
+    issues: (report.issues || []).map(cleanRecord),
+  } };
+}
+// Older links contain a reduced report. Reuse the workspace where the
+// available fields allow it, without attempting to fetch private audit data.
+function upgradeLegacySharedReport(report) {
+  if (report.version !== 1) return report;
+  if (report.type === "accessibility") return { version: 2, type: report.type, legacy: true, snapshot: {
+    requestedUrl: report.websiteUrl, finalUrl: report.websiteUrl, createdAt: report.completedAt,
+    status: "tested", score: report.scores?.accessibility, passedChecks: report.passedChecks,
+    testedChecks: report.testedChecks, strategy: report.accessibilityStrategy, engine: report.accessibilityEngine,
+    headless: report.accessibilityHeadless, checks: report.accessibilityChecks, userNeeds: report.userNeeds,
+    limitations: report.limitations, findings: (report.findings || []).map((finding, index) => ({
+      ...finding, id: finding.id || String(index), wcag: finding.wcag,
+      codeSuggestion: finding.code ? { code: finding.code, language: finding.language, note: finding.recommendation } : undefined,
+    })),
+  } };
+  const issues = (report.findings || []).map((finding, index) => ({
+    ...finding, _id: finding.id || String(index), affectedUrls: finding.urls || [],
+    codeExample: finding.code, scoreImpact: finding.scoreImpact,
+  }));
+  return { version: 2, type: "ai", legacy: true, snapshot: {
+    id: "shared-report", status: "completed", websiteUrl: report.websiteUrl, completedAt: report.completedAt,
+    overallScore: report.scores?.overall, categoryScores: report.categories || {}, issues,
+    pages: (report.pages || []).map(page => ({ ...page, fetchStatus: page.statusCode === 200 ? "success" : "unknown" })),
+    summary: {
+      aiVisibilityScore: report.scores?.aiVisibility, aiVisibility: { checks: report.aiChecks || [] },
+      pagespeed: report.pageSpeed, crux: { history: report.cruxHistory }, robots: report.robots,
+      aiCrawlers: report.aiCrawlerPolicies, aiResources: report.aiResources, sitemaps: report.sitemaps,
+      schemas: report.schemas, technicalSeo: report.technicalSeo, contentEntity: report.contentEntity,
+      externalMentions: report.externalMentions, crawl: report.crawl, accessibility: report.accessibilityLens,
+      renderingDiff: report.renderingCheck,
+    },
+  } };
+}
 async function createClientReportLink(report) {
-  const clientReport = compactReport(report);
+  // Clone before removing optional images, leaving the workspace untouched.
+  const clientReport = JSON.parse(JSON.stringify(sharedReportSnapshot(report)));
   const encodedSize = () => new Blob([JSON.stringify(clientReport)]).size;
   if (encodedSize() > 7_500_000) {
-    for (const device of ["mobile", "desktop"]) if (clientReport.pageSpeed?.[device]) delete clientReport.pageSpeed[device].previewImage;
-    for (const finding of clientReport.findings || []) if (finding.visualReference?.data) finding.visualReference = { ...finding.visualReference, data: undefined, omittedForShareSize: true };
-    for (const finding of clientReport.accessibilityLens?.findings || []) if (finding.visualReference?.data) finding.visualReference = { ...finding.visualReference, data: undefined, omittedForShareSize: true };
+    function omitImages(value) {
+      if (!value || typeof value !== "object") return;
+      for (const key of Object.keys(value)) {
+        if (key === "previewImage") delete value[key];
+        else if ((key === "visualReference" || key === "screenshotRef") && value[key]?.data) {
+          delete value[key].data;
+          value[key].omittedForShareSize = true;
+        } else omitImages(value[key]);
+      }
+    }
+    omitImages(clientReport.snapshot);
   }
   if (encodedSize() > 7_800_000) throw new Error("This report exceeds the secure sharing limit. Download the JSON report to retain every detail.");
   const shared = await call("/api/public-reports", { method: "POST", body: JSON.stringify({ report: clientReport }) });
@@ -619,7 +679,7 @@ function directCruxField(crux) {
   const overallCategory = coreMetrics.length < 3 ? "AVERAGE" : coreMetrics.every((category) => category === "FAST") ? "FAST" : coreMetrics.some((category) => category === "SLOW") ? "SLOW" : "AVERAGE";
   return { overallCategory, metrics, source: "CrUX API", sourceLevel: crux.source === "url" ? "URL-level" : "origin-level", collectionPeriod: crux.collectionPeriod || null };
 }
-function PageSpeedPanel({ data, crux }) {
+function PageSpeedPanel({ data, crux, shared = false }) {
   const [device, setDevice] = useState("mobile");
   const [previewImage, setPreviewImage] = useState(null);
   const [previewLoading, setPreviewLoading] = useState(false);
@@ -627,7 +687,7 @@ function PageSpeedPanel({ data, crux }) {
   useEffect(() => {
     setPreviewImage(result?.previewImage || null);
     const url = result?.finalUrl || result?.requestedUrl;
-    if (!result || result.status !== "tested" || result.previewImage || !url) return;
+    if (shared || !result || result.status !== "tested" || result.previewImage || !url) return;
     let cancelled = false;
     setPreviewLoading(true);
     call("/api/pagespeed-preview", { method: "POST", body: JSON.stringify({ url, strategy: device }) })
@@ -635,7 +695,7 @@ function PageSpeedPanel({ data, crux }) {
       .catch(() => {})
       .finally(() => { if (!cancelled) setPreviewLoading(false); });
     return () => { cancelled = true; };
-  }, [device, result?.previewImage, result?.finalUrl, result?.requestedUrl, result?.status]);
+  }, [shared, device, result?.previewImage, result?.finalUrl, result?.requestedUrl, result?.status]);
   const categories = [["performance", "Performance"], ["accessibility", "Accessibility"], ["best-practices", "Best Practices"], ["seo", "SEO"]];
   const metricLabels = { "first-contentful-paint": "First Contentful Paint", "largest-contentful-paint": "Largest Contentful Paint", "speed-index": "Speed Index", "total-blocking-time": "Total Blocking Time", "cumulative-layout-shift": "Cumulative Layout Shift", "interaction-to-next-paint": "Interaction to Next Paint", "server-response-time": "Server Response Time" };
   const directField = directCruxField(crux);
@@ -869,14 +929,14 @@ const buddyProfiles = [
 ];
 const buddyTasks = [["browse", "Browse pages"], ["sign_up", "Sign up"], ["log_in", "Log in"], ["buy", "Buy something"], ["contact", "Contact the site"]];
 
-function AccessibilityAuditPanel({ onViewHistory }) {
+function AccessibilityAuditPanel({ onViewHistory, sharedResult = null }) {
   const [pageUrl, setPageUrl] = useState("");
   const [strategy, setStrategy] = useState("mobile");
   const [includeHeadless, setIncludeHeadless] = useState(true);
   const [includeUserNeeds, setIncludeUserNeeds] = useState(false);
   const [userNeedsProfiles, setUserNeedsProfiles] = useState([]);
   const [userNeedsTask, setUserNeedsTask] = useState("browse");
-  const [result, setResult] = useState(null);
+  const [result, setResult] = useState(sharedResult);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState("");
@@ -1025,7 +1085,7 @@ function AccessibilityAuditPanel({ onViewHistory }) {
 
   return (
     <section className="accessibilityPage">
-      <section className="card">
+      {!sharedResult && <section className="card">
         <p className="eyebrow">PAGE-LEVEL WCAG REVIEW</p>
         <h2>Accessibility audit</h2>
         <p className="muted">Enter a public page URL to run rendered Lighthouse accessibility checks and receive affected selectors, evidence, and code examples.</p>
@@ -1064,7 +1124,7 @@ function AccessibilityAuditPanel({ onViewHistory }) {
         {showNamePrompt && <NamePrompt initialName={visitorName} onContinue={continueWithName} onCancel={() => setShowNamePrompt(false)} />}
         {busy && <p className="muted" role="status">Lighthouse can take up to a minute on a cold start. Keep this page open while the check runs.</p>}
         {error && <p className="error" role="alert">{error}</p>}
-      </section>
+      </section>}
 
       {result && <>
         <section className="auditComplete accessibilityAuditComplete">
@@ -1075,7 +1135,7 @@ function AccessibilityAuditPanel({ onViewHistory }) {
             <button type="button" className="secondaryButton" onClick={() => downloadAccessibilityReport("markdown")}>Download report</button>
             <button type="button" className="secondaryButton" onClick={() => downloadAccessibilityReport("json")}>Export JSON</button>
             <ShareReportButton report={{...result,type:"accessibility"}}/>
-            <button type="button" className="secondaryButton" onClick={onViewHistory}>View history</button>
+            {!sharedResult && <button type="button" className="secondaryButton" onClick={onViewHistory}>View history</button>}
           </div>
         </section>
         <section className="card accessibilitySummary">
@@ -1441,17 +1501,17 @@ function DraggableHeroWords() {
   </div>;
 }
 
-export default function AuditApp({ initialView = null }) {
+export default function AuditApp({ initialView = null, sharedSnapshot = null }) {
   const router = useRouter();
   const [url, setUrl] = useState(""),
     [history, setHistory] = useState([]),
-    [audit, setAudit] = useState(null),
-    [pages, setPages] = useState([]),
-    [issues, setIssues] = useState([]),
+    [audit, setAudit] = useState(sharedSnapshot?.type === "ai" ? sharedSnapshot.snapshot : null),
+    [pages, setPages] = useState(sharedSnapshot?.type === "ai" ? sharedSnapshot.snapshot.pages || [] : []),
+    [issues, setIssues] = useState(sharedSnapshot?.type === "ai" ? sharedSnapshot.snapshot.issues || [] : []),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [tab, setTab] = useState(initialView === "accessibility" ? "accessibility" : "ai");
-  const [showHome, setShowHome] = useState(!initialView);
+  const [showHome, setShowHome] = useState(!initialView && !sharedSnapshot);
 
   function goToOverview() {
     if (window.location.pathname !== "/") {
@@ -1595,6 +1655,10 @@ export default function AuditApp({ initialView = null }) {
     }
   }
   async function updateIssueStatus(issue, status) {
+    if (sharedSnapshot) {
+      setIssues(current => current.map(item => item === issue ? { ...item, status } : item));
+      return;
+    }
     try {
       const updated = await call(`/api/audits/${audit.id}/issues/${issue._id}`, {
         method: "PATCH", body: JSON.stringify({ status }),
@@ -1871,13 +1935,14 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
     runAudit(name);
   }
   useEffect(() => {
-    if (initialView && !window.location.hash.startsWith("#client-report=")) historyLoad();
+    if (!sharedSnapshot && initialView && !window.location.hash.startsWith("#client-report=")) historyLoad();
   }, [initialView, historyLoad]);
 
   useEffect(() => {
     try { setVisitorName(window.localStorage.getItem(visitorNameStorageKey) || ""); } catch { /* local storage may be disabled */ }
   }, []);
   useEffect(() => {
+    if (sharedSnapshot) return;
     const match = window.location.hash.match(/^#client-report=([A-Za-z0-9_-]+)$/);
     if (!match) {
       if (window.location.hash.startsWith("#client-report=")) setSharedReportError("This shared audit report link is invalid.");
@@ -1887,7 +1952,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
     const token = match[1];
     if (token.startsWith("s_")) {
       call(`/api/public-reports/${encodeURIComponent(token.slice(2))}`).then((result) => {
-        if (active && result.report?.version === 1 && ["ai", "accessibility"].includes(result.report.type)) setSharedReport(result.report);
+        if (active && [1, 2].includes(result.report?.version) && ["ai", "accessibility"].includes(result.report.type)) setSharedReport(result.report);
         else if (active) setSharedReportError("This shared audit report could not be opened.");
       }).catch((error) => { if (active) setSharedReportError(error.message || "This shared audit report could not be opened."); });
     } else {
@@ -1986,13 +2051,17 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
       <p>{error || "Preparing your audit report."}</p>
     </div>
   </main>;
-  if (sharedReport) return <ClientReportView report={sharedReport}/>;
+  if (sharedReport) {
+    const workspaceReport = upgradeLegacySharedReport(sharedReport);
+    if (workspaceReport.snapshot) return <AuditApp initialView={workspaceReport.type} sharedSnapshot={workspaceReport}/>;
+    return <ClientReportView report={sharedReport}/>;
+  }
   if (sharedReportError) return <main className="clientReportPage"><section className="card"><p className="eyebrow">SHARED CLIENT REPORT</p><h1>Report unavailable</h1><p className="muted">{sharedReportError}</p><a href={window.location.pathname}>Open audit tool</a></section></main>;
   return (
     <>
-    <main id="main-content" tabIndex={-1}>
+    <main id="main-content" tabIndex={-1} className={sharedSnapshot ? "sharedWorkspaceReport" : undefined}>
     <a className="skipLink" href="#main-content">Skip to main content</a>
-    {!showHome && <AuditWorkspaceHeader tab={tab} onOverview={goToOverview} onSelect={openWorkspace}/>}
+    {sharedSnapshot ? <header className="clientReportHeader"><div><p className="eyebrow">Shared client report</p><h1>{tab === "accessibility" ? "Page accessibility report" : "AI visibility & SEO report"}</h1><p>Audit results and evidence from the saved report.</p>{sharedSnapshot.legacy && <p className="muted">This older link contains a limited snapshot. Create a new share link from the original audit for the full report.</p>}</div><a href="/ai-visibility-audit">Open audit tool</a></header> : !showHome && <AuditWorkspaceHeader tab={tab} onOverview={goToOverview} onSelect={openWorkspace}/>}
       {showHome && <section className="landingPage">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeStructuredData(publicStructuredData()) }}/>
         <SiteNavigation active="home" onOverview={goToOverview} onRunAudit={() => openWorkspace("ai")}/>
@@ -2093,19 +2162,19 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
         </div>
       </section>}
       {!showHome && <>
-      {tab === "ai" && <nav className="tabs secondaryTabs" aria-label="AI visibility views">
+      {!sharedSnapshot && tab === "ai" && <nav className="tabs secondaryTabs" aria-label="AI visibility views">
         <button type="button" className={aiSection === "audit" ? "active" : ""} aria-pressed={aiSection === "audit"} onClick={() => setAiSection("audit")}>AI Visibility Audit</button>
         <button type="button" className={aiSection === "history" ? "active" : ""} aria-pressed={aiSection === "history"} onClick={() => setAiSection("history")}>Audit History</button>
       </nav>}
-      {tab === "accessibility" && <nav className="tabs secondaryTabs" aria-label="Accessibility views">
+      {!sharedSnapshot && tab === "accessibility" && <nav className="tabs secondaryTabs" aria-label="Accessibility views">
         <button type="button" className={accessibilitySection === "page" ? "active" : ""} aria-pressed={accessibilitySection === "page"} onClick={() => setAccessibilitySection("page")}>Accessibility Audit</button>
         <button type="button" className={accessibilitySection === "history" ? "active" : ""} aria-pressed={accessibilitySection === "history"} onClick={() => setAccessibilitySection("history")}>Accessibility History</button>
       </nav>}
-      {tab === "accessibility" && accessibilitySection === "page" && <AccessibilityAuditPanel onViewHistory={() => setAccessibilitySection("history")} />}
+      {tab === "accessibility" && accessibilitySection === "page" && <AccessibilityAuditPanel sharedResult={sharedSnapshot?.snapshot} onViewHistory={() => setAccessibilitySection("history")} />}
       {tab === "accessibility" && accessibilitySection === "history" && <AccessibilityHistoryPanel />}
       {tab === "ai" && aiSection === "audit" && (
         <>
-          <section className="card">
+          {!sharedSnapshot && <section className="card">
             <h2>Run an AI visibility audit</h2>
             <p className="muted">
               See how well your public website supports search crawlers and AI assistants. Review crawl access, structured data, useful content, and independent brand references, then get practical next steps.
@@ -2135,10 +2204,10 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
             <label className="lensSelector"><input type="checkbox" checked={includeAccessibilityLens} onChange={(event) => setIncludeAccessibilityLens(event.target.checked)} /><span><b>Include Accessibility Buddy checks</b><small>Review accessibility across the same crawl. Findings, evidence and fix suggestions are added to the saved audit, PDF, downloads and client report link.</small></span></label>
             {showNamePrompt && <NamePrompt initialName={visitorName} onContinue={continueWithName} onCancel={() => setShowNamePrompt(false)} />}
             {error && <p className="error" role="alert">{error}</p>}
-          </section>
+          </section>}
           {audit && (
             <div className="aiAuditReport" id="ai-audit-report" tabIndex={-1}>
-              {audit.status === "completed" && <section className="auditComplete"><span className="completeMark">✓</span><div><b>Audit complete</b><p>{audit.websiteUrl} · {new Date(audit.completedAt || audit.startedAt).toLocaleString()}</p></div><div className="auditActions"><button className="secondaryButton" onClick={downloadAiAuditPdf}>Export PDF</button><button className="secondaryButton" onClick={() => downloadAuditReport("markdown")}>Download report</button><button className="secondaryButton" onClick={() => downloadAuditReport("json")}>Export JSON</button><ShareReportButton report={{...audit,type:"ai",aiVisibilityScore:audit.summary?.aiVisibilityScore,issues,pages}}/><button className="secondaryButton" onClick={() => setAiSection("history")}>View history</button></div></section>}
+              {audit.status === "completed" && <section className="auditComplete"><span className="completeMark">✓</span><div><b>Audit complete</b><p>{audit.websiteUrl} · {new Date(audit.completedAt || audit.startedAt).toLocaleString()}</p></div><div className="auditActions"><button className="secondaryButton" onClick={downloadAiAuditPdf}>Export PDF</button><button className="secondaryButton" onClick={() => downloadAuditReport("markdown")}>Download report</button><button className="secondaryButton" onClick={() => downloadAuditReport("json")}>Export JSON</button><ShareReportButton report={{...audit,type:"ai",aiVisibilityScore:audit.summary?.aiVisibilityScore,issues,pages}}/>{!sharedSnapshot && <button className="secondaryButton" onClick={() => setAiSection("history")}>View history</button>}</div></section>}
               <div className="grid">
                 <Metric
                   label="AI visibility score"
@@ -2235,7 +2304,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
               </section>
               <AIGeneratorPanel audit={audit} pages={pages} />
               <IntelligenceWorkspace key={audit.id} audit={audit} pages={pages} issues={issues} />
-              <PageSpeedPanel data={audit.summary?.pagespeed} crux={audit.summary?.crux} />
+              <PageSpeedPanel data={audit.summary?.pagespeed} crux={audit.summary?.crux} shared={Boolean(sharedSnapshot)} />
               <TechnicalSeoPanel data={audit.summary?.technicalSeo} crawledPages={pages} />
               {audit.status === "completed" && pages.length > 0 && <section className="card pageIssueSection"><details><summary>Page-by-page audit findings <span className="countBadge">{pages.length} pages</span></summary><p className="muted">Findings are matched to pages when the audit identified affected URLs. Site-wide findings may not be listed against an individual page.</p><div className="tableWrap"><table><thead><tr><th>Page</th><th>HTTP</th><th>Content</th><th>Issues</th><th>Next step</th></tr></thead><tbody>{pageIssueRows.map(({page,issues:pageFindings},index)=><tr key={page._id || page.url || index}><td><a href={page.url} target="_blank" rel="noreferrer">{page.title || page.url}</a><small>{page.url}</small></td><td>{page.statusCode ?? page.fetchStatus ?? "—"}</td><td>{page.wordCount == null ? "—" : `${page.wordCount} words`}</td><td>{pageFindings.length ? <>{pageFindings.length} issue{pageFindings.length===1?"":"s"}<small>{pageFindings.map((item)=>item.title).join(" · ")}</small></> : <span className="status good">No linked findings</span>}</td><td>{pageFindings[0]?.recommendation || (pageFindings.length ? "Review findings" : "No page-specific fix listed")}</td></tr>)}</tbody></table></div></details></section>}
               {issues.length > 0 && <section className="card issueToolbar">

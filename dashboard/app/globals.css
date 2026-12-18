@@ -3079,3 +3079,5 @@ body:has(.auditOpeningScreen) > :is(.siteFooter, .backToTop) { display: none !im
 @media (prefers-reduced-motion: no-preference) {
   html:has(.siteNavigation) { scroll-behavior: smooth; }
 }
+
+.sharedWorkspaceReport .clientReportHeader { margin-bottom: 1.5rem; }
