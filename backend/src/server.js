@@ -61,7 +61,7 @@ app.post('/api/pagespeed-preview', async (req, res) => {
 });
 app.post('/api/public-reports', async (req, res) => {
  const parsed = z.object({ report: z.record(z.unknown()) }).safeParse(req.body);
- if (!parsed.success || parsed.data.report.version !== 1 || !['ai', 'accessibility'].includes(parsed.data.report.type)) return res.status(400).json({ error: 'A valid completed audit report is required.' });
+ if (!parsed.success || ![1, 2].includes(parsed.data.report.version) || !['ai', 'accessibility'].includes(parsed.data.report.type)) return res.status(400).json({ error: 'A valid completed audit report is required.' });
  const reportSize = Buffer.byteLength(JSON.stringify(parsed.data.report));
  if (reportSize > 8_000_000) return res.status(413).json({ error: 'This report exceeds the secure sharing size limit. Download the JSON report to retain every detail.' });
  const token = randomBytes(24).toString('base64url');
