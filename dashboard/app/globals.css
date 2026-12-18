@@ -3150,3 +3150,20 @@ body:has(.auditOpeningScreen) > :is(.siteFooter, .backToTop) { display: none !im
   .reportSummaryBanner .reportSummaryMeta { flex-direction: column; gap: 2px; }
   .reportSummaryBanner .reportSummaryMeta span + span::before { content: none; }
 }
+
+.reportSummaryBanner .reportTitleDomain {
+  text-decoration: none;
+  transition: color .18s ease, border-color .18s ease;
+}
+.reportSummaryBanner .reportTitleDomain:hover {
+  color: #274314;
+  border-color: #789d32;
+}
+.reportSummaryBanner .reportTitleDomain:focus-visible {
+  outline: 2px solid #527523;
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .reportSummaryBanner .reportTitleDomain { transition: none; }
+}

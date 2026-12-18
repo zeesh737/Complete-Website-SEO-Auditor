@@ -38,8 +38,13 @@ function scoreCategoryValue(audit, category) {
 }
 const domainOf = (value) => { try { return new URL(value).hostname.toLowerCase(); } catch { return ""; } };
 function ReportTitle({ url, accessibility = false }) {
-  const host = domainOf(url).replace(/^www\./, "");
-  return <b>{accessibility ? "Accessibility report" : "Audit report"}{host && <> for <span className="reportTitleDomain">{host}</span></>}</b>;
+  let destination;
+  try {
+    const parsed = new URL(url);
+    if (["http:", "https:"].includes(parsed.protocol)) destination = parsed;
+  } catch { /* Leave invalid website URLs as plain report titles. */ }
+  const host = destination?.hostname.toLowerCase().replace(/^www\./, "");
+  return <b>{accessibility ? "Accessibility report" : "Audit report"}{host && <> for <a className="reportTitleDomain" href={destination.href} target="_blank" rel="noopener noreferrer" aria-label={`Visit ${host} (opens in a new tab)`}>{host}</a></>}</b>;
 }
 
 function schemaTypeNames(value, output = []) {
