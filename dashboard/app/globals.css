@@ -3261,3 +3261,32 @@ body:has(.auditOpeningScreen) > :is(.siteFooter, .backToTop) { display: none !im
 @media (prefers-reduced-motion: reduce) {
   .intelDisclosure > summary { transition: none; }
 }
+
+.lighthouseReport .psiCategoryAudit > summary {
+  min-height: 48px;
+  border-radius: 8px;
+  transition: background-color .18s ease;
+}
+.lighthouseReport .psiCategoryAudit > summary:hover { background: #f2f6e8; }
+.lighthouseReport .psiCategoryAudit > summary:focus-visible { outline: 2px solid #688732; outline-offset: -2px; }
+.lighthouseReport .psiCategoryAudit > summary > .psiCategoryToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #405823;
+  font-size: .8125rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.psiCategoryToggle .psiToggleOpen { display: none; }
+.psiCategoryAudit[open] .psiToggleClosed { display: none; }
+.psiCategoryAudit[open] .psiToggleOpen { display: inline; }
+.psiCategoryToggle svg { transition: transform .18s ease; }
+.psiCategoryAudit[open] .psiCategoryToggle svg { transform: rotate(180deg); }
+@media (max-width: 480px) {
+  .lighthouseReport .psiCategoryAudit > summary { gap: 6px; flex-wrap: wrap; }
+  .lighthouseReport .psiCategoryAudit > summary > .psiCategoryToggle { margin-left: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lighthouseReport .psiCategoryAudit > summary, .psiCategoryToggle svg { transition: none; }
+}
