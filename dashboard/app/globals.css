@@ -3074,3 +3074,8 @@ html[data-shared-report="loading"] .sharedReportLoading {
 }
 body:has(.auditOpeningScreen) { overflow: hidden; }
 body:has(.auditOpeningScreen) > :is(.siteFooter, .backToTop) { display: none !important; }
+
+/* Smooth section navigation on the public homepage. */
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.siteNavigation) { scroll-behavior: smooth; }
+}
