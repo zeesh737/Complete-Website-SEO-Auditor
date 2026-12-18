@@ -3319,3 +3319,7 @@ body:has(.auditOpeningScreen) > :is(.siteFooter, .backToTop) { display: none !im
 @media (prefers-reduced-motion: reduce) {
   .lighthouseReport .psiCategoryAudit > summary, .psiCategoryToggle svg { transition: none; }
 }
+
+/* Center the inclusion symbol independently of font metrics. */
+.landingPage .homeCapabilities .accessCard .landingCardIcon { display: grid; place-items: center; line-height: 1; }
+.landingPage .homeCapabilities .accessCard .landingCardIcon svg { display: block; }
