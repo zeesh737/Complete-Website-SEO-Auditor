@@ -1134,7 +1134,7 @@ function AccessibilityAuditPanel({ onViewHistory, sharedResult = null }) {
             <button type="button" className="secondaryButton" onClick={downloadAccessibilityPdf}>Export PDF</button>
             <button type="button" className="secondaryButton" onClick={() => downloadAccessibilityReport("markdown")}>Download report</button>
             <button type="button" className="secondaryButton" onClick={() => downloadAccessibilityReport("json")}>Export JSON</button>
-            <ShareReportButton report={{...result,type:"accessibility"}}/>
+            {!sharedResult && <ShareReportButton report={{...result,type:"accessibility"}}/>}
             {!sharedResult && <button type="button" className="secondaryButton" onClick={onViewHistory}>View history</button>}
           </div>
         </section>
@@ -2207,7 +2207,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
           </section>}
           {audit && (
             <div className="aiAuditReport" id="ai-audit-report" tabIndex={-1}>
-              {audit.status === "completed" && <section className="auditComplete"><span className="completeMark">✓</span><div><b>Audit report</b><p>{audit.websiteUrl} · {new Date(audit.completedAt || audit.startedAt).toLocaleString()}</p></div><div className="auditActions"><button className="secondaryButton" onClick={downloadAiAuditPdf}>Export PDF</button><button className="secondaryButton" onClick={() => downloadAuditReport("markdown")}>Download report</button><button className="secondaryButton" onClick={() => downloadAuditReport("json")}>Export JSON</button><ShareReportButton report={{...audit,type:"ai",aiVisibilityScore:audit.summary?.aiVisibilityScore,issues,pages}}/>{!sharedSnapshot && <button className="secondaryButton" onClick={() => setAiSection("history")}>View history</button>}</div></section>}
+              {audit.status === "completed" && <section className="auditComplete"><span className="completeMark">✓</span><div><b>Audit report</b><p>{audit.websiteUrl} · {new Date(audit.completedAt || audit.startedAt).toLocaleString()}</p></div><div className="auditActions"><button className="secondaryButton" onClick={downloadAiAuditPdf}>Export PDF</button><button className="secondaryButton" onClick={() => downloadAuditReport("markdown")}>Download report</button><button className="secondaryButton" onClick={() => downloadAuditReport("json")}>Export JSON</button>{!sharedSnapshot && <ShareReportButton report={{...audit,type:"ai",aiVisibilityScore:audit.summary?.aiVisibilityScore,issues,pages}}/>}{!sharedSnapshot && <button className="secondaryButton" onClick={() => setAiSection("history")}>View history</button>}</div></section>}
               <div className="grid">
                 <Metric
                   label="AI visibility score"
