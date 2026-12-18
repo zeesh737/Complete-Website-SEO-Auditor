@@ -3387,3 +3387,80 @@ body:has(.auditOpeningScreen) > :is(.siteFooter, .backToTop) { display: none !im
   outline: 2px solid #52672e;
   outline-offset: 3px;
 }
+
+/* Private page sign-in cards */
+.infraPage .infraLock {
+  max-width: 480px;
+  margin: clamp(32px, 7vh, 76px) auto 12px;
+  padding: clamp(24px, 3vw, 34px);
+  border: 1px solid #d2ddc9;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 12px 32px #25331d0d, 0 2px 5px #25331d08;
+}
+.infraPage .infraLock .infraLockIcon {
+  width: 44px;
+  height: 44px;
+  margin-bottom: 18px;
+  border: 1px solid #d5e5b8;
+  border-radius: 13px;
+  background: #edf5db;
+  color: #405923;
+  line-height: 1;
+}
+.infraPage .infraLock .eyebrow {
+  color: #506627;
+  font-size: .6875rem;
+  letter-spacing: .12em;
+}
+.infraPage .infraLock h2 {
+  margin: 8px 0;
+  color: #202923;
+  font-size: 1.625rem;
+  letter-spacing: -.04em;
+}
+.infraPage .infraLock .muted {
+  color: #47554c;
+  line-height: 1.55;
+}
+.infraPage .infraLock form {
+  gap: 9px;
+  margin-top: 24px;
+}
+.infraPage .infraLock form label {
+  color: #303c32;
+  font-size: .875rem;
+}
+.infraPage .infraLock form input {
+  min-height: 46px;
+  border: 1px solid #aebda8;
+  border-radius: 10px;
+  background: #fafcf8;
+  color: #202923;
+}
+.infraPage .infraLock form input::placeholder { color: #58665b; opacity: 1; }
+.infraPage .infraLock form button {
+  min-height: 46px;
+  margin-top: 5px;
+  border: 1px solid var(--action-border) !important;
+  border-radius: 10px;
+  background: var(--action-bg) !important;
+  color: var(--action-ink) !important;
+  font-weight: 750;
+}
+.infraPage .infraLock form button:hover:not(:disabled) {
+  background: var(--action-hover) !important;
+}
+.infraPage .infraLock form button:disabled {
+  border-color: #d4ddc9 !important;
+  background: #e8eddf !important;
+  color: #4b5842 !important;
+  opacity: 1 !important;
+  cursor: not-allowed;
+  box-shadow: none !important;
+  transform: none !important;
+}
+.infraPage .infraLock :is(input, button):focus-visible {
+  outline: 2px solid #526b28 !important;
+  outline-offset: 3px;
+}
