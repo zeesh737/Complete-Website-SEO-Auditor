@@ -3323,3 +3323,50 @@ body:has(.auditOpeningScreen) > :is(.siteFooter, .backToTop) { display: none !im
 /* Center the inclusion symbol independently of font metrics. */
 .landingPage .homeCapabilities .accessCard .landingCardIcon { display: grid; place-items: center; line-height: 1; }
 .landingPage .homeCapabilities .accessCard .landingCardIcon svg { display: block; }
+
+/* White FAQ panel on the homepage */
+.landingPage .homeFaq {
+  background: #fff;
+  border: 1px solid #dce1d8;
+  border-radius: 17px;
+  padding: clamp(22px, 3vw, 38px) clamp(20px, 2.5vw, 36px);
+  box-shadow: 0 3px 12px #202b1910;
+  align-items: center;
+}
+.landingPage .homeFaq .homeFaqList {
+  background: #fff;
+  border: 1px solid #e0e5db;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.landingPage .homeFaq .homeFaqList details {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+}
+.landingPage .homeFaq .homeFaqList details + details {
+  border-top: 1px solid #e0e5db;
+}
+.landingPage .homeFaq .homeFaqList summary {
+  min-height: 58px;
+  padding: 14px 18px;
+}
+.landingPage .homeFaq .homeFaqList summary i {
+  display: grid;
+  place-items: center;
+  flex: 0 0 25px;
+  width: 25px;
+  height: 25px;
+  border-radius: 8px;
+  background: #eef4de;
+  color: #4c6b16;
+  line-height: 1;
+}
+.landingPage .homeFaq .homeFaqList details > p {
+  padding: 0 18px 17px;
+}
+.landingPage .homeFaq .homeFaqList summary:focus-visible {
+  outline: 2px solid #688732;
+  outline-offset: -3px;
+}
