@@ -3464,3 +3464,117 @@ body:has(.auditOpeningScreen) > :is(.siteFooter, .backToTop) { display: none !im
   outline: 2px solid #526b28 !important;
   outline-offset: 3px;
 }
+
+/* Branded missing-page view */
+main.notFoundPage {
+  width: min(100%, 1560px);
+  max-width: 1560px;
+  margin-inline: auto;
+  padding: 24px clamp(18px, 4vw, 64px) 76px;
+  min-height: 65vh;
+}
+.notFoundPage .notFoundCard {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(200px, .65fr);
+  align-items: center;
+  gap: clamp(24px, 5vw, 80px);
+  margin-top: clamp(28px, 6vh, 72px);
+  padding: clamp(26px, 5vw, 72px);
+  border: 1px solid #d4ddcb;
+  border-radius: 24px;
+  background: #fff;
+  color: #202923;
+  box-shadow: 0 16px 42px #24331e12;
+}
+.notFoundPage .notFoundLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 18px;
+  color: #496127;
+  font-size: .8125rem;
+  font-weight: 700;
+  letter-spacing: .06em;
+}
+.notFoundLabel span {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #7c9d29;
+  box-shadow: 0 0 0 4px #edf4d9;
+}
+.notFoundPage .notFoundCopy h1 {
+  margin: 0;
+  color: #202923;
+  font-size: clamp(2rem, 4.4vw, 4rem);
+  line-height: 1.08;
+  letter-spacing: -.055em;
+}
+.notFoundPage .notFoundDescription {
+  max-width: 55ch;
+  margin: 18px 0 0;
+  color: #47554c;
+  font-size: 1rem;
+  line-height: 1.65;
+}
+.notFoundActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 26px;
+}
+.notFoundPage .notFoundActions a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 10px 17px;
+  border: 1px solid #c7d2bc;
+  border-radius: 10px;
+  color: #273327;
+  background: #f6f8f2;
+  font-weight: 700;
+  text-decoration: none;
+}
+.notFoundPage .notFoundActions .notFoundPrimary {
+  border-color: var(--action-border, #b9da50);
+  background: var(--action-bg, #d5f76b);
+  color: var(--action-ink, #222719);
+}
+.notFoundPage .notFoundActions a:hover { background: #eaf0df; }
+.notFoundPage .notFoundActions .notFoundPrimary:hover { background: var(--action-hover, #e1fa8b); }
+.notFoundPage .notFoundActions a:focus-visible {
+  outline: 2px solid #526b28;
+  outline-offset: 3px;
+}
+.notFoundPage .notFoundVisual {
+  display: grid;
+  place-items: center;
+  min-height: 240px;
+  border: 1px solid #343440;
+  border-radius: 20px;
+  background: repeating-linear-gradient(135deg, transparent 0 28px, #ffffff08 29px 30px, transparent 31px 60px), #191923;
+}
+.notFoundOrbit {
+  display: grid;
+  place-items: center;
+  width: clamp(130px, 15vw, 205px);
+  aspect-ratio: 1;
+  border: 1px solid #d5f76b60;
+  border-radius: 50%;
+  box-shadow: 0 0 0 12px #d5f76b0b, 0 0 0 24px #d5f76b08;
+  color: #d5f76b;
+}
+.notFoundOrbit span {
+  font-size: clamp(2.5rem, 5vw, 4.75rem);
+  font-weight: 750;
+  letter-spacing: -.07em;
+  line-height: 1;
+}
+@media (max-width: 700px) {
+  main.notFoundPage { padding: 16px 12px 40px; }
+  .notFoundPage .notFoundCard { grid-template-columns: 1fr; gap: 24px; border-radius: 18px; }
+  .notFoundPage .notFoundVisual { min-height: 150px; }
+  .notFoundOrbit { width: 96px; }
+}
