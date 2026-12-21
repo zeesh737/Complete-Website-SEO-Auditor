@@ -406,46 +406,46 @@ export async function runHeadlessAccessibility(url, strategy = 'mobile') {
     checkMap.set('bypass-blocks-review', { id: 'bypass-blocks-review', title: 'Bypass repeated content', status: 'manual_review', wcagCriterion: skipCriterion, score: null });
     const completedChecks = [...checkMap.values()];
     const testedChecks = completedChecks.filter((check) => ['passed', 'failed'].includes(check.status)).length;
-    // Give the first few findings a small visual reference. Keep screenshots
-    // bounded so saved audit records and API responses stay manageable.
+    // Capture the viewport around a representative affected element. The overlay
+    // is removed after each capture so it cannot affect subsequent checks.
     for (const finding of findings.filter((item) => item.nodes?.some((node) => node.selector)).slice(0, 5)) {
       const node = finding.nodes.find((item) => item.selector);
+      let overlay;
       try {
         const target = page.locator(node.selector).first();
         if (!await target.count()) continue;
         await target.scrollIntoViewIfNeeded({ timeout: 1500 });
-        const originalStyle = await target.evaluate((element) => ({
-          outline: element.style.getPropertyValue('outline'),
-          outlinePriority: element.style.getPropertyPriority('outline'),
-          outlineOffset: element.style.getPropertyValue('outline-offset'),
-          outlineOffsetPriority: element.style.getPropertyPriority('outline-offset'),
-          boxShadow: element.style.getPropertyValue('box-shadow'),
-          boxShadowPriority: element.style.getPropertyPriority('box-shadow'),
-        }));
-        await target.evaluate((element) => {
-          element.style.setProperty('outline', '4px solid #e11d48', 'important');
-          element.style.setProperty('outline-offset', '3px', 'important');
-          element.style.setProperty('box-shadow', '0 0 0 6px rgba(225, 29, 72, .24)', 'important');
-        });
-        const screenshot = await target.screenshot({ type: 'jpeg', quality: 48, animations: 'disabled', timeout: 4000 });
+        const box = await target.boundingBox();
+        const viewport = page.viewportSize();
+        if (!box || !viewport || box.width < 1 || box.height < 1) continue;
+        const left = Math.max(0, box.x - 3);
+        const top = Math.max(0, box.y - 3);
+        const right = Math.min(viewport.width, box.x + box.width + 3);
+        const bottom = Math.min(viewport.height, box.y + box.height + 3);
+        if (right <= left || bottom <= top) continue;
+        overlay = await page.evaluateHandle(({ left, top, right, bottom }) => {
+          const marker = document.createElement('div');
+          marker.setAttribute('aria-hidden', 'true');
+          marker.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483647;box-sizing:border-box;border:3px solid #e11d48;background:rgba(225,29,72,.10);border-radius:4px;';
+          Object.assign(marker.style, { left: `${left}px`, top: `${top}px`, width: `${right - left}px`, height: `${bottom - top}px` });
+          document.documentElement.appendChild(marker);
+          return marker;
+        }, { left, top, right, bottom });
+        let screenshot = await page.screenshot({ type: 'jpeg', quality: 48, fullPage: false, animations: 'disabled', timeout: 4000 });
+        if (screenshot.length > 450_000) screenshot = await page.screenshot({ type: 'jpeg', quality: 30, fullPage: false, animations: 'disabled', timeout: 4000 });
         if (screenshot.length <= 450_000) finding.visualReference = {
           mimeType: 'image/jpeg',
           data: screenshot.toString('base64'),
           selector: node.selector,
-          note: 'The red outline marks an affected element for this finding.',
+          note: 'The red box marks a representative affected element. Use the selector to locate it in the code.',
         };
-        await target.evaluate((element, style) => {
-          for (const [property, valueKey, priorityKey] of [
-            ['outline', 'outline', 'outlinePriority'],
-            ['outline-offset', 'outlineOffset', 'outlineOffsetPriority'],
-            ['box-shadow', 'boxShadow', 'boxShadowPriority'],
-          ]) {
-            if (style[valueKey]) element.style.setProperty(property, style[valueKey], style[priorityKey]);
-            else element.style.removeProperty(property);
-          }
-        }, originalStyle).catch(() => {});
       } catch {
-        // A selector can become stale on dynamic pages; keep the text finding.
+        // Dynamic pages can change during capture. Keep the text finding.
+      } finally {
+        if (overlay) {
+          await overlay.evaluate((marker) => marker.remove()).catch(() => {});
+          await overlay.dispose().catch(() => {});
+        }
       }
     }
     return {
