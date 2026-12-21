@@ -1129,7 +1129,7 @@ function AccessibilityAuditPanel({ onViewHistory, sharedResult = null, ownerRepo
       </section>}
 
       {result && <>
-        <section className="auditComplete accessibilityAuditComplete reportSummaryBanner">
+        <section className="auditComplete accessibilityAuditComplete reportSummaryBanner" data-scroll-progress="report">
           <span className="completeMark" aria-hidden="true">✓</span>
           <div><ReportTitle url={result.finalUrl || result.requestedUrl} accessibility/><p className="reportSummaryMeta"><span>{result.finalUrl || result.requestedUrl}</span><span>{new Date(result.createdAt || result.auditedAt || Date.now()).toLocaleString()}</span></p></div>
           <div className="auditActions">
@@ -2162,7 +2162,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
     <a className="skipLink" href="#main-content">Skip to main content</a>
     {sharedSnapshot ? <header className="clientReportHeader"><div><p className="eyebrow">{ownerReport ? "Private owner report" : "Shared client report"}</p><h1>{tab === "accessibility" ? "Page accessibility report" : "AI visibility & SEO report"}</h1><p>Audit results and evidence from the saved report.</p>{sharedSnapshot.legacy && <p className="muted">This older link contains a limited snapshot. Create a new share link from the original audit for the full report.</p>}</div>{ownerReport ? <button type="button" className="secondaryButton ownerHistoryBack" onClick={onCloseOwnerReport}>← Back to audit history</button> : <a href="/ai-visibility-audit">Open audit tool</a>}</header> : !showHome && <AuditWorkspaceHeader tab={tab} onOverview={goToOverview} onSelect={openWorkspace}/>}
       {ownerReport && error && <p role="alert" className="error">{error}</p>}
-      {showHome && <section className="landingPage">
+      {showHome && <section className="landingPage" data-scroll-progress="home">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeStructuredData(publicStructuredData()) }}/>
         <SiteNavigation active="home" onOverview={goToOverview} onRunAudit={() => openWorkspace("ai")}/>
         <div className="landingHero" id="top">
@@ -2306,7 +2306,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
             {error && <p className="error" role="alert">{error}</p>}
           </section>}
           {audit && (
-            <div className="aiAuditReport" id="ai-audit-report" tabIndex={-1}>
+            <div className="aiAuditReport" id="ai-audit-report" tabIndex={-1} data-scroll-progress={audit.status === "completed" ? "report" : undefined}>
               {audit.status === "completed" && <section className="auditComplete reportSummaryBanner"><span className="completeMark" aria-hidden="true">✓</span><div><ReportTitle url={audit.websiteUrl}/><p className="reportSummaryMeta"><span>{audit.websiteUrl}</span><span>{new Date(audit.completedAt || audit.startedAt).toLocaleString()}</span></p></div><div className="auditActions"><button className="secondaryButton" onClick={downloadAiAuditPdf}>Export PDF</button><button className="secondaryButton" onClick={() => downloadAuditReport("markdown")}>Download report</button><button className="secondaryButton" onClick={() => downloadAuditReport("json")}>Export JSON</button>{(!sharedSnapshot || ownerReport) && <ShareReportButton report={{...audit,type:"ai",aiVisibilityScore:audit.summary?.aiVisibilityScore,issues,pages}}/>}{(!sharedSnapshot || ownerReport) && <button className={ownerReport ? "secondaryButton ownerHistoryBack" : "secondaryButton"} onClick={ownerReport ? onCloseOwnerReport : () => setAiSection("history")}>{ownerReport ? "Back to audit history" : "View history"}</button>}</div></section>}
               <div className="grid">
                 <Metric
