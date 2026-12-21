@@ -373,8 +373,9 @@ function compactReport(report) {
     limitations: report.limitations || "Automated audit findings are indicators for review and do not establish complete conformance or guarantee search or AI visibility.",
   };
 }
-function makeShareUrl(token) {
-  return `${window.location.origin}${window.location.pathname}#client-report=s_${token}`;
+function makeShareUrl(token, type) {
+  const path = type === "accessibility" ? "/accessibility-audit" : "/ai-visibility-audit";
+  return `${window.location.origin}${path}#client-report=s_${token}`;
 }
 // Share the same report data used by the audit workspace. Keep account and
 // browser identity fields out of the public snapshot.
@@ -446,7 +447,7 @@ async function createClientReportLink(report) {
   }
   if (encodedSize() > 7_800_000) throw new Error("This report exceeds the secure sharing limit. Download the JSON report to retain every detail.");
   const shared = await call("/api/public-reports", { method: "POST", body: JSON.stringify({ report: clientReport }) });
-  return makeShareUrl(shared.token);
+  return makeShareUrl(shared.token, clientReport.type);
 }
 function decodeShareToken(token) {
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
