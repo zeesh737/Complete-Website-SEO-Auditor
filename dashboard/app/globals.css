@@ -3629,3 +3629,40 @@ main.notFoundPage {
   color: var(--metric-ink);
   background: var(--metric-tint);
 }
+
+.accessibilityReportActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.accessibilityFindingFilter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0 8px;
+}
+.accessibilityFindingFilter label {
+  color: #34453a;
+  font-size: .875rem;
+  font-weight: 700;
+}
+.accessibilityFindingFilter select {
+  min-height: 40px;
+  padding: 8px 32px 8px 12px;
+  border: 1px solid #bdcbb6;
+  border-radius: 9px;
+  background: #fff;
+  color: #26342b;
+  font: inherit;
+}
+.accessibilityFindingFilter select:focus-visible,
+.accessibilityReportActions button:focus-visible {
+  outline: 2px solid #526b28;
+  outline-offset: 3px;
+}
+@media (max-width: 650px) {
+  .accessibilityReportActions { justify-content: flex-start; }
+}
