@@ -3,6 +3,7 @@ import { siteOrigin } from './siteStructuredData';
 import { publicMetadata } from './publicMetadata';
 import { Suspense } from 'react';
 import NavigationProgress from './NavigationProgress';
+import ScrollProgress from './ScrollProgress';
 import BackToTop from './BackToTop';
 import { GeistSans } from 'geist/font/sans';
 import { GeistMono } from 'geist/font/mono';
@@ -26,6 +27,7 @@ export default function RootLayout({ children }) {
         <p>Preparing your shared audit report.</p>
       </div>
     </div>
+    <ScrollProgress />
     <Suspense fallback={null}><NavigationProgress /></Suspense>
     {children}
     <footer className="siteFooter">

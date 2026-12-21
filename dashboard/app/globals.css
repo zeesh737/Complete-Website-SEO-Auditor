@@ -3676,3 +3676,33 @@ main.notFoundPage {
 .accessibilityAffectedPages li { overflow-wrap: anywhere; }
 .accessibilityAffectedPages small { display: block; color: #4d5a50; line-height: 1.5; }
 .accessibilityAffectedPages a { color: #346344; text-decoration: underline; }
+
+/* Page reading progress */
+.scrollProgress {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 4px;
+  z-index: 9998;
+  pointer-events: none;
+}
+.scrollProgress span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform: scaleX(0);
+  transform-origin: left center;
+  background: linear-gradient(90deg, #93b62d, var(--action-bg, #d5f76b));
+  border-radius: 0 4px 4px 0;
+  opacity: 0;
+  transition: transform 100ms linear, opacity 160ms ease;
+}
+.scrollProgress span.isScrolling {
+  opacity: 1;
+  box-shadow: 0 1px 4px #536b2270;
+}
+.navigationProgress span {
+  background: linear-gradient(90deg, #93b62d, var(--action-bg, #d5f76b));
+}
+@media (prefers-reduced-motion: reduce) {
+  .scrollProgress span { transition: none; }
+}
