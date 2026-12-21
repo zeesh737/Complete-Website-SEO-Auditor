@@ -3604,3 +3604,28 @@ main.notFoundPage {
   .lighthouseReport .psiMetricRow { grid-template-columns: minmax(0, 1fr); }
   .lighthouseReport .psiMetricRow > strong { grid-column: 1; justify-self: start; }
 }
+
+/* Use the same score color for the metric dot and its value. */
+.lighthouseReport .psiMetricRow.tone-good {
+  --metric-ink: #188038;
+  --metric-tint: #e6f4ea;
+}
+.lighthouseReport .psiMetricRow.tone-warn {
+  --metric-ink: #925000;
+  --metric-tint: #fff1d6;
+}
+.lighthouseReport .psiMetricRow.tone-bad {
+  --metric-ink: #c5221f;
+  --metric-tint: #fce8e6;
+}
+.lighthouseReport .psiMetricRow.tone-neutral {
+  --metric-ink: #5f6368;
+  --metric-tint: #f1f3f4;
+}
+.lighthouseReport .psiMetricRow .psiMetricDot {
+  background: var(--metric-ink);
+}
+.lighthouseReport .psiMetricRow > strong {
+  color: var(--metric-ink);
+  background: var(--metric-tint);
+}
