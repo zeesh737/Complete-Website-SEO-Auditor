@@ -3706,3 +3706,9 @@ main.notFoundPage {
 @media (prefers-reduced-motion: reduce) {
   .scrollProgress span { transition: none; }
 }
+
+/* Show reading progress only while the homepage or a report is displayed. */
+.scrollProgress { display: none; }
+body:has([data-scroll-progress="home"], [data-scroll-progress="report"]) .scrollProgress {
+  display: block;
+}
