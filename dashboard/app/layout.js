@@ -18,7 +18,7 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return <html lang="en" suppressHydrationWarning><head>
-    <script dangerouslySetInnerHTML={{ __html: `if(location.hash.startsWith("#client-report="))document.documentElement.dataset.sharedReport="loading";` }} />
+    <script dangerouslySetInnerHTML={{ __html: `if(location.hash.startsWith("#client-report=")){document.documentElement.dataset.sharedReport="loading";if(!["/ai-visibility-audit","/accessibility-audit"].includes(location.pathname)){location.replace("/ai-visibility-audit"+location.hash);}}` }} />
   </head><body id="page-top" className={`${GeistSans.variable} ${GeistMono.variable}`}>
     <div className="sharedReportLoading" role="status" aria-live="polite">
       <div className="sharedReportLoadingContent">
