@@ -3666,3 +3666,34 @@ main.notFoundPage {
 @media (max-width: 650px) {
   .accessibilityReportActions { justify-content: flex-start; }
 }
+
+.accessibilityFindingSnapshot {
+  margin: 14px 0;
+  padding: 12px;
+  border: 1px solid #d2ddc9;
+  border-radius: 12px;
+  background: #f6f8f2;
+}
+.accessibilityFindingSnapshot figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 10px;
+  color: #27372c;
+}
+.accessibilityFindingSnapshot figcaption span,
+.accessibilityFindingSnapshot p {
+  color: #4c5d50;
+  font-size: .8125rem;
+}
+.accessibilityFindingSnapshot img {
+  display: block;
+  width: min(100%, 420px);
+  height: auto;
+  border: 1px solid #cbd6c5;
+  border-radius: 8px;
+  background: #fff;
+}
+.accessibilityFindingSnapshot p { margin: 9px 0 0; overflow-wrap: anywhere; }
