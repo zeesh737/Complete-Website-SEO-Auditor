@@ -18,7 +18,6 @@ export function normalizeAccessibilityFinding(item, pageUrl) {
     severity: severityMap[item.severity] || item.severity || 'minor',
     pageUrl,
     elementSelector: firstNode.selector || null,
-    wcagCriterion: item.wcagCriterion || null,
     message: item.description || item.title || 'Review this accessibility finding.',
     title: item.title || item.id || 'Accessibility finding',
     evidence: {
