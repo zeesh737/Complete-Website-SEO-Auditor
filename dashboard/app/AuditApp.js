@@ -1367,10 +1367,49 @@ function AccessibilityHistoryPanel() {
   );
 }
 
-function AccessibilityLensReport({ data, seoIssues = [] }) {
+function AccessibilityLensReport({ data, seoIssues = [], websiteUrl }) {
   const [view, setView] = useState("overview");
+  const [severityFilter, setSeverityFilter] = useState("all");
   const findings = data.findings || [];
-  const severityGroups = ["blocker", "major", "minor", "info"].map((severity) => ({ severity, items: findings.filter((finding) => finding.severity === severity) })).filter((group) => group.items.length);
+  const severityOrder = ["blocker", "critical", "high", "major", "medium", "minor", "low", "info"];
+  const severityOf = (finding) => String(finding.severity || "unspecified").toLowerCase();
+  const severities = [...new Set(findings.map(severityOf))].sort((a, b) => {
+    const rank = (value) => severityOrder.includes(value) ? severityOrder.indexOf(value) : severityOrder.length;
+    return rank(a) - rank(b) || a.localeCompare(b);
+  });
+  const severityGroups = severities.filter((severity) => severityFilter === "all" || severityFilter === severity)
+    .map((severity) => ({ severity, items: findings.filter((finding) => severityOf(finding) === severity) }));
+  function exportFindings() {
+    const host = domainOf(websiteUrl || findings.find((finding) => finding.pageUrl)?.pageUrl) || "website";
+    const date = new Date().toISOString().slice(0, 10);
+    const sections = severityGroups.flatMap((group) => group.items.map((finding) => {
+      const suggestion = finding.fixSuggestion || finding.codeSuggestion;
+      return {
+        heading: finding.title || finding.id || "Accessibility finding",
+        lines: [
+          `Severity: ${pretty(group.severity)}`,
+          finding.wcagCriterion ? `WCAG ${finding.wcagCriterion.id}, Level ${finding.wcagCriterion.level}` : "",
+          finding.pageUrl ? `Page: ${finding.pageUrl}` : "",
+          finding.elementSelector ? `Element: ${finding.elementSelector}` : "",
+          finding.message || finding.description || "",
+          finding.evidence?.explanation ? `Evidence: ${finding.evidence.explanation}` : "",
+          finding.evidence?.snippet ? `Example: ${finding.evidence.snippet}` : "",
+          ...(finding.nodes || []).map((node) => [node.selector, node.explanation, node.html].filter(Boolean).join(" | ")),
+          suggestion?.note ? `Suggested fix: ${suggestion.note}` : "",
+          suggestion?.code || "",
+        ].filter(Boolean),
+        imageData: finding.visualReference?.data ? `data:${finding.visualReference.mimeType || "image/jpeg"};base64,${finding.visualReference.data}` : null,
+      };
+    }));
+    downloadPdfReport({
+      title: "Accessibility findings",
+      subtitle: `${websiteUrl || host} | ${date}${severityFilter === "all" ? "" : ` | ${pretty(severityFilter)} severity`}`,
+      filename: `${host}-accessibility-findings-${date}.pdf`,
+      scoreValue: data.score,
+      scoreLabel: "Accessibility",
+      sections: sections.length ? sections : [{ heading: "Findings", lines: ["No findings recorded for this selection."] }],
+    });
+  }
   const relatedSeoIssue = (finding) => {
     const pattern = /image-alt/.test(finding.ruleId) ? /alt text|image alternative|image description/i
       : /label/.test(finding.ruleId) ? /label|form control/i
@@ -1380,9 +1419,10 @@ function AccessibilityLensReport({ data, seoIssues = [] }) {
     return pattern ? seoIssues.find((issue) => pattern.test(`${issue.title} ${issue.description}`) && (!finding.pageUrl || !(issue.affectedUrls || []).length || issue.affectedUrls.includes(finding.pageUrl))) : null;
   };
   return <section className="card lensReport" id="accessibility-report">
-    <div className="sectionHeading"><div><p className="eyebrow">ACCESSIBILITY LENS</p><h2>Accessibility report</h2><p className="muted">These checks used the same pages from this audit. Automated checks cover only part of the experience.</p></div><span className="buddyScore">{data.score == null ? "Not tested" : `${data.score}/100`}</span></div>
+    <div className="sectionHeading"><div><p className="eyebrow">ACCESSIBILITY LENS</p><h2>Accessibility report</h2><p className="muted">These checks used the same pages from this audit. Automated checks cover only part of the experience.</p></div><div className="accessibilityReportActions"><span className="buddyScore">{data.score == null ? "Not tested" : `${data.score}/100`}</span><button type="button" className="secondaryButton" onClick={exportFindings}>Export accessibility findings</button></div></div>
     <nav className="reportLensTabs" aria-label="Accessibility report sections"><button className={view === "overview" ? "active" : ""} onClick={() => setView("overview")}>Overview</button><button className={view === "findings" ? "active" : ""} onClick={() => setView("findings")}>Findings ({findings.length})</button><button className={view === "limits" ? "active" : ""} onClick={() => setView("limits")}>What could not be tested</button></nav>
     {view === "overview" && <><div className="buddySummaryStats"><div><b>{data.testedChecks ?? 0}</b><span>checks tested</span></div><div><b>{data.passedChecks ?? 0}</b><span>checks passed</span></div><div><b>{findings.length}</b><span>items to review</span></div></div><p className="buddyLimit">Automated check, not a guarantee. Some problems can only be found by people using the site.</p><p className="muted">No major problems found in what we could test is not a guarantee of full accessibility.</p></>}
+    {view === "findings" && findings.length > 0 && <div className="accessibilityFindingFilter"><label htmlFor="accessibility-severity">Filter by severity</label><select id="accessibility-severity" value={severityFilter} onChange={(event) => setSeverityFilter(event.target.value)}><option value="all">All severities</option>{severities.map((severity) => <option key={severity} value={severity}>{pretty(severity)} ({findings.filter((finding) => severityOf(finding) === severity).length})</option>)}</select></div>}
     {view === "findings" && (findings.length ? <div className="buddyFindings">{severityGroups.map((group) => <section className="buddySeverityGroup" key={group.severity}><h3>{pretty(group.severity)} priority <span className="countBadge">{group.items.length}</span></h3>{group.items.map((finding) => { const related = relatedSeoIssue(finding); return <article key={finding.id}><div className="rowBetween"><strong>{finding.title}</strong><span className={`severity ${finding.severity}`}>{finding.severity}</span></div><p>{finding.message}</p><p className="muted">{finding.pageUrl}{finding.elementSelector && <> · <code>{finding.elementSelector}</code></>}</p>{related && <p className="buddyRelatedSeo">Related SEO finding: <b>{related.title}</b>. Coordinate the fix with that item.</p>}{finding.evidence?.snippet && <details><summary>View example</summary><pre>{finding.evidence.snippet}</pre></details>}<VisualReference reference={finding.evidence?.screenshotRef} title={finding.title}/>{finding.fixSuggestion?.code && <details><summary>Suggested fix</summary><p>{finding.fixSuggestion.note}</p><pre>{finding.fixSuggestion.code}</pre></details>}</article>; })}</section>)}</div> : <p>No major problems found in what we could test.</p>)}
     {view === "limits" && <ul className="buddyLimitList">{(data.notTested || []).map((item) => <li key={item}>{item}</li>)}</ul>}
   </section>;
@@ -2251,7 +2291,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
                 <button type="button" role="tab" id="audit-report-seo-tab" aria-controls="audit-report-seo-panel" aria-selected={reportLens === "seo"} tabIndex={reportLens === "seo" ? 0 : -1} className={reportLens === "seo" ? "active" : ""} onClick={() => setReportLens("seo")}><span className="reportLensIndex">01</span><span className="reportLensTabCopy"><strong>SEO & AI visibility</strong><small>Crawl, technical SEO, page speed, and AI discovery findings</small></span><span className="reportLensTabState">{reportLens === "seo" ? "Viewing" : "View results"}</span></button>
                 <button type="button" role="tab" id="audit-report-accessibility-tab" aria-controls="audit-report-accessibility-panel" aria-selected={reportLens === "accessibility"} tabIndex={reportLens === "accessibility" ? 0 : -1} className={reportLens === "accessibility" ? "active" : ""} onClick={() => setReportLens("accessibility")}><span className="reportLensIndex">02</span><span className="reportLensTabCopy"><strong>Accessibility review</strong><small>Page barriers, affected elements, and practical fixes</small></span><span className="reportLensTabState">{reportLens === "accessibility" ? "Viewing" : "View results"}</span></button>
               </div></section>}
-              {audit.status === "completed" && audit.summary?.accessibility && <div id="audit-report-accessibility-panel" role="tabpanel" aria-labelledby="audit-report-accessibility-tab" hidden={reportLens !== "accessibility"} tabIndex={0}>{reportLens === "accessibility" && <AccessibilityLensReport data={audit.summary.accessibility} seoIssues={issues} />}</div>}
+              {audit.status === "completed" && audit.summary?.accessibility && <div id="audit-report-accessibility-panel" role="tabpanel" aria-labelledby="audit-report-accessibility-tab" hidden={reportLens !== "accessibility"} tabIndex={0}>{reportLens === "accessibility" && <AccessibilityLensReport data={audit.summary.accessibility} seoIssues={issues} websiteUrl={audit.websiteUrl} />}</div>}
               <div id="audit-report-seo-panel" role={audit.summary?.accessibility ? "tabpanel" : undefined} tabIndex={audit.summary?.accessibility ? 0 : undefined} aria-labelledby={audit.summary?.accessibility ? "audit-report-seo-tab" : undefined} hidden={Boolean(audit.summary?.accessibility) && reportLens === "accessibility"}>
               {audit.status === "completed" && audit.summary?.renderingDiff?.status === "tested" && <RenderingCheckPanel data={audit.summary.renderingDiff} />}
               {audit.status === "completed" && issues.length > 0 && <section className="card startHerePanel"><div><p className="eyebrow">A SIMPLE PLACE TO START</p><h2>Your highest-priority fixes</h2><p className="muted">Start with serious issues that affect important pages, then re-run the audit to check what changed.</p></div>{priorityIssues.length ? <ol>{priorityIssues.map((issue,index)=><li key={issue._id || issue.title}><span className={`severity ${issue.severity}`}>{pretty(issue.severity)}</span><div><b>{issue.title}</b><small>{pretty(issue.category)} · {pretty(issue.effort)} effort{issue.scoreImpact ? ` · up to ${issue.scoreImpact} heuristic points` : ""}</small></div></li>)}</ol> : <p className="emptyState">No open fixes right now. Check the filters for fixed or ignored findings.</p>}<button type="button" className="secondaryButton" onClick={()=>document.getElementById("ai-priority-plan")?.scrollIntoView({behavior:"smooth",block:"start"})}>Review fix details</button></section>}
