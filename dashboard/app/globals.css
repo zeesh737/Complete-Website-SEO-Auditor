@@ -3578,3 +3578,29 @@ main.notFoundPage {
   .notFoundPage .notFoundVisual { min-height: 150px; }
   .notFoundOrbit { width: 96px; }
 }
+
+/* Keep metric status dots centered on the first heading line. */
+.lighthouseReport .psiMetricRow {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.lighthouseReport .psiMetricHeading {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  line-height: 1.4;
+}
+.lighthouseReport .psiMetricHeading .psiMetricDot {
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  margin: 0;
+  align-self: flex-start;
+  margin-top: calc((1.4em - 8px) / 2);
+}
+.lighthouseReport .psiMetricRow small {
+  padding-left: 16px;
+}
+@media (max-width: 700px) {
+  .lighthouseReport .psiMetricRow { grid-template-columns: minmax(0, 1fr); }
+  .lighthouseReport .psiMetricRow > strong { grid-column: 1; justify-self: start; }
+}
