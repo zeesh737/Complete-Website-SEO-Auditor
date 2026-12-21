@@ -3666,3 +3666,13 @@ main.notFoundPage {
 @media (max-width: 650px) {
   .accessibilityReportActions { justify-content: flex-start; }
 }
+
+.accessibilityAffectedPages ul {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0 0;
+  padding-left: 20px;
+}
+.accessibilityAffectedPages li { overflow-wrap: anywhere; }
+.accessibilityAffectedPages small { display: block; color: #4d5a50; line-height: 1.5; }
+.accessibilityAffectedPages a { color: #346344; text-decoration: underline; }

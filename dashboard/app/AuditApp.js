@@ -1367,6 +1367,46 @@ function AccessibilityHistoryPanel() {
   );
 }
 
+function groupAccessibilityFindings(findings) {
+  const groups = new Map();
+  for (const finding of findings) {
+    const key = JSON.stringify([finding.severity || "unspecified", finding.ruleId || finding.title, finding.title]);
+    if (!groups.has(key)) groups.set(key, { key, finding, occurrences: [] });
+    groups.get(key).occurrences.push(finding);
+  }
+  return [...groups.values()];
+}
+
+function readableAccessibilityMessage(message) {
+  return String(message || "").replace(/\b1 form control\(s\)/g, "1 form control").replace(/form control\(s\)/g, "form controls");
+}
+
+function AccessibilityFindingGroup({ group, related }) {
+  const { finding, occurrences } = group;
+  const pages = [...new Set(occurrences.map((item) => item.pageUrl).filter(Boolean))];
+  const message = finding.ruleId === "label" && pages.length > 1
+    ? "Form controls on these pages are missing accessible labels."
+    : readableAccessibilityMessage(finding.message || finding.description);
+  const pageLink = (url) => /^https?:\/\//i.test(url) ? <a href={url} target="_blank" rel="noreferrer">{url}</a> : url;
+  return <article>
+    <div className="rowBetween"><strong>{finding.title}</strong><span className={`severity ${finding.severity}`}>{finding.severity}</span></div>
+    {message && <p>{message}</p>}
+    {pages.length > 0 && <p className="muted">{pageLink(pages[0])}</p>}
+    {pages.length > 1 && <details className="accessibilityAffectedPages"><summary>Affected pages ({pages.length})</summary>
+      <ul>{pages.map((url) => <li key={url}>{pageLink(url)}
+        {occurrences.filter((item) => item.pageUrl === url).map((item, index) => <div key={item.id || index}>
+          {item.message && item.message !== finding.message && <small>{readableAccessibilityMessage(item.message)}</small>}
+          {item.evidence?.snippet && <details><summary>View example</summary><pre>{item.evidence.snippet}</pre></details>}
+        </div>)}
+      </li>)}</ul>
+    </details>}
+    {related && <p className="buddyRelatedSeo">Related SEO finding: <b>{related.title}</b>. Coordinate the fix with that item.</p>}
+    {pages.length <= 1 && finding.evidence?.snippet && <details><summary>View example</summary><pre>{finding.evidence.snippet}</pre></details>}
+    <VisualReference reference={finding.evidence?.screenshotRef} title={finding.title}/>
+    {finding.fixSuggestion?.code && <details><summary>Suggested fix</summary><p>{finding.fixSuggestion.note}</p><pre>{finding.fixSuggestion.code}</pre></details>}
+  </article>;
+}
+
 function AccessibilityLensReport({ data, seoIssues = [], websiteUrl }) {
   const [view, setView] = useState("overview");
   const [severityFilter, setSeverityFilter] = useState("all");
@@ -1377,6 +1417,7 @@ function AccessibilityLensReport({ data, seoIssues = [], websiteUrl }) {
     const rank = (value) => severityOrder.includes(value) ? severityOrder.indexOf(value) : severityOrder.length;
     return rank(a) - rank(b) || a.localeCompare(b);
   });
+  const groupedFindings = groupAccessibilityFindings(findings);
   const severityGroups = severities.filter((severity) => severityFilter === "all" || severityFilter === severity)
     .map((severity) => ({ severity, items: findings.filter((finding) => severityOf(finding) === severity) }));
   function exportFindings() {
@@ -1420,10 +1461,18 @@ function AccessibilityLensReport({ data, seoIssues = [], websiteUrl }) {
   };
   return <section className="card lensReport" id="accessibility-report">
     <div className="sectionHeading"><div><p className="eyebrow">ACCESSIBILITY LENS</p><h2>Accessibility report</h2><p className="muted">These checks used the same pages from this audit. Automated checks cover only part of the experience.</p></div><div className="accessibilityReportActions"><span className="buddyScore">{data.score == null ? "Not tested" : `${data.score}/100`}</span><button type="button" className="secondaryButton" onClick={exportFindings}>Export accessibility findings</button></div></div>
-    <nav className="reportLensTabs" aria-label="Accessibility report sections"><button className={view === "overview" ? "active" : ""} onClick={() => setView("overview")}>Overview</button><button className={view === "findings" ? "active" : ""} onClick={() => setView("findings")}>Findings ({findings.length})</button><button className={view === "limits" ? "active" : ""} onClick={() => setView("limits")}>What could not be tested</button></nav>
+    <nav className="reportLensTabs" aria-label="Accessibility report sections"><button className={view === "overview" ? "active" : ""} onClick={() => setView("overview")}>Overview</button><button className={view === "findings" ? "active" : ""} onClick={() => setView("findings")}>Findings ({groupedFindings.length})</button><button className={view === "limits" ? "active" : ""} onClick={() => setView("limits")}>What could not be tested</button></nav>
     {view === "overview" && <><div className="buddySummaryStats"><div><b>{data.testedChecks ?? 0}</b><span>checks tested</span></div><div><b>{data.passedChecks ?? 0}</b><span>checks passed</span></div><div><b>{findings.length}</b><span>items to review</span></div></div><p className="buddyLimit">Automated check, not a guarantee. Some problems can only be found by people using the site.</p><p className="muted">No major problems found in what we could test is not a guarantee of full accessibility.</p></>}
     {view === "findings" && findings.length > 0 && <div className="accessibilityFindingFilter"><label htmlFor="accessibility-severity">Filter by severity</label><select id="accessibility-severity" value={severityFilter} onChange={(event) => setSeverityFilter(event.target.value)}><option value="all">All severities</option>{severities.map((severity) => <option key={severity} value={severity}>{pretty(severity)} ({findings.filter((finding) => severityOf(finding) === severity).length})</option>)}</select></div>}
-    {view === "findings" && (findings.length ? <div className="buddyFindings">{severityGroups.map((group) => <section className="buddySeverityGroup" key={group.severity}><h3>{pretty(group.severity)} priority <span className="countBadge">{group.items.length}</span></h3>{group.items.map((finding) => { const related = relatedSeoIssue(finding); return <article key={finding.id}><div className="rowBetween"><strong>{finding.title}</strong><span className={`severity ${finding.severity}`}>{finding.severity}</span></div><p>{finding.message}</p><p className="muted">{finding.pageUrl}{finding.elementSelector && <> · <code>{finding.elementSelector}</code></>}</p>{related && <p className="buddyRelatedSeo">Related SEO finding: <b>{related.title}</b>. Coordinate the fix with that item.</p>}{finding.evidence?.snippet && <details><summary>View example</summary><pre>{finding.evidence.snippet}</pre></details>}<VisualReference reference={finding.evidence?.screenshotRef} title={finding.title}/>{finding.fixSuggestion?.code && <details><summary>Suggested fix</summary><p>{finding.fixSuggestion.note}</p><pre>{finding.fixSuggestion.code}</pre></details>}</article>; })}</section>)}</div> : <p>No major problems found in what we could test.</p>)}
+    {view === "findings" && (findings.length ? <div className="buddyFindings">
+      {severityGroups.map((group) => {
+        const rules = groupAccessibilityFindings(group.items);
+        return <section className="buddySeverityGroup" key={group.severity}>
+          <h3>{pretty(group.severity)} priority <span className="countBadge">{rules.length}</span></h3>
+          {rules.map((rule) => <AccessibilityFindingGroup key={rule.key} group={rule} related={relatedSeoIssue(rule.finding)}/>)}
+        </section>;
+      })}
+    </div> : <p>No major problems found in what we could test.</p>)}
     {view === "limits" && <ul className="buddyLimitList">{(data.notTested || []).map((item) => <li key={item}>{item}</li>)}</ul>}
   </section>;
 }
