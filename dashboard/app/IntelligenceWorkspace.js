@@ -114,7 +114,7 @@ function PageExplorer({ pages, issues }) {
       {!page ? <p>Select a URL to inspect its metadata, links and evidence.</p> : <>
         <h3>{page.title || "Untitled page"}</h3><p className="muted">{page.url}</p>
         <dl className="intelFacts"><div><dt>Indexability signal</dt><dd>{indexability(page)}</dd></div><div><dt>HTTP status</dt><dd>{page.statusCode ?? "Unavailable"}</dd></div><div><dt>Canonical</dt><dd>{page.canonical || "Not found"}</dd></div><div><dt>Internal links</dt><dd>{page.internalLinks?.length ?? 0}</dd></div><div><dt>Structured data blocks</dt><dd>{page.structuredData?.length ?? 0}</dd></div><div><dt>Meta description</dt><dd>{page.metaDescription || "Not found"}</dd></div></dl>
-        <ul>{pageChecks(page).map(([name, pass]) => <li key={name}>{pass ? "✓" : "Needs review"} · {name}</li>)}</ul>
+        <ul className="intelCheckList">{pageChecks(page).map(([name, pass]) => <li key={name}>{pass ? "✓" : "Needs review"} · {name}</li>)}</ul>
         <details><summary>Headings and internal links</summary><EvidenceData value={{headings:page.headings, internalLinks:page.internalLinks}}/></details>
         <details><summary>Structured data</summary><EvidenceData value={page.structuredData || []}/></details>
         <h4>Captured element evidence</h4>
