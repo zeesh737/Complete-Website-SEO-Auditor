@@ -33,8 +33,7 @@ export default function RootLayout({ children }) {
     <footer className="siteFooter">
       <div className="siteFooterInner">
         <div className="siteFooterBrand">
-          <span className="siteFooterMonogram siteBrandMark" aria-hidden="true"><img className="brandMarkArtwork" src="/zeeshan-mark.svg" alt="" width="64" height="64"/></span>
-          <div><p className="siteFooterEyebrow">WEBSITE DISCOVERY & ACCESSIBILITY</p><h2>Built by Zeeshan Khan</h2><p className="siteFooterDesignation">Node.js &amp; Scalable Backend Solutions Expert</p><p className="siteFooterContactNote">Questions about the audit? Get in touch.</p></div>
+          <div className="siteFooterBrandCopy"><p className="siteFooterEyebrow">WEBSITE DISCOVERY & ACCESSIBILITY</p><a className="siteFooterAuditStudio" href="/" aria-label="Audit Studio home"><span className="siteFooterMonogram siteBrandMark" aria-hidden="true"><img className="brandMarkArtwork" src="/zeeshan-mark.svg" alt="" width="64" height="64"/></span><b>AUDIT STUDIO</b></a><h2>Built by Zeeshan Khan</h2><p className="siteFooterContactNote">Questions about the audit? Get in touch.</p></div>
         </div>
         <div className="siteFooterLinks">
           <a href="tel:8770526957"><span className="siteFooterIcon" aria-hidden="true"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M7.2 3.75h2.1c.5 0 .94.34 1.06.83l.75 3a1.1 1.1 0 0 1-.4 1.14l-1.42 1.1a13.1 13.1 0 0 0 4.9 4.9l1.1-1.42a1.1 1.1 0 0 1 1.14-.4l3 .75c.49.12.83.56.83 1.06v2.1a1.7 1.7 0 0 1-1.85 1.69C10.6 17.9 6.1 13.4 5.5 5.6A1.7 1.7 0 0 1 7.2 3.75Z"/></svg></span><span className="siteFooterLinkText"><small>Contact</small><strong>8770526957</strong></span><span className="siteFooterArrow" aria-hidden="true">→</span></a>
