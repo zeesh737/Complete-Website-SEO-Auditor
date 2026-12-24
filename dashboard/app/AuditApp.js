@@ -785,10 +785,11 @@ function TechnicalSeoPanel({ data, crawledPages = [] }) {
     { title: `TLS certificates (${data.security?.certificateExpiries?.length || 0})`, values: data.security?.certificateExpiries || [], render: (item) => `${item.url} · ${item.daysRemaining} days remaining · expires ${item.expiresAt}` },
     { title: `TLS certificates not inspected (${data.security?.certificatesNotInspected?.length || 0})`, values: (data.security?.certificatesNotInspected || []).map((url) => ({ url })), render: (item) => item.url },
     { title: `Near-duplicate groups (${data.duplicateContent?.groups?.length || 0})`, values: data.duplicateContent?.groups || [], render: (item) => `${Math.round(item.similarity * 100)}% similar · ${item.urls.join(" ↔ ")}` },
+    { title: `Structured data consistency (${data.contentConsistency?.findings?.length || 0})`, values: data.contentConsistency?.findings || [], render: (item) => <>{item.field} mismatch · <a href={item.url} target="_blank" rel="noreferrer">{item.url}</a><br/><b>Structured:</b> {item.structuredValue}<br/><b>Page:</b> {item.visibleValue}</> },
     { title: `Canonical issues (${(data.canonicalMismatches?.length || 0) + (data.invalidCanonicalUrls?.length || 0)})`, values: [...(data.canonicalMismatches || []), ...(data.invalidCanonicalUrls || []).map((url) => ({ url, canonical: "Invalid canonical URL" }))], render: (item) => `${item.url} → ${item.canonical}` },
   ];
   return <section className="card technicalSeoPanel">
-    <div className="rowBetween"><div><p className="eyebrow">CRAWL INTELLIGENCE</p><h2>Technical SEO & social previews</h2><p className="muted">Link health, sitemap coverage, international annotations, response security, and duplicate-content signals.</p></div><span className="countBadge">{data.links?.linksChecked || 0} links checked</span></div>
+    <div className="rowBetween"><div><p className="eyebrow">CRAWL INTELLIGENCE</p><h2>Technical SEO & social previews</h2><p className="muted">Link health, sitemap coverage, international annotations, response security, structured data consistency, and duplicate-content signals.</p></div><span className="countBadge">{data.links?.linksChecked || 0} links checked</span></div>
     <div className="grid technicalSeoMetrics">
       <Metric label="Broken links" value={data.links?.brokenLinks?.length ?? "—"} detail={`${data.links?.brokenInternal ?? 0} internal · ${data.links?.brokenExternal ?? 0} external · ${data.links?.linksChecked ?? 0} checked`} />
       <Metric label="Redirect chains" value={data.links?.redirectChains?.length ?? "—"} detail={`${data.links?.redirects?.length ?? 0} links redirect${data.links?.truncated ? " · probe limit reached" : ""}`} />
@@ -796,6 +797,7 @@ function TechnicalSeoPanel({ data, crawledPages = [] }) {
       <Metric label="Hreflang findings" value={(data.international?.findings?.length ?? 0) + (data.international?.paginationFindings?.length ?? 0)} detail={`${data.international?.pagesWithHreflang ?? 0} pages declare alternates`} />
       <Metric label="Mixed content" value={data.security?.mixedContent?.length ?? "—"} detail={`${data.security?.pagesChecked ?? 0} page responses checked`} />
       <Metric label="Near-duplicate pairs" value={data.duplicateContent?.groups?.length ?? "—"} detail={`${data.duplicateContent?.pagesCompared ?? 0} pages compared`} />
+      <Metric label="Content mismatches" value={data.contentConsistency?.findings?.length ?? "—"} detail={`${data.contentConsistency?.fieldsCompared ?? 0} structured values compared`} />
     </div>
     <div className="socialPreviewBlock"><div className="rowBetween"><div><h3>Search & social card preview</h3><p className="muted">Preview uses the crawled page metadata; it is not a live rendering from Google, LinkedIn, or X.</p></div>{pages.length > 1 && <select aria-label="Choose a page preview" value={selectedPreview} onChange={(event) => setSelectedPreview(Number(event.target.value))}>{pages.map((page, index) => <option value={index} key={page.url}>{page.url}</option>)}</select>}</div>
       {preview ? <div className="socialPreviewGrid">
@@ -805,7 +807,7 @@ function TechnicalSeoPanel({ data, crawledPages = [] }) {
       </div> : <div className="emptyState">No crawled pages are available for metadata previews.</div>}
     </div>
     <div className="technicalSeoDetails">{details.map((section) => <details key={section.title}><summary>{section.title}</summary>{section.values.length ? <ul>{section.values.slice(0, 30).map((item, index) => <li key={index}>{section.render(item)}</li>)}</ul> : <p className="muted">No issues were recorded for this check.</p>}</details>)}</div>
-    <p className="accessibilityLimitations">Automated link and similarity checks are bounded and heuristic. Similarity may reflect shared templates; confirm canonical decisions and language behavior before changing pages.</p>
+    <p className="accessibilityLimitations">Automated link, similarity, and content consistency checks are bounded by the crawl and extracted page text. Shared templates, currency formatting, and page layouts can affect comparisons; review each reported value before making changes.</p>
   </section>;
 }
 

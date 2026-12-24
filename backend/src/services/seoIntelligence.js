@@ -121,6 +121,81 @@ function contentSimilarity(pages) {
   return { status: eligible.length > 1 ? 'tested' : 'not_tested', pagesCompared: eligible.length, groups, pagesAffected: [...paired], algorithm: 'Normalized 3-word shingle Jaccard; 0.82 threshold', note: 'Similarity is a heuristic; shared navigation and boilerplate can inflate it.' };
 }
 
+const comparisonWords = (value) => String(value || '').toLowerCase().normalize('NFKD')
+  .replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(/\s+/).filter((word) => word.length > 1);
+
+function nameMismatch(schemaName, visibleName) {
+  const schema = comparisonWords(schemaName);
+  const visible = comparisonWords(visibleName);
+  if (schema.length < 2 || visible.length < 2) return false;
+  const visibleWords = new Set(visible);
+  const overlap = schema.filter((word) => visibleWords.has(word)).length / schema.length;
+  return overlap < 0.25;
+}
+
+function collectSchemaNodes(value, output = []) {
+  if (Array.isArray(value)) value.forEach((item) => collectSchemaNodes(item, output));
+  else if (value && typeof value === 'object') {
+    const types = Array.isArray(value['@type']) ? value['@type'] : [value['@type']];
+    for (const type of types) if (typeof type === 'string') output.push({ type: type.split('/').pop(), value });
+    Object.values(value).forEach((child) => { if (child && typeof child === 'object') collectSchemaNodes(child, output); });
+  }
+  return output;
+}
+
+function contentConsistency(pages) {
+  const findings = [];
+  let pagesChecked = 0;
+  let fieldsCompared = 0;
+  const successful = pages.filter((page) => page.fetchStatus === 'success');
+  for (const page of successful) {
+    const nodes = (page.structuredData || []).flatMap((item) => item.parseError ? [] : collectSchemaNodes(item));
+    if (!nodes.length) continue;
+    pagesChecked += 1;
+    for (const { type, value } of nodes) {
+      if (type === 'Product' && typeof value.name === 'string' && value.name.trim()) {
+        const visibleName = page.headings?.h1?.find(Boolean) || page.title || '';
+        if (visibleName) {
+          fieldsCompared += 1;
+          if (nameMismatch(value.name, visibleName)) findings.push({
+            type: 'product_name_mismatch', field: 'Product name', url: page.url,
+            structuredValue: value.name.trim().slice(0, 240), visibleValue: visibleName.trim().slice(0, 240), schemaType: type,
+          });
+        }
+      }
+      if (type === 'Organization' && typeof value.name === 'string' && value.name.trim() && page.social?.ogSiteName) {
+        fieldsCompared += 1;
+        if (nameMismatch(value.name, page.social.ogSiteName)) findings.push({
+          type: 'organization_name_mismatch', field: 'Organization name', url: page.url,
+          structuredValue: value.name.trim().slice(0, 240), visibleValue: page.social.ogSiteName.trim().slice(0, 240),
+          visibleSource: 'og:site_name', schemaType: type,
+        });
+      }
+      if (type === 'Product') {
+        const offers = Array.isArray(value.offers) ? value.offers : [value.offers];
+        const amounts = [...String(page._analysisText || '').matchAll(/(?:\$|€|£|USD\s*|EUR\s*|GBP\s*)(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)/gi)]
+          .map((match) => Number(match[1].replace(/,/g, ''))).filter(Number.isFinite);
+        for (const offer of offers) {
+          const rawPrice = offer?.price ?? offer?.lowPrice;
+          if (rawPrice == null || String(rawPrice).trim() === '' || !amounts.length) continue;
+          fieldsCompared += 1;
+          const structuredPrice = Number(String(rawPrice).replace(/,/g, ''));
+          if (Number.isFinite(structuredPrice) && !amounts.some((amount) => Math.abs(amount - structuredPrice) < 0.005)) findings.push({
+            type: 'product_price_mismatch', field: 'Product price', url: page.url,
+            structuredValue: `${(Array.isArray(value.offers) ? value.offers.find((item) => item?.priceCurrency)?.priceCurrency : value.offers?.priceCurrency) || offer?.priceCurrency || ''} ${rawPrice}`.trim(),
+            visibleValue: [...new Set(amounts)].slice(0, 8).join(', '), schemaType: type,
+          });
+        }
+      }
+    }
+  }
+  return {
+    status: fieldsCompared ? 'tested' : 'not_tested', pagesChecked, fieldsCompared,
+    findings: findings.slice(0, 100), truncated: findings.length > 100,
+    note: 'Checks compare Product names with the page H1/title, Organization names with og:site_name, and Product offer prices with currency-marked amounts in extracted page text. A match is not proof that all page content is accurate.',
+  };
+}
+
 export async function analyzeTechnicalSeo({ baseUrl, sitemapUrls = [], pages = [] }) {
   const success = pages.filter((page) => page.fetchStatus === 'success');
   const discovered = new Set(success.flatMap((page) => (page.internalLinks || []).map((link) => normalizeUrl(link.url || link, page.url)).filter(Boolean)));
@@ -214,6 +289,7 @@ export async function analyzeTechnicalSeo({ baseUrl, sitemapUrls = [], pages = [
     certificatesNotInspected: success.filter((page) => new URL(page.url).protocol === 'https:' && !page.certificate?.expiresAt).map((page) => page.url),
   };
   const duplicateContent = contentSimilarity(success);
+  const contentConsistencyResult = contentConsistency(success);
   const invalidCanonicalUrls = success.filter((page) => page.canonical && !normalizeUrl(page.canonical, page.url)).map((page) => page.url);
   const canonicalMismatches = success.flatMap((page) => {
     if (!page.canonical) return [];
@@ -232,6 +308,7 @@ export async function analyzeTechnicalSeo({ baseUrl, sitemapUrls = [], pages = [
     international: { status: hreflangPages.length || pagination.length ? 'tested' : 'not_tested', pagesWithHreflang: hreflangPages.length, findings: hreflangFindings, unverifiedAlternates: [...new Set(hreflangPages.flatMap((page) => (page.hreflang || []).map((item) => normalizeUrl(item.href, page.url)).filter((target) => target && !crawledMap.has(target))))], pagesWithoutXDefault: hreflangWithoutDefault, pagination, paginationFindings },
     security,
     duplicateContent,
+    contentConsistency: contentConsistencyResult,
     invalidCanonicalUrls,
     canonicalMismatches,
   };
@@ -259,6 +336,7 @@ export function technicalSeoIssues(report) {
   const expiring = report.security.certificateExpiries.filter((item) => item.daysRemaining <= 30);
   add('TLS certificate expires soon', 'high', 'A page response presented a TLS certificate that expires within 30 days.', expiring.map((item) => item.url), 'Renew and install the certificate before its expiration date.', { certificates: expiring });
   add('Near-duplicate page content', 'medium', 'Crawled pages have highly similar main text or identical normalized content.', report.duplicateContent.pagesAffected, 'Consolidate overlapping pages, differentiate their main content, and use canonical URLs only when appropriate.', { groups: report.duplicateContent.groups.slice(0, 30) });
+  add('Structured data differs from page content', 'medium', 'Some structured product or organization values conflict with the corresponding page heading, title, social site name, or extracted price text.', report.contentConsistency.findings.map((item) => item.url), 'Confirm which value is current, then align the JSON-LD with the published page and verify the updated page after crawling.', { examples: report.contentConsistency.findings.slice(0, 30) });
   add('Canonical host mismatch or chain', 'medium', 'Some pages point to a canonical on a different host or through another canonical target.', report.canonicalMismatches.map((item) => item.url), 'Verify canonical host changes and point directly to the preferred, indexable URL.', { examples: report.canonicalMismatches.slice(0, 30) });
   add('Invalid canonical URL', 'medium', 'Some canonical link values are not valid absolute or resolvable URLs.', report.invalidCanonicalUrls, 'Use a valid canonical URL that resolves to the preferred page.');
   add('Pagination links are not reciprocal', 'low', 'Some paginated pages do not link back with the matching rel=prev/next relationship.', report.international.paginationFindings.map((item) => item.sourceUrl), 'Keep rel=next and rel=prev annotations consistent between adjacent paginated pages.', { examples: report.international.paginationFindings.slice(0, 30) });
