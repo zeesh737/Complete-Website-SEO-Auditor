@@ -609,7 +609,8 @@ tbody tr:hover{background:#f6f8f1}
 
 /* Footer: quiet, balanced and intentionally readable. */
 .siteFooter{position:relative;overflow:hidden;border-top:1px solid #315b44;background:linear-gradient(118deg,#10291e,#174a34 64%,#1c5b40);color:#eef6ed}
-.siteFooter:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 90% 0%,rgba(215,243,107,.12),transparent 27%),repeating-linear-gradient(135deg,transparent 0 28px,rgba(255,255,255,.025) 29px 30px,transparent 31px 60px);pointer-events:none}
+.siteFooter:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 90% 0%,rgba(215,243,107,.12),transparent 27%);pointer-events:none}
+.siteFooter:after{content:"";position:absolute;inset:0;z-index:0;background:repeating-linear-gradient(135deg,transparent 0 28px,rgba(255,255,255,.065) 29px 30px,transparent 31px 60px);background-size:120px 120px;animation:footerLinesDrift 20s linear infinite,footerLineGlimmer 2.8s ease-in-out infinite;pointer-events:none}
 .siteFooterInner,.siteFooterBottom{position:relative;z-index:1;max-width:1280px}
 .siteFooterMonogram{border-color:#aac7a95c;background:#ffffff0b;color:#d7f36b}
 .siteFooterBrandCopy{min-width:0}.siteFooterAuditStudio{display:inline-flex;align-items:center;gap:9px;margin:8px 0 6px;color:#fff;font-size:.6875rem;font-weight:800;letter-spacing:1.1px;text-decoration:none}.siteFooterAuditStudio:hover{color:#d7f36b}.siteFooterAuditStudio:focus-visible{outline:2px solid #d7f36b;outline-offset:4px;border-radius:4px}
@@ -623,8 +624,10 @@ tbody tr:hover{background:#f6f8f1}
 
 /* Motion is decorative only; reduced-motion preferences are respected. */
 @keyframes fieldGlow{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+@keyframes footerLinesDrift{from{background-position:0 0}to{background-position:60px 60px}}
+@keyframes footerLineGlimmer{0%,100%{opacity:.52;filter:brightness(.9)}50%{opacity:1;filter:brightness(1.35)}}
 .landingHero{background-size:140% 140%;animation:fieldGlow 18s ease-in-out infinite}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.landingHero,.auditPreview,.floatingTag,.orbit,.visualGlow,.landingCard,.siteFooterMonogram,.siteFooterMonogram:after{animation:none!important;transition:none!important}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.landingHero,.auditPreview,.floatingTag,.orbit,.visualGlow,.landingCard,.siteFooter:before,.siteFooter:after,.siteFooterMonogram,.siteFooterMonogram:after{animation:none!important;transition:none!important}}
 
 @media(max-width:900px){
   main{padding:22px 18px 40px}.landingHero{grid-template-columns:1fr;gap:14px;min-height:0}.landingCopy{max-width:760px}.landingVisual{min-height:360px}.hero{min-height:145px}.landingCards{grid-template-columns:repeat(2,minmax(0,1fr))}
