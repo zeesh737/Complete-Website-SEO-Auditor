@@ -612,6 +612,7 @@ tbody tr:hover{background:#f6f8f1}
 .siteFooter:before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 90% 0%,rgba(215,243,107,.12),transparent 27%),repeating-linear-gradient(135deg,transparent 0 28px,rgba(255,255,255,.025) 29px 30px,transparent 31px 60px);pointer-events:none}
 .siteFooterInner,.siteFooterBottom{position:relative;z-index:1;max-width:1280px}
 .siteFooterMonogram{border-color:#aac7a95c;background:#ffffff0b;color:#d7f36b}
+.siteFooterBrandCopy{min-width:0}.siteFooterAuditStudio{display:inline-flex;align-items:center;gap:9px;margin:8px 0 6px;color:#fff;font-size:.6875rem;font-weight:800;letter-spacing:1.1px;text-decoration:none}.siteFooterAuditStudio:hover{color:#d7f36b}.siteFooterAuditStudio:focus-visible{outline:2px solid #d7f36b;outline-offset:4px;border-radius:4px}
 .siteFooterBrand h2{font-family:"Space Grotesk",sans-serif}
 .siteFooterBrand .siteFooterDesignation{border-color:#c8e5a65c;background:#d7f36b13;color:#dcedc8}
 .siteFooterLinks a{border-color:#d4e3d529;border-radius:14px;background:#ffffff09;transition:transform .2s ease,border-color .2s ease,background .2s ease}
