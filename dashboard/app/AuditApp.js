@@ -682,10 +682,12 @@ function directCruxField(crux) {
   const overallCategory = coreMetrics.length < 3 ? "AVERAGE" : coreMetrics.every((category) => category === "FAST") ? "FAST" : coreMetrics.some((category) => category === "SLOW") ? "SLOW" : "AVERAGE";
   return { overallCategory, metrics, source: "CrUX API", sourceLevel: crux.source === "url" ? "URL-level" : "origin-level", collectionPeriod: crux.collectionPeriod || null };
 }
-function PageSpeedPanel({ data, crux, shared = false }) {
+function PageSpeedPanel({ data, crux, shared = false, previousAudit = null }) {
   const [device, setDevice] = useState("mobile");
   const [previewImage, setPreviewImage] = useState(null);
   const [previewLoading, setPreviewLoading] = useState(false);
+  const [previousAuditData, setPreviousAuditData] = useState(null);
+  const [previousAuditLoading, setPreviousAuditLoading] = useState(false);
   const result = data?.[device];
   useEffect(() => {
     setPreviewImage(result?.previewImage || null);
@@ -699,6 +701,13 @@ function PageSpeedPanel({ data, crux, shared = false }) {
       .finally(() => { if (!cancelled) setPreviewLoading(false); });
     return () => { cancelled = true; };
   }, [shared, device, result?.previewImage, result?.finalUrl, result?.requestedUrl, result?.status]);
+  useEffect(() => {
+    if (!previousAudit?.id || shared) return;
+    let cancelled = false;
+    setPreviousAuditLoading(true);
+    call(`/api/audits/${previousAudit.id}`).then((report) => { if (!cancelled) setPreviousAuditData(report); }).catch(() => {}).finally(() => { if (!cancelled) setPreviousAuditLoading(false); });
+    return () => { cancelled = true; };
+  }, [previousAudit?.id, shared]);
   const categories = [["performance", "Performance"], ["accessibility", "Accessibility"], ["best-practices", "Best Practices"], ["seo", "SEO"]];
   const metricLabels = { "first-contentful-paint": "First Contentful Paint", "largest-contentful-paint": "Largest Contentful Paint", "speed-index": "Speed Index", "total-blocking-time": "Total Blocking Time", "cumulative-layout-shift": "Cumulative Layout Shift", "interaction-to-next-paint": "Interaction to Next Paint", "server-response-time": "Server Response Time" };
   const directField = directCruxField(crux);
@@ -707,6 +716,7 @@ function PageSpeedPanel({ data, crux, shared = false }) {
   const fieldMetricOrder = ["LARGEST_CONTENTFUL_PAINT_MS", "INTERACTION_TO_NEXT_PAINT", "CUMULATIVE_LAYOUT_SHIFT_SCORE", "FIRST_CONTENTFUL_PAINT_MS", "EXPERIMENTAL_TIME_TO_FIRST_BYTE"];
   const fieldMetrics = field ? fieldMetricOrder.filter((id) => field.metrics?.[id]).map((id) => [id, field.metrics[id]]) : [];
   const performance = result?.scores?.performance;
+  const deviceScore = (name) => data?.[name]?.scores?.performance;
   const labTimedOut = /timeout|timed out/i.test(String(result?.reason || result?.error || ""));
   if (!result || result.status !== "tested") return (
     <section className="card pageSpeedSection lighthouseReport">
@@ -723,6 +733,7 @@ function PageSpeedPanel({ data, crux, shared = false }) {
       <div className="psiBrand"><img className="psiBrandMark" src="/pagespeed/favicon_48.png" alt="" aria-hidden="true" /> PageSpeed Insights <a href="https://developers.google.com/speed/docs/insights/v5/about" target="_blank" rel="noreferrer">About these results</a></div>
       <div className="psiReportHead"><div><p className="eyebrow">LIGHTHOUSE REPORT</p><h2>Report from {result.fetchTime ? new Date(result.fetchTime).toLocaleString() : "this audit"}</h2><a className="psiReportUrl" href={result.finalUrl || result.requestedUrl} target="_blank" rel="noreferrer">{result.finalUrl || result.requestedUrl}</a></div><div className="deviceSwitch" role="group" aria-label="PageSpeed device"><button type="button" aria-pressed={device === "mobile"} className={device === "mobile" ? "selected" : ""} onClick={() => setDevice("mobile")}>▯ Mobile</button><button type="button" aria-pressed={device === "desktop"} className={device === "desktop" ? "selected" : ""} onClick={() => setDevice("desktop")}>▭ Desktop</button></div></div>
       <div className="psiReportBody">
+        <section className="psiDeviceSummary" aria-label="Mobile and desktop lab score comparison"><div><b>Lab score by device</b><small>Current Lighthouse run · simulated conditions</small></div>{["mobile","desktop"].map((name) => { const current = deviceScore(name); const prior = previousAuditData?.summary?.pagespeed?.[name]?.scores?.performance; const delta = Number.isFinite(current) && Number.isFinite(prior) ? current - prior : null; return <div className="psiDeviceSummaryScore" key={name}><span>{pretty(name)}</span><strong>{current == null ? "Not tested" : `${current}/100`}</strong><small>{delta == null ? (previousAuditLoading ? "Loading earlier audit…" : previousAudit ? "Earlier score unavailable" : "No earlier audit") : `${delta > 0 ? "+" : ""}${delta} vs earlier audit`}</small></div>; })}</section>
         <section className="psiFieldSection">
           <div className="psiSectionTitle psiFieldTitle"><span className="psiSectionIcon"><img src="/pagespeed/icon-field.svg" alt="" aria-hidden="true" /></span><div><h3>Discover what your real users are experiencing</h3></div></div>
           {field ? <div className="psiFieldCard"><div className="psiFieldAssessment"><span className={`psiFieldPulse ${fieldMetricState(field.overallCategory)}`} aria-hidden="true"><svg aria-hidden="true" focusable="false" viewBox="0 0 32 20"><path d="M1 10h5l3-7 5 14 4-11 3 6h10" /></svg></span><b>Core Web Vitals Assessment: <span className={fieldMetricState(field.overallCategory)}>{String(field.overallCategory || "").toUpperCase() === "FAST" ? "Passed" : String(field.overallCategory || "").toUpperCase() === "AVERAGE" ? "Needs improvement" : String(field.overallCategory || "").toUpperCase() === "SLOW" ? "Failed" : "Not available"}</span></b><small>Measured at the 75th percentile (p75).</small></div><div className="psiFieldMetricGrid">{fieldMetrics.slice(0, 3).map(([id, metric]) => <div className="psiFieldMetric" key={id}><div className="psiFieldMetricHead"><span><i className={fieldMetricState(metric.category)} />{fieldMetricName(id)}</span><strong className={fieldMetricState(metric.category)}>{formatCruxValue(id, metric.percentile)}</strong></div><div className="psiThresholdTrack" aria-hidden="true"><i className={fieldMetricState(metric.category)} /></div></div>)}</div>{fieldMetrics.length > 3 && <div className="psiFieldOther"><p>OTHER NOTABLE METRICS</p><div className="psiFieldMetricGrid">{fieldMetrics.slice(3).map(([id, metric]) => <div className="psiFieldMetric" key={id}><div className="psiFieldMetricHead"><span><i className={fieldMetricState(metric.category)} />{fieldMetricName(id)}</span><strong className={fieldMetricState(metric.category)}>{formatCruxValue(id, metric.percentile)}</strong></div><div className="psiThresholdTrack" aria-hidden="true"><i className={fieldMetricState(metric.category)} /></div></div>)}</div></div>}<div className="psiFieldFoot"><span><i>▦</i>Latest 28-day period <a href="https://developer.chrome.com/docs/crux" target="_blank" rel="noreferrer">(history)</a></span><span><i>◴</i>Full visit durations</span><span><i>▣</i>Various {device} devices</span><span><i>⌁</i>Various network connections</span><span><i>♧</i>Many samples <a href="https://chromeuxreport.google.com/" target="_blank" rel="noreferrer">(Chrome UX Report)</a></span><span><i>◉</i>All Chrome versions</span></div></div> : <div className="psiFieldEmpty"><b>No real-user field data is available for this page yet.</b><span>Chrome UX Report needs enough eligible visits. The Lighthouse lab test below is still available.</span></div>}
@@ -1394,6 +1405,7 @@ function AccessibilityFindingGroup({ group, related }) {
   return <article>
     <div className="rowBetween"><strong>{finding.title}</strong><span className={`severity ${finding.severity}`}>{finding.severity}</span></div>
     {message && <p>{message}</p>}
+    <p className="accessibilityFindingCount">{occurrences.length} occurrence{occurrences.length === 1 ? "" : "s"} across {pages.length} page{pages.length === 1 ? "" : "s"}</p>
     {pages.length > 0 && <p className="muted">{pageLink(pages[0])}</p>}
     {pages.length > 1 && <details className="accessibilityAffectedPages"><summary>Affected pages ({pages.length})</summary>
       <ul>{pages.map((url) => <li key={url}>{pageLink(url)}
@@ -1981,6 +1993,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
       setComparison({ older, newer, olderIssues, newerIssues,
         added: newerIssues.filter((i) => !oldKeys.has(key(i))),
         resolved: olderIssues.filter((i) => !newKeys.has(key(i))),
+        unchanged: olderIssues.filter((i) => newKeys.has(key(i))),
         verifiedFixed: olderIssues.filter((i) => i.status === "fixed" && !newKeys.has(key(i))),
         stillDetectedFixed: olderIssues.filter((i) => i.status === "fixed" && newKeys.has(key(i))),
       });
@@ -2133,7 +2146,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
   const visibleTechnicalIssues = visibleIssues("technical");
   const priorityIssues = issues.filter((issue) => (issue.status || "open") === "open").slice().sort((a, b) => {
     const severity = { critical: 4, high: 3, medium: 2, low: 1 };
-    return (severity[b.severity] || 0) - (severity[a.severity] || 0) || (b.scoreImpact || 0) - (a.scoreImpact || 0);
+    return (severity[b.severity] || 0) - (severity[a.severity] || 0) || (b.scoreImpact || 0) - (a.scoreImpact || 0) || (b.affectedUrls?.length || 0) - (a.affectedUrls?.length || 0);
   }).slice(0, 3);
   const pageIssueRows = pages.map((page) => {
     const normalizedPage = (() => { try { const u = new URL(page.url); u.hash = ""; return u.href.replace(/\/$/, ""); } catch { return page.url; } })();
@@ -2346,7 +2359,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
               {audit.status === "completed" && audit.summary?.accessibility && <div id="audit-report-accessibility-panel" role="tabpanel" aria-labelledby="audit-report-accessibility-tab" hidden={reportLens !== "accessibility"} tabIndex={0}>{reportLens === "accessibility" && <AccessibilityLensReport data={audit.summary.accessibility} seoIssues={issues} websiteUrl={audit.websiteUrl} />}</div>}
               <div id="audit-report-seo-panel" role={audit.summary?.accessibility ? "tabpanel" : undefined} tabIndex={audit.summary?.accessibility ? 0 : undefined} aria-labelledby={audit.summary?.accessibility ? "audit-report-seo-tab" : undefined} hidden={Boolean(audit.summary?.accessibility) && reportLens === "accessibility"}>
               {audit.status === "completed" && audit.summary?.renderingDiff?.status === "tested" && <RenderingCheckPanel data={audit.summary.renderingDiff} />}
-              {audit.status === "completed" && issues.length > 0 && <section className="card startHerePanel"><div><p className="eyebrow">A SIMPLE PLACE TO START</p><h2>Your highest-priority fixes</h2><p className="muted">Start with serious issues that affect important pages, then re-run the audit to check what changed.</p></div>{priorityIssues.length ? <ol>{priorityIssues.map((issue,index)=><li key={issue._id || issue.title}><span className={`severity ${issue.severity}`}>{pretty(issue.severity)}</span><div><b>{issue.title}</b><small>{pretty(issue.category)} · {pretty(issue.effort)} effort{issue.scoreImpact ? ` · up to ${issue.scoreImpact} heuristic points` : ""}</small></div></li>)}</ol> : <p className="emptyState">No open fixes right now. Check the filters for fixed or ignored findings.</p>}<button type="button" className="secondaryButton" onClick={()=>document.getElementById("ai-priority-plan")?.scrollIntoView({behavior:"smooth",block:"start"})}>Review fix details</button></section>}
+              {audit.status === "completed" && issues.length > 0 && <section className="card startHerePanel"><div><p className="eyebrow">A SIMPLE PLACE TO START</p><h2>Your highest-priority fixes</h2><p className="muted">Start with serious issues that affect important pages, then re-run the audit to check what changed.</p></div>{priorityIssues.length ? <ol>{priorityIssues.map((issue,index)=><li key={issue._id || issue.title}><span className={`severity ${issue.severity}`}>{pretty(issue.severity)}</span><div><b>{issue.title}</b><small>{pretty(issue.category)} · {pretty(issue.effort)} effort{issue.scoreImpact ? ` · up to ${issue.scoreImpact} heuristic points` : ""}{issue.affectedUrls?.length ? ` · ${issue.affectedUrls.length} affected pages` : ""}</small></div></li>)}</ol> : <p className="emptyState">No open fixes right now. Check the filters for fixed or ignored findings.</p>}<button type="button" className="secondaryButton" onClick={()=>document.getElementById("ai-priority-plan")?.scrollIntoView({behavior:"smooth",block:"start"})}>Review fix details</button></section>}
               {["queued", "running"].includes(audit.status) && (
                 <section className="card liveProgress" aria-live="polite">
                   <div className="rowBetween">
@@ -2407,7 +2420,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
               </section>
               <AIGeneratorPanel audit={audit} pages={pages} />
               <IntelligenceWorkspace key={audit.id} audit={audit} pages={pages} issues={issues} />
-              <PageSpeedPanel data={audit.summary?.pagespeed} crux={audit.summary?.crux} shared={Boolean(sharedSnapshot && !ownerReport)} />
+              <PageSpeedPanel data={audit.summary?.pagespeed} crux={audit.summary?.crux} shared={Boolean(sharedSnapshot && !ownerReport)} previousAudit={history.filter((item) => item.status === "completed" && item.id !== audit.id && domainOf(item.websiteUrl) === domainOf(audit.websiteUrl) && new Date(item.startedAt || 0) < new Date(audit.completedAt || audit.startedAt || Date.now())).sort((a,b) => new Date(b.startedAt || 0) - new Date(a.startedAt || 0))[0] || null} />
               <TechnicalSeoPanel data={audit.summary?.technicalSeo} crawledPages={pages} />
               {audit.status === "completed" && pages.length > 0 && <section className="card pageIssueSection"><details><summary>Page-by-page audit findings <span className="countBadge">{pages.length} pages</span></summary><p className="muted">Findings are matched to pages when the audit identified affected URLs. Site-wide findings may not be listed against an individual page.</p><div className="tableWrap"><table><thead><tr><th>Page</th><th>HTTP</th><th>Content</th><th>Issues</th><th>Next step</th></tr></thead><tbody>{pageIssueRows.map(({page,issues:pageFindings},index)=><tr key={page._id || page.url || index}><td><a href={page.url} target="_blank" rel="noreferrer">{page.title || page.url}</a><small>{page.url}</small></td><td>{page.statusCode ?? page.fetchStatus ?? "—"}</td><td>{page.wordCount == null ? "—" : `${page.wordCount} words`}</td><td>{pageFindings.length ? <>{pageFindings.length} issue{pageFindings.length===1?"":"s"}<small>{pageFindings.map((item)=>item.title).join(" · ")}</small></> : <span className="status good">No linked findings</span>}</td><td>{pageFindings[0]?.recommendation || (pageFindings.length ? "Review findings" : "No page-specific fix listed")}</td></tr>)}</tbody></table></div></details></section>}
               {issues.length > 0 && <section className="card issueToolbar">
@@ -2442,7 +2455,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
                         <b>Recommended fix:</b> {r.recommendation}
                       </p>
                       <div className="meta">
-                        Effort: {pretty(r.effort)} · Potential score impact:{" "}
+                        {r.affectedUrls?.length ? `${r.affectedUrls.length} affected page${r.affectedUrls.length === 1 ? "" : "s"} · ` : ""}Effort: {pretty(r.effort)} · Potential score impact:{" "}
                         {r.scoreImpact ?? "—"} points (heuristic)
                       </div>
                       {r.implementationSteps?.length > 0 && (
@@ -2488,6 +2501,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
                       <p>{issue.description}</p>
                       <EvidencePreview issue={issue}/>
                       <p><b>Recommended fix:</b> {issue.recommendation}</p>
+                      {issue.affectedUrls?.length > 0 && <p className="muted issueAffectedCount">Affects {issue.affectedUrls.length} page{issue.affectedUrls.length === 1 ? "" : "s"}. Open Evidence to review the URLs.</p>}
                     </article>
                   ))
                 )}
@@ -2495,6 +2509,7 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
               </section>
               <section className="card aiVisibilityChecks">
                 <h2>AI visibility checks</h2>
+                <p className="muted">Each result is tied to the evidence collected for this audit. Checks marked not tested are excluded from the score; a passed check is not a promise of AI citations.</p>
                 <div className="tableWrap" tabIndex={0} role="region" aria-label="AI visibility checks table">
                   <table>
                     <caption className="visuallyHidden">AI visibility checks and their evidence</caption>
@@ -2568,9 +2583,10 @@ For every crawled URL, resource, and technical evidence item, download the JSON 
           </div>
           {comparison && <section className="comparisonPanel">
             <div className="rowBetween"><div><h3>Change summary</h3><p className="muted">{comparison.older.websiteUrl} · {new Date(comparison.older.startedAt).toLocaleDateString()} → {new Date(comparison.newer.startedAt).toLocaleDateString()}</p></div><button className="secondaryButton" onClick={() => setComparison(null)}>Clear comparison</button></div>
-            <div className="comparisonStats"><div><small>Overall score</small><b>{fmt(comparison.older.overallScore)} → {fmt(comparison.newer.overallScore)} <span className="delta">{comparison.older.overallScore != null && comparison.newer.overallScore != null ? `${comparison.newer.overallScore - comparison.older.overallScore > 0 ? "+" : ""}${comparison.newer.overallScore - comparison.older.overallScore}` : "—"}</span></b></div><div><small>AI visibility</small><b>{fmt(comparison.older.aiVisibilityScore)} → {fmt(comparison.newer.aiVisibilityScore)} <span className="delta">{comparison.older.aiVisibilityScore != null && comparison.newer.aiVisibilityScore != null ? `${comparison.newer.aiVisibilityScore - comparison.older.aiVisibilityScore > 0 ? "+" : ""}${comparison.newer.aiVisibilityScore - comparison.older.aiVisibilityScore}` : "—"}</span></b></div><div><small>Pages crawled</small><b>{comparison.older.summary?.crawl?.coverage?.pagesFetched ?? "—"} → {comparison.newer.summary?.crawl?.coverage?.pagesFetched ?? "—"}</b></div><div><small>Issues added</small><b>{comparison.added.length}</b></div><div><small>No longer detected</small><b>{comparison.resolved.length}</b></div></div>
+            <div className="comparisonStats"><div><small>Overall score</small><b>{fmt(comparison.older.overallScore)} → {fmt(comparison.newer.overallScore)} <span className="delta">{comparison.older.overallScore != null && comparison.newer.overallScore != null ? `${comparison.newer.overallScore - comparison.older.overallScore > 0 ? "+" : ""}${comparison.newer.overallScore - comparison.older.overallScore}` : "—"}</span></b></div><div><small>AI visibility</small><b>{fmt(comparison.older.aiVisibilityScore)} → {fmt(comparison.newer.aiVisibilityScore)} <span className="delta">{comparison.older.aiVisibilityScore != null && comparison.newer.aiVisibilityScore != null ? `${comparison.newer.aiVisibilityScore - comparison.older.aiVisibilityScore > 0 ? "+" : ""}${comparison.newer.aiVisibilityScore - comparison.older.aiVisibilityScore}` : "—"}</span></b></div><div><small>Pages crawled</small><b>{comparison.older.summary?.crawl?.coverage?.pagesFetched ?? "—"} → {comparison.newer.summary?.crawl?.coverage?.pagesFetched ?? "—"}</b></div><div><small>Issues added</small><b>{comparison.added.length}</b></div><div><small>No longer detected</small><b>{comparison.resolved.length}</b></div><div><small>Still detected</small><b>{comparison.unchanged.length}</b></div></div>
             <div className="tableWrap" tabIndex={0} role="region" aria-label="Audit score comparison table"><table><caption className="visuallyHidden">Score differences between selected audits</caption><thead><tr><th scope="col">Score category</th><th scope="col">Earlier</th><th scope="col">Later</th><th scope="col">Change</th></tr></thead><tbody>{[...new Set([...Object.keys(comparison.older.categoryScores || {}), ...Object.keys(comparison.newer.categoryScores || {})])].map((c) => { const before = c === "performance" ? scoreCategoryValue(comparison.older, c) : comparison.older.categoryScores?.[c], after = c === "performance" ? scoreCategoryValue(comparison.newer, c) : comparison.newer.categoryScores?.[c]; return <tr key={c}><th scope="row">{scoreCategoryLabel(c)}</th><td>{fmt(before)}</td><td>{fmt(after)}</td><td>{before != null && after != null ? `${after - before > 0 ? "+" : ""}${after - before}` : "—"}</td></tr>; })}</tbody></table></div>
             <div className="comparisonIssues"><div><b>New issues ({comparison.added.length})</b>{comparison.added.length ? <ul>{comparison.added.map((i) => <li key={i._id}>{i.title} <span className={`severity ${i.severity}`}>{i.severity}</span></li>)}</ul> : <p className="muted">No new issues found.</p>}</div><div><b>No longer detected ({comparison.resolved.length})</b>{comparison.resolved.length ? <ul>{comparison.resolved.map((i) => <li key={i._id}>{i.title}</li>)}</ul> : <p className="muted">No earlier issues were absent from the later scan.</p>}</div></div>
+            {comparison.unchanged.length > 0 && <details className="comparisonStillDetected"><summary>Still detected in both audits ({comparison.unchanged.length})</summary><ul>{comparison.unchanged.map((item) => <li key={item._id}>{item.title}{item.affectedUrls?.length > 0 && <small>{item.affectedUrls.length} affected page{item.affectedUrls.length === 1 ? "" : "s"}</small>}</li>)}</ul></details>}
             {(comparison.verifiedFixed.length > 0 || comparison.stillDetectedFixed.length > 0) && <div className="verificationSummary"><b>Follow-up on items marked fixed in the earlier audit</b><p>{comparison.verifiedFixed.length} were not detected in this scan · {comparison.stillDetectedFixed.length} are still detected and may need another review.</p><small>“Not detected” is scan evidence, not proof of a complete fix. Confirm important changes manually.</small></div>}
             <p className="generatorNote">Scan results can vary with crawl coverage and website changes. “No longer detected” means the later audit did not report that finding.</p>
           </section>}

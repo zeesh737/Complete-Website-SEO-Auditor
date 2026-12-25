@@ -83,6 +83,13 @@ function ComparisonResults({ left, right }) {
   const count = (items, severity) => items.filter(i => i.severity === severity).length;
   const diff = (a,b) => a == null || b == null ? null : Math.round((b-a)*10)/10;
   const overall = diff(left.audit.overallScore, right.audit.overallScore);
+  const issueKey = item => `${item.category || ""}:${item.title || ""}`.toLowerCase().replace(/\s+/g, " ").trim();
+  const uniqueIssues = items => [...new Map(items.map(item => [issueKey(item), item])).values()];
+  const leftUnique = uniqueIssues(left.issues), rightUnique = uniqueIssues(right.issues);
+  const rightKeys = new Set(rightUnique.map(issueKey)), leftKeys = new Set(leftUnique.map(issueKey));
+  const onlyLeft = leftUnique.filter(item => !rightKeys.has(issueKey(item)));
+  const onlyRight = rightUnique.filter(item => !leftKeys.has(issueKey(item)));
+  const sharedFindings = leftUnique.filter(item => rightKeys.has(issueKey(item)));
   return <section className="compareResults" aria-labelledby="compare-results-title">
     <div className="compareResultsHeader"><div><p className="homeEyebrow">AUDIT RESULTS</p><h2 id="compare-results-title">Side-by-side comparison</h2></div>
       <button type="button" className="compareExport" onClick={exportPdf} disabled={exporting}>
@@ -112,6 +119,7 @@ function ComparisonResults({ left, right }) {
     <h3>Priority findings</h3><div className="compareSummary">{[left,right].map((side,i) => <article key={i}><small>Website {i ? "B" : "A"}</small><h3>{hostname(side.audit.websiteUrl)}</h3>
       {side.issues.length ? <ol>{side.issues.slice().sort((a,b) => severities.indexOf(a.severity)-severities.indexOf(b.severity)).slice(0,5).map(issue => <li key={issue._id}><b>{issue.title}</b> <span className={`severity ${issue.severity}`}>{issue.severity}</span><p>{issue.recommendation}</p></li>)}</ol> : <p>No findings recorded.</p>}
     </article>)}</div>
+    <section className="compareFindingDifferences"><div><p className="homeEyebrow">WHAT DIFFERS</p><h3>Finding overlap</h3><p className="muted">Matched by finding title and category. Similar wording may still describe different page-level cases.</p></div><div className="compareFindingColumns">{[["Only on A", onlyLeft], ["Only on B", onlyRight], ["Found on both", sharedFindings]].map(([title, items]) => <article key={title}><b>{title} <span>{items.length}</span></b>{items.length ? <ul>{items.slice(0,12).map(item => <li key={issueKey(item)}>{item.title}{item.affectedUrls?.length > 0 && <small>{item.affectedUrls.length} affected page{item.affectedUrls.length === 1 ? "" : "s"}</small>}</li>)}</ul> : <p className="muted">None in this comparison.</p>}</article>)}</div></section>
   </section>;
 }
 
