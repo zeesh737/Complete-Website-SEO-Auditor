@@ -3748,3 +3748,66 @@ main.notFoundPage {
 body:has([data-scroll-progress="home"], [data-scroll-progress="report"]) .scrollProgress {
   display: block;
 }
+
+/* Responsive report layouts: keep dense audit evidence readable on phones. */
+html,body{max-width:100%;overflow-x:clip}
+main,.card,.sectionHeading,.psiTopline>div,.psiMetric,.psiOpportunity,.opportunityBody,.diagnosticList,.diagnosticList>div,.tableWrap{min-width:0}
+.psiTopline a,.diagnosticList p,.opportunityBody,.opportunityBody a,.tableWrap td,.tableWrap th{overflow-wrap:anywhere;word-break:normal}
+.psiOpportunity>summary{min-width:0}
+.opportunityTitle{min-width:0;overflow-wrap:anywhere}
+
+/* Site-wide responsive pass for navigation, forms, summaries, and reports. */
+img,svg,canvas,video{max-width:100%}
+button,input,select,textarea{max-width:100%}
+.hero,.sectionHeading,.rowBetween,.psiSubheading,.historyHeading{min-width:0}
+.hero>*,.sectionHeading>*,.rowBetween>*{min-width:0}
+.hero h1,.sectionHeading h2,.card h2,.card h3{overflow-wrap:anywhere}
+.scoreGrid,.grid,.integrationStats,.psiCategoryGrid,.psiMetricGrid,.cruxMetricGrid{min-width:0}
+.tableWrap{width:100%;-webkit-overflow-scrolling:touch}
+.tableWrap table{min-width:640px}
+.diagnosticList>div,.psiOpportunity,.platformResult,.platformConnectCard,.fieldTrendCard{min-width:0;overflow-wrap:anywhere}
+.accessibilityMeta{min-width:0}
+@media(max-width:900px){
+  main{padding:24px 18px}
+  .psiMetricGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .integrationStats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .fieldTrendGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .platformConnectGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sectionHeading{align-items:flex-start}
+}
+@media(max-width:600px){
+  main{padding:12px 10px}
+  .card{padding:15px;border-radius:13px}
+  .hero{padding:20px 16px;gap:12px}
+  .hero h1{font-size:clamp(25px,8vw,34px);line-height:1.12}
+  .hero .rowBetween,.sectionHeading,.historyHeading{flex-direction:column;align-items:stretch}
+  .hero .rowBetween{gap:12px}
+  .tabs{width:100%;overflow-x:auto;overscroll-behavior-inline:contain}
+  .tabs button{flex:0 0 auto}
+  .scoreGrid,.grid,.psiMetricGrid,.fieldTrendGrid,.platformConnectGrid{grid-template-columns:minmax(0,1fr)}
+  .psiCategoryGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .psiCategory{padding:13px 7px}
+  .psiGauge{width:68px;height:68px}
+  .psiGauge span{font-size:21px}
+  .psiTopline{grid-template-columns:minmax(0,1fr)}
+  .psiTopline>div{overflow-wrap:anywhere}
+  .psiSubheading{align-items:flex-start;flex-direction:column}
+  .psiSubheading .countBadge{align-self:flex-start}
+  .psiOpportunity>summary{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px}
+  .opportunitySavings{display:none}
+  .diagnosticList>div{padding:12px}
+  .diagnosticList>div>div{align-items:flex-start;gap:8px;flex-wrap:wrap}
+  .diagnosticList>div>div>b{min-width:0;overflow-wrap:anywhere}
+  .diagnosticList p,.opportunityBody p,.opportunityBody li{font-size:14px;line-height:1.5}
+  .sectionHeading h2{font-size:21px;line-height:1.25}
+  .tableWrap{max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain}
+  .tableWrap table{min-width:620px}
+  .historyActions{width:100%}
+  .historyActions>*{flex:1 1 auto}
+  .accessibilityPage form{display:grid;grid-template-columns:minmax(0,1fr)}
+  .accessibilityUrlField,.accessibilityStrategyField{min-width:0}
+  .accessibilitySummary .sectionHeading{flex-direction:row;align-items:center}
+  .fieldTrendPanel>.rowBetween{flex-direction:column;gap:8px}
+  .fieldTrendPanel .countBadge{align-self:flex-start}
+  .integrationStats{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
