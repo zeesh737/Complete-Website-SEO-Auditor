@@ -3812,6 +3812,34 @@ button,input,select,textarea{max-width:100%}
   .integrationStats{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
+/* Mobile corrections from the latest report screenshots. */
+.xPreview p,.xPreview>div>small{color:#e7edf5}
+.socialPreviewBlock select{min-width:0;width:min(100%,420px);max-width:100%;text-overflow:ellipsis}
+.issueStatusRow select{flex:0 0 96px;width:96px;min-width:96px;padding:8px 25px 8px 10px;color:#182230;background:#fff;font-size:.75rem}
+.aiAuditReport .tableWrap{max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain}
+.aiAuditReport .tableWrap table{min-width:680px}
+.pageIssueSection .tableWrap{max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain}
+.pageIssueSection table{min-width:760px}
+.pageIssueSection th{white-space:nowrap}
+.pageIssueSection td{overflow-wrap:anywhere;word-break:normal}
+@media(max-width:700px){
+  .lighthouseReport .psiMetricRow{grid-template-columns:minmax(0,1fr) auto;align-items:start;column-gap:10px}
+  .lighthouseReport .psiMetricRow>strong{grid-column:2;grid-row:1;justify-self:end;align-self:start;white-space:nowrap;min-height:26px;padding:4px 9px;font-size:.75rem;line-height:1.15}
+  .lighthouseReport .psiMetricRow>div{grid-column:1;grid-row:1;min-width:0}
+  .lighthouseReport .psiMetricRow small{padding-left:16px;overflow-wrap:anywhere;word-break:break-word}
+  .lighthouseReport .psiFieldOther .psiFieldMetricGrid{grid-template-columns:minmax(0,1fr)}
+  .lighthouseReport .psiFieldOther .psiFieldMetricHead{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
+  .lighthouseReport .psiFieldOther .psiFieldMetricHead>span{min-width:0;overflow-wrap:anywhere}
+  .lighthouseReport .psiFieldOther .psiFieldMetricHead>strong{font-size:.75rem;padding:4px 9px;min-height:26px;white-space:nowrap}
+  .socialPreviewBlock>.rowBetween>div{min-width:0}
+  .socialPreviewBlock select{width:100%;font-size:.8125rem}
+  .issueStatusRow{justify-content:space-between;flex-wrap:wrap}
+  .issueStatusRow select{margin-left:auto}
+  .aiAuditReport .tableWrap table{min-width:680px;font-size:.75rem}
+  .aiAuditReport .tableWrap th,.aiAuditReport .tableWrap td{padding:9px 10px;white-space:normal}
+  .pageIssueSection table{min-width:760px}
+}
+
 /* Keep CrUX values, badges, and long Lighthouse links from colliding on phones. */
 .lighthouseReport .psiMetricRow small{overflow-wrap:anywhere;word-break:break-word}
 .technicalSeoPanel>.rowBetween>div{min-width:0}
