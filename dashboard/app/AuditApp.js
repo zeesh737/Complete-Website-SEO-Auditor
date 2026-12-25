@@ -763,26 +763,32 @@ function TechnicalSeoPanel({ data, crawledPages = [] }) {
   const [selectedPreview, setSelectedPreview] = useState(0);
   if (!data && !crawledPages.length) return null;
   data ||= {};
-  const pages = data.social?.pages?.length ? data.social.pages : crawledPages
-    .filter((page) => page.fetchStatus === "success")
-    .map((page) => ({
+  const socialPages = data.social?.pages || [];
+  const normalizePreviewUrl = (value) => {
+    try { const url = new URL(value); url.hash = ""; return url.href.replace(/\/$/, ""); }
+    catch { return String(value || "").replace(/\/$/, ""); }
+  };
+  const socialByUrl = new Map(socialPages.map((page) => [normalizePreviewUrl(page.url), page]));
+  const pages = crawledPages.filter((page) => page?.url).map((page) => {
+    const social = socialByUrl.get(normalizePreviewUrl(page.url)) || page.social || {};
+    const ogImage = social.ogImage || null;
+    const twitterImage = social.twitterImage || ogImage;
+    return {
       url: page.url,
-      title: page.social?.ogTitle || page.title || "",
-      description: page.social?.ogDescription || page.metaDescription || "",
+      title: social.ogTitle || page.title || "",
+      description: social.ogDescription || page.metaDescription || "",
       serpTitle: page.title || "",
       serpDescription: page.metaDescription || "",
-      image: page.social?.ogImage || null,
-      siteName: page.social?.ogSiteName || domainOf(page.url),
-      ogTitle: page.social?.ogTitle || null,
-      ogDescription: page.social?.ogDescription || null,
-      twitterCard: page.social?.twitterCard || null,
-      twitterTitle: page.social?.twitterTitle || null,
-      twitterDescription: page.social?.twitterDescription || null,
-      twitterImage: page.social?.twitterImage || null,
-      imageCheck: { previewUrl: page.social?.ogImage || null },
-      twitterImageCheck: { previewUrl: page.social?.twitterImage || page.social?.ogImage || null },
-    }));
-  const preview = pages[Math.min(selectedPreview, Math.max(0, pages.length - 1))];
+      image: ogImage,
+      siteName: social.ogSiteName || domainOf(page.url),
+      ...social,
+      url: page.url,
+      imageCheck: social.imageCheck || { previewUrl: ogImage },
+      twitterImageCheck: social.twitterImageCheck || { previewUrl: twitterImage },
+    };
+  });
+  const previewPages = pages.length ? pages : socialPages;
+  const preview = previewPages[Math.min(selectedPreview, Math.max(0, previewPages.length - 1))];
   const details = [
     { title: `Broken links (${data.links?.brokenLinks?.length || 0})`, values: data.links?.brokenLinks || [], render: (item) => <>{item.external ? "External" : "Internal"} · {item.sourceUrl} → <a href={item.url} target="_blank" rel="noreferrer">{item.url}</a> · HTTP {item.httpStatus}</> },
     { title: `Redirect chains (${data.links?.redirects?.length || 0})`, values: data.links?.redirects || [], render: (item) => <>{item.url} · {item.redirectLoop ? "loop" : `${item.redirectChain?.length || 0} hop${item.redirectChain?.length === 1 ? "" : "s"}`}</> },
@@ -810,7 +816,7 @@ function TechnicalSeoPanel({ data, crawledPages = [] }) {
       <Metric label="Near-duplicate pairs" value={data.duplicateContent?.groups?.length ?? "—"} detail={`${data.duplicateContent?.pagesCompared ?? 0} pages compared`} />
       <Metric label="Content mismatches" value={data.contentConsistency?.findings?.length ?? "—"} detail={`${data.contentConsistency?.fieldsCompared ?? 0} structured values compared`} />
     </div>
-    <div className="socialPreviewBlock"><div className="rowBetween"><div><h3>Search & social card preview</h3><p className="muted">Preview uses the crawled page metadata; it is not a live rendering from Google, LinkedIn, or X.</p></div>{pages.length > 1 && <select aria-label="Choose a page preview" value={selectedPreview} onChange={(event) => setSelectedPreview(Number(event.target.value))}>{pages.map((page, index) => <option value={index} key={page.url}>{page.url}</option>)}</select>}</div>
+    <div className="socialPreviewBlock"><div className="rowBetween"><div><h3>Search & social card preview</h3><p className="muted">Preview uses the crawled page metadata; it is not a live rendering from Google, LinkedIn, or X.</p></div>{previewPages.length > 1 && <label className="socialPreviewSelect"><span>Preview page</span><select aria-label="Choose a page preview" value={selectedPreview} onChange={(event) => setSelectedPreview(Number(event.target.value))}>{previewPages.map((page, index) => <option value={index} key={`${page.url}-${index}`}>{page.url}</option>)}</select></label>}</div>
       {preview ? <div className="socialPreviewGrid">
         <article className="serpPreview"><small>GOOGLE SEARCH RESULT PREVIEW</small><div className="serpUrl">{preview.url}</div><h4>{preview.serpTitle || "Page title not set"}</h4><p>{preview.serpDescription || "Meta description not set"}</p></article>
         <article className="sharePreview"><small>OPEN GRAPH / LINKEDIN</small>{preview.imageCheck?.previewUrl && <img src={preview.imageCheck.previewUrl} alt="" loading="lazy" referrerPolicy="no-referrer"/>}<div><b>{preview.ogTitle || preview.title || "Open Graph title missing"}</b><p>{preview.ogDescription || preview.description || "Open Graph description missing"}</p><small>{preview.siteName}</small></div></article>
