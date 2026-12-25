@@ -3811,3 +3811,17 @@ button,input,select,textarea{max-width:100%}
   .fieldTrendPanel .countBadge{align-self:flex-start}
   .integrationStats{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* Keep CrUX values, badges, and long Lighthouse links from colliding on phones. */
+.lighthouseReport .psiMetricRow small{overflow-wrap:anywhere;word-break:break-word}
+.technicalSeoPanel>.rowBetween>div{min-width:0}
+.technicalSeoPanel>.rowBetween>.countBadge{flex:0 0 auto;white-space:normal;text-align:center;max-width:100%}
+@media(max-width:600px){
+  .lighthouseReport .psiFieldOther .psiFieldMetricGrid{grid-template-columns:minmax(0,1fr)}
+  .lighthouseReport .psiFieldOther .psiFieldMetric{padding:10px 4px}
+  .lighthouseReport .psiFieldMetricHead{align-items:flex-start;flex-wrap:wrap;gap:8px}
+  .lighthouseReport .psiFieldMetricHead>span{flex:1 1 150px;overflow-wrap:anywhere;word-break:normal}
+  .lighthouseReport .psiFieldMetricHead>strong{margin-left:15px;flex:0 0 auto}
+  .technicalSeoPanel>.rowBetween{align-items:flex-start;flex-direction:column;gap:10px}
+  .technicalSeoPanel>.rowBetween>.countBadge{align-self:flex-start}
+}
