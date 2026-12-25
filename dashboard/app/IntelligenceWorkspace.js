@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import EvidenceData from "./EvidenceData";
 
 const clean = s => String(s || "").replaceAll("_", " ");
@@ -99,14 +99,28 @@ export function EvidencePreview({ issue }) {
 
 function PageExplorer({ pages, issues }) {
   const [query, setQuery] = useState("");
+  const [signalFilter, setSignalFilter] = useState("all");
   const [selected, setSelected] = useState(() => pages[0]?.url || "");
-  const filtered = pages.filter(p => p.url.toLowerCase().includes(query.toLowerCase()));
+  const hasRelatedIssues = p => issues.some(i => (i.affectedUrls || []).some(u => pageKey(u) === pageKey(p.url)));
+  const filterPage = p => ({
+    all: true,
+    findings: hasRelatedIssues(p),
+    "missing-title": !p.title,
+    "missing-description": !p.metaDescription,
+    "missing-h1": !p.headings?.h1?.length,
+    "missing-canonical": !p.canonical,
+    "missing-schema": !p.structuredData?.length,
+    noindex: /\b(noindex|none)\b/i.test(p.robotsMeta || ""),
+    "http-review": p.fetchStatus !== "success" || p.statusCode !== 200,
+  }[signalFilter]);
+  const filtered = pages.filter(p => p.url.toLowerCase().includes(query.toLowerCase()) && filterPage(p));
+  useEffect(() => { if (filtered.length && !filtered.some(p => p.url === selected)) setSelected(filtered[0].url); }, [filtered, selected]);
   const page = pages.find(p => p.url === selected);
   const related = page ? issues.filter(i => (i.affectedUrls || []).some(u => pageKey(u) === pageKey(page.url))) : [];
   return <section className="card intelligencePanel">
     <p className="eyebrow">PAGE INTELLIGENCE</p><h2>Crawled page explorer</h2>
     <p className="muted">Inspect the HTML captured during this audit. Scores below summarize six basic page checks.</p>
-    <label className="intelField">Search crawled URLs<input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Filter by URL"/></label>
+    <div className="intelExplorerControls"><label className="intelField">Search crawled URLs<input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Filter by URL"/></label><label className="intelField">Filter pages by signal<select value={signalFilter} onChange={e => setSignalFilter(e.target.value)}><option value="all">All pages</option><option value="findings">Pages with findings</option><option value="missing-title">Missing title</option><option value="missing-description">Missing description</option><option value="missing-h1">Missing H1</option><option value="missing-canonical">Missing canonical</option><option value="missing-schema">No structured data</option><option value="noindex">Noindex directive</option><option value="http-review">HTTP or fetch issue</option></select></label><span className="intelFilterCount">Showing {filtered.length} of {pages.length}</span></div>
     <div className="intelSplit"><div className="intelList" role="group" aria-label="Crawled pages">
       {filtered.map(p => <button key={p.url} type="button" aria-pressed={selected === p.url} onClick={() => setSelected(p.url)}><span>{p.url}</span><b>{pageScore(p) == null ? "—" : pageScore(p) + "/100"}</b></button>)}
       {!filtered.length && <p>No matching pages.</p>}
@@ -129,11 +143,13 @@ function InsightCharts({ audit, issues }) {
   const [selectedSeverity, setSelectedSeverity] = useState("");
   const severities = ["critical","high","medium","low"];
   const counts = severities.map(s => issues.filter(i => i.severity === s).length);
+  const selectedIssues = selectedSeverity ? issues.filter(i => i.severity === selectedSeverity).slice(0, 6) : [];
   const max = Math.max(1, ...counts);
   const devices = ["mobile","desktop"];
   return <section className="card intelligencePanel"><p className="eyebrow">AUDIT AT A GLANCE</p><h2>Finding and performance overview</h2>
     <div className="intelCharts"><div><h3>Findings by severity</h3>{severities.map((s, i) => <div className="intelBar" key={s}><button type="button" className="severityChartButton" aria-pressed={selectedSeverity === s} onClick={() => setSelectedSeverity(selectedSeverity === s ? "" : s)}>{clean(s)}</button><meter min="0" max={max} value={counts[i]} aria-label={s + " findings"}/><b>{counts[i]}</b></div>)}</div>
     <div><h3>PageSpeed performance</h3>{devices.map(d => { const score = audit.summary?.pagespeed?.[d]?.scores?.performance; return <div className="intelBar" key={d}><span>{d}</span>{score == null ? <span>Not tested</span> : <><meter min="0" max="100" value={score} aria-label={d + " performance score"}/><b>{score}/100</b></>}</div>; })}</div></div>
+    {selectedSeverity && <div className="intelSeverityPreview"><div className="rowBetween"><b>{clean(selectedSeverity)} findings · {counts[severities.indexOf(selectedSeverity)]}</b><button type="button" className="secondaryButton" onClick={() => setSelectedSeverity("")}>Clear</button></div>{selectedIssues.length ? <ul>{selectedIssues.map(item => <li key={item._id || `${item.category}-${item.title}`}><b>{item.title}</b>{item.affectedUrls?.length > 0 && <small>{item.affectedUrls.length} affected page{item.affectedUrls.length === 1 ? "" : "s"}</small>}</li>)}</ul> : <p className="muted">No findings at this severity.</p>}</div>}
     <p className="muted">Counts reflect this audit. Performance scores are lab results for each device profile.</p>
   </section>;
 }

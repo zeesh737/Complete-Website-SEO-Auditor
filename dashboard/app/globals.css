@@ -1447,6 +1447,37 @@ tbody th[scope="row"]{background:transparent;color:var(--ink);font-family:Manrop
 .intelField input,.intelField select,.intelField textarea{width:100%;min-width:0;font:inherit;color:#182230;background:#fff;border:1px solid #cbd5e1;border-radius:9px;padding:11px 12px}
 .intelField textarea{min-height:80px;resize:vertical}
 .intelSplit{display:grid;grid-template-columns:minmax(210px,1fr) minmax(0,2.3fr);gap:18px;margin-top:16px}
+.intelExplorerControls{display:grid;grid-template-columns:minmax(0,2fr) minmax(200px,1fr) auto;align-items:end;gap:10px;margin-top:14px}
+.intelFilterCount{padding:11px 0;color:#607064;font-size:.75rem;white-space:nowrap}
+.intelSeverityPreview{margin-top:12px;padding:12px 14px;border:1px solid #e0e8dd;border-radius:10px;background:#f8faf6}
+.intelSeverityPreview .rowBetween{align-items:center}
+.intelSeverityPreview ul{margin:8px 0 0;padding-left:19px}
+.intelSeverityPreview li{margin:7px 0}
+.intelSeverityPreview li small{display:block;color:#607064;font-size:.6875rem}
+.accessibilityFindingCount{margin:5px 0!important;color:#607064;font-size:.75rem;font-weight:650}
+.issueAffectedCount{margin-top:-4px;font-size:.75rem}
+.comparisonStillDetected{margin-top:12px;padding:12px 14px;border:1px solid #dfe7dd;border-radius:10px;background:#f8faf6}
+.comparisonStillDetected summary{cursor:pointer;font-weight:700;color:#344c2c}
+.comparisonStillDetected li{margin:8px 0}
+.comparisonStillDetected li small{display:block;color:#68776b}
+.psiDeviceSummary{display:grid;grid-template-columns:minmax(180px,1.2fr) repeat(2,minmax(150px,1fr));gap:10px;align-items:stretch;margin:0 0 18px;padding:12px;border:1px solid #dfe8df;border-radius:12px;background:#f7faf5}
+.psiDeviceSummary>div:first-child{display:flex;flex-direction:column;justify-content:center;gap:5px;padding:4px 8px}
+.psiDeviceSummary>div:first-child b{font-size:.875rem;color:#263c2d}
+.psiDeviceSummary small{font-size:.6875rem;color:#66756a}
+.psiDeviceSummaryScore{display:grid;gap:4px;padding:9px 12px;border:1px solid #e0e8dd;border-radius:9px;background:#fff}
+.psiDeviceSummaryScore span{font-size:.6875rem;color:#596b5d;text-transform:capitalize}
+.psiDeviceSummaryScore strong{font-size:1.05rem;color:#263d2f;font-variant-numeric:tabular-nums}
+.compareFindingDifferences{margin-top:20px;padding:16px;border:1px solid #dfe7dd;border-radius:13px;background:#f8faf6}
+.compareFindingDifferences h3{margin:3px 0}
+.compareFindingDifferences>.muted,.compareFindingDifferences>div>.muted{font-size:.75rem}
+.compareFindingColumns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.compareFindingColumns article{min-width:0;padding:12px;border:1px solid #e1e8de;border-radius:10px;background:#fff}
+.compareFindingColumns article>b{display:flex;justify-content:space-between;gap:8px}
+.compareFindingColumns article>b span{display:grid;place-items:center;min-width:22px;padding:0 6px;border-radius:99px;background:#eef3e8;color:#344c2c;font-size:.6875rem}
+.compareFindingColumns ul{padding-left:18px}
+.compareFindingColumns li{margin:8px 0;font-size:.8rem;overflow-wrap:anywhere}
+.compareFindingColumns li small{display:block;color:#66756a;font-size:.6875rem}
+@media(max-width:760px){.intelExplorerControls{grid-template-columns:1fr}.intelFilterCount{padding:0}.psiDeviceSummary{grid-template-columns:1fr 1fr}.psiDeviceSummary>div:first-child{grid-column:1/-1}.compareFindingColumns{grid-template-columns:1fr}}
 .intelList{display:flex;flex-direction:column;gap:6px;max-height:520px;overflow:auto;padding:3px}
 .intelList button{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;background:#f5f7fb;color:#263b58;border:1px solid #e1e7ef;box-shadow:none}
 .intelList button span{overflow-wrap:anywhere;min-width:0}
