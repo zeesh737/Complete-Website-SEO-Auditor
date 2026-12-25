@@ -3896,3 +3896,55 @@ button,input,select,textarea{max-width:100%}
   .lighthouseReport .psiMetricRow.hasLongValue>div{grid-column:1;grid-row:1}
   .lighthouseReport .psiMetricRow.hasLongValue>strong{grid-column:1;grid-row:2;justify-self:start;max-width:100%;text-align:left}
 }
+
+/* Keep Lighthouse metric labels and values together, with descriptions below at full width. */
+.lighthouseReport .psiMetricRow {
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  row-gap: 5px;
+}
+.lighthouseReport .psiMetricRow > .psiMetricHeading {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+}
+.lighthouseReport .psiMetricRow > strong {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+  align-self: start;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+.lighthouseReport .psiMetricRow > small {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  padding-left: 16px;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+.lighthouseReport .psiMetricRow.hasLongValue {
+  grid-template-columns: minmax(0, 1fr);
+}
+.lighthouseReport .psiMetricRow.hasLongValue > .psiMetricHeading,
+.lighthouseReport .psiMetricRow.hasLongValue > strong,
+.lighthouseReport .psiMetricRow.hasLongValue > small {
+  grid-column: 1;
+  justify-self: start;
+  text-align: left;
+}
+.lighthouseReport .psiMetricRow.hasLongValue > .psiMetricHeading { grid-row: 1; }
+.lighthouseReport .psiMetricRow.hasLongValue > strong { grid-row: 2; }
+.lighthouseReport .psiMetricRow.hasLongValue > small { grid-row: 3; }
+
+/* Keep the audited host together in the mobile report title. */
+.reportSummaryBanner .reportTitleDomain {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+}
